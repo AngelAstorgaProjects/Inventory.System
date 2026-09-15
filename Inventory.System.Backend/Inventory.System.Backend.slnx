@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="../../../../../../../../dev/InventorySystem/Inventory.System.Backend/Inventory.System.Api/Inventory.System.Api.csproj" />
+  <Project Path="../../../../../../../../dev/InventorySystem/Inventory.System.Backend/Inventory.System.Application/Inventory.System.Application.csproj" />
+  <Project Path="../../../../../../../../dev/InventorySystem/Inventory.System.Backend/Inventory.System.Domain/Inventory.System.Domain.csproj" />
+  <Project Path="../../../../../../../../dev/InventorySystem/Inventory.System.Backend/Inventory.System.Infrastructure/Inventory.System.Infrastructure.csproj" />
+</Solution>
