@@ -1371,11 +1371,25 @@ Las decisiones que requieran justificar alternativas y consecuencias se document
 
 ### 9.5 Diagrama de arquitectura
 
-\docs
+Los diagramas C4 del sistema se encuentran en [`docs/architecture/`](architecture/). Cada diagrama incluye una leyenda para identificar sus elementos.
 
-```text
-docs/architecture/
-```
+#### Contexto del sistema
+
+![Diagrama de contexto del sistema](architecture/SystemContext-dark.svg)
+
+[Abrir diagrama de contexto](architecture/SystemContext-dark.svg) · [Abrir leyenda](architecture/SystemContext-dark-key.svg)
+
+#### Contenedores
+
+![Diagrama de contenedores](architecture/Containers-dark.svg)
+
+[Abrir diagrama de contenedores](architecture/Containers-dark.svg) · [Abrir leyenda](architecture/Containers-dark-key.svg)
+
+#### Componentes del backend
+
+![Diagrama de componentes del backend](architecture/BackendComponents-dark.svg)
+
+[Abrir diagrama de componentes](architecture/BackendComponents-dark.svg) · [Abrir leyenda](architecture/BackendComponents-dark-key.svg)
 
 ---
 
@@ -1402,7 +1416,7 @@ ADRs.
 
 \[Estrategia utilizada.\]
 
-### Autorización
+##### Autorización
 
 \[Estrategia utilizada.\]
 
