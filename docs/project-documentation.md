@@ -1,4 +1,4 @@
-# \[Nombre del proyecto\]
+# EasySell
 
 ## 1. Descripción
 
@@ -59,6 +59,8 @@ El sistema contemplará:
   ventas e inventario.
 - Generación manual y programada de reportes básicos de ventas e
   inventario.
+- Consulta de cortes de caja con el resumen del dinero total vendido y
+  el dinero vendido por producto.
 
 ### 2.2 Fuera de alcance
 
@@ -67,6 +69,11 @@ El sistema contemplará:
 - Escaneo de códigos de barras usando la cámara del móvil desde la PWA.
   Esta funcionalidad se considera futura y deberá validarse en los
   dispositivos y navegadores compatibles.
+- Agrupar refresh tokens sucesivos en una familia por sesión/dispositivo
+  y detectar la reutilización de un refresh token anterior para revocar
+  la sesión relacionada. En la versión inicial, la rotación invalida el
+  token anterior y las solicitudes que lo presenten se rechazan, sin
+  detección de replay ni revocación de una familia.
 
 ---
 
@@ -114,9 +121,12 @@ Usuario registrado.
 **Criterios de aceptación:**
 
 - El usuario autenticado deberá poder cerrar su sesión.
-- Una vez cerrada la sesión, el usuario no deberá poder acceder a
-  funcionalidades que requieran autenticación sin volver a iniciar
-  sesión.
+- Al cerrar sesión, el servidor revocará el refresh token de esa sesión,
+  eliminará su cookie y el cliente descartará el access token local.
+- Se aceptará que un JWT de acceso ya emitido siga siendo válido hasta
+  su expiración. El cierre de sesión impedirá renovar tokens, pero no
+  revocará inmediatamente los JWT de acceso. Las demás sesiones del
+  usuario no se cerrarán.
 
 ---
 
@@ -483,6 +493,10 @@ Usuario autorizado.
 - El sistema deberá validar que existan suficientes unidades
   disponibles antes de completar la venta.
 - El sistema deberá calcular el total de la venta.
+- El sistema deberá registrar el método de pago; en el alcance inicial,
+  solo estará disponible el pago en efectivo.
+- El sistema deberá permitir registrar el importe recibido y mostrar el
+  cambio que debe entregarse.
 - El sistema deberá registrar al usuario responsable de la venta.
 - El sistema deberá registrar la fecha y hora de la operación.
 - Al completar la venta, el sistema deberá disminuir las existencias
@@ -509,7 +523,7 @@ Usuario administrador.
 
 - El sistema deberá mostrar las ventas registradas.
 - Cada venta deberá mostrar información básica como fecha, usuario
-  responsable, total y estado.
+  responsable y total.
 - El administrador deberá poder filtrar las ventas según los criterios
   definidos por el sistema.
 - El administrador deberá poder acceder al detalle de una venta.
@@ -534,9 +548,9 @@ Usuario administrador.
 - El sistema deberá mostrar la cantidad y precio correspondiente a
   cada producto.
 - El sistema deberá mostrar el total de la venta.
+- El sistema deberá mostrar el importe recibido y el cambio entregado.
 - El sistema deberá mostrar el usuario responsable.
 - El sistema deberá mostrar la fecha y hora de la venta.
-- El sistema deberá mostrar el estado de la venta.
 - El sistema deberá permitir identificar los movimientos de inventario
   generados por la venta.
 
@@ -589,6 +603,62 @@ Usuario administrador.
   existentes.
 - El administrador deberá poder modificar o desactivar una
   programación.
+
+---
+
+### RF-022 --- Consultar corte de caja
+
+**Descripción:**
+
+El sistema deberá permitir que el administrador consulte un corte de caja
+para un periodo determinado, con el resumen del dinero total vendido y
+el dinero vendido por producto.
+
+**Actor:**
+
+Usuario administrador.
+
+**Criterios de aceptación:**
+
+- El administrador deberá poder definir el periodo del corte.
+- El sistema deberá mostrar el importe total de las ventas del periodo.
+- El sistema deberá mostrar por producto la cantidad vendida y el importe
+  correspondiente.
+- El sistema deberá calcular el resumen por producto a partir de los
+  detalles de las ventas incluidas en el periodo.
+- El corte deberá basarse en ventas registradas y conservar los precios
+  aplicados al momento de cada venta.
+
+El corte de caja presenta el resumen de ventas del periodo. El cierre de
+caja y el arqueo de efectivo se especifican en RF-023.
+
+---
+
+### RF-023 --- Registrar cierre de caja
+
+**Descripción:**
+
+El sistema deberá permitir que el administrador registre el cierre de
+caja para un periodo, indicando el saldo inicial y el efectivo físico
+contado al cierre.
+
+**Actor:**
+
+Usuario administrador.
+
+**Criterios de aceptación:**
+
+- El administrador deberá indicar el periodo que se cierra y el saldo
+  inicial de efectivo.
+- El administrador deberá registrar el efectivo físico contado al cierre.
+- El sistema deberá calcular el efectivo esperado como el saldo inicial
+  más el total de las ventas en efectivo registradas durante el periodo.
+- El sistema deberá calcular la diferencia como el efectivo contado
+  menos el efectivo esperado.
+- El sistema deberá indicar si la caja quedó cuadrada, con faltante o
+  con sobrante, según el signo de la diferencia.
+- El cierre deberá registrar al usuario que lo realizó y la fecha y hora.
+- El sistema no deberá permitir más de un cierre para el mismo periodo.
 
 ---
 
@@ -712,8 +782,8 @@ negocio.
 
 Los roles iniciales serán:
 
-- Administrador.
-- Encargado.
+- Administrador (`role = 1`).
+- Encargado (`role = 2`).
 
 ---
 
@@ -763,6 +833,25 @@ El subtotal de cada producto será:
 
 El total de la venta será la suma de los subtotales de los productos
 incluidos.
+
+En el alcance inicial, todas las ventas se pagarán en efectivo. El método
+de pago se representará con un código numérico pequeño para permitir
+incorporar otros métodos posteriormente.
+
+El código inicial será `payment_method = 1` para efectivo. La base de datos
+restringirá el campo a este valor hasta habilitar otros métodos.
+
+El cambio será:
+
+`Cambio = importe recibido − total de la venta`
+
+El importe recibido deberá ser igual o mayor que el total; el cambio no
+podrá ser negativo.
+
+Para el cierre de caja, el efectivo esperado será el saldo inicial más
+el total de las ventas en efectivo del periodo. La diferencia será el
+efectivo contado menos el efectivo esperado: cero indica caja cuadrada,
+un valor negativo indica faltante y uno positivo indica sobrante.
 
 ---
 
@@ -963,13 +1052,15 @@ Registrar la venta de uno o más productos y actualizar las existencias correspo
 5. El sistema agrega el producto a la venta.
 6. El usuario repite el proceso para los demás productos que desea incluir.
 7. El sistema calcula los subtotales y el total de la venta.
-8. El usuario confirma la venta.
-9. El sistema valida que los productos se encuentren activos y que existan suficientes unidades disponibles.
-10. El sistema registra la venta y los precios aplicados.
-11. El sistema disminuye las existencias correspondientes.
-12. El sistema registra los movimientos de inventario generados por la venta.
-13. El sistema asocia la venta y los movimientos con el usuario responsable y la fecha y hora.
-14. El sistema informa que la venta fue registrada correctamente.
+8. El usuario indica el importe recibido.
+9. El sistema valida que el importe recibido sea igual o mayor que el total y calcula el cambio.
+10. El usuario confirma la venta.
+11. El sistema valida que los productos se encuentren activos y que existan suficientes unidades disponibles.
+12. El sistema registra la venta, los precios aplicados, el importe recibido y el cambio.
+13. El sistema disminuye las existencias correspondientes.
+14. El sistema registra los movimientos de inventario generados por la venta.
+15. El sistema asocia la venta y los movimientos con el usuario responsable y la fecha y hora.
+16. El sistema informa que la venta fue registrada correctamente y muestra el cambio que debe entregarse.
 
 **Flujos alternativos:**
 
@@ -996,6 +1087,7 @@ Registrar la venta de uno o más productos y actualizar las existencias correspo
 
 - La venta queda registrada de forma definitiva.
 - Los precios aplicados quedan conservados como parte de la venta.
+- El importe recibido y el cambio quedan conservados como parte de la venta.
 - Las existencias quedan actualizadas.
 - Los movimientos de inventario correspondientes quedan registrados.
 - La venta queda asociada al usuario responsable.
@@ -1059,6 +1151,49 @@ Configurar la generación automática y periódica de un reporte.
 
 ---
 
+### CU-006 — Registrar cierre de caja
+
+**Actor:**
+Administrador.
+
+**Objetivo:**
+Registrar el efectivo contado al cierre de un periodo y conocer si la
+caja quedó cuadrada, con faltante o con sobrante.
+
+**Requisitos relacionados:**
+
+- RF-022 — Consultar corte de caja.
+- RF-023 — Registrar cierre de caja.
+
+**Precondiciones:**
+
+- El administrador debe estar autenticado y autorizado para cerrar caja.
+- Debe existir información de ventas para el periodo que se desea cerrar.
+
+**Flujo principal:**
+
+1. El administrador selecciona el periodo que va a cerrar.
+2. El sistema muestra las ventas en efectivo del periodo y solicita el saldo inicial.
+3. El administrador indica el saldo inicial y cuenta el efectivo físico disponible.
+4. El administrador registra el efectivo contado.
+5. El sistema calcula el efectivo esperado como saldo inicial más el total vendido en efectivo.
+6. El sistema calcula la diferencia entre el efectivo contado y el esperado.
+7. El sistema muestra si la caja quedó cuadrada, con faltante o con sobrante.
+8. El administrador confirma el cierre.
+9. El sistema registra el cierre con el usuario responsable y la fecha y hora.
+
+**Flujo alternativo — Periodo ya cerrado:**
+
+1. El sistema detecta que ya existe un cierre para el periodo.
+2. El sistema informa que el periodo ya fue cerrado y no registra otro cierre.
+
+**Postcondiciones:**
+
+- El cierre queda asociado al periodo y al usuario que lo realizó.
+- El efectivo esperado, la diferencia y el resultado se derivan de los valores registrados y las ventas del periodo.
+
+---
+
 ## 7. Modelo de dominio
 
 ### 7.1 Entidades principales
@@ -1072,6 +1207,8 @@ Configurar la generación automática y periódica de un reporte.
 - Rol
 - Nombre
 - Está activo
+- Fecha de creación (`created_at`).
+- Fecha de última modificación (`updated_at`).
 
 **Reglas:**
 
@@ -1094,6 +1231,8 @@ Configurar la generación automática y periódica de un reporte.
 - Precio por unidad
 - Existencias
 - Está activo
+- Fecha de creación (`created_at`).
+- Fecha de última modificación (`updated_at`).
 
 **Reglas:**
 
@@ -1117,14 +1256,22 @@ Configurar la generación automática y periódica de un reporte.
 **Propiedades principales:**
 
 - Productos vendidos (`SaleItem`).
+- Método de pago (inicialmente, efectivo).
 - Total.
+- Importe recibido.
+- Cambio entregado.
 - Usuario responsable.
 - Fecha de realización.
+- Fecha de creación (`created_at`).
 
 **Reglas:**
 
 - Una venta debe contener al menos un producto.
+- El método de pago debe ser uno de los métodos habilitados; inicialmente,
+  solo se permite efectivo.
 - El total de la venta corresponde a la suma de los subtotales de sus productos.
+- El importe recibido debe ser igual o mayor que el total de la venta.
+- El cambio corresponde al importe recibido menos el total de la venta.
 - El precio aplicado a cada producto debe conservarse como parte de la venta.
 - Una vez registrada, una venta no puede ser cancelada ni eliminada.
 
@@ -1132,6 +1279,33 @@ Configurar la generación automática y periódica de un reporte.
 
 - Agregar producto a la venta.
 - Calcular total.
+- Calcular cambio.
+
+#### CashClosing
+
+**Tipo:** Entidad
+
+**Responsabilidad:** Representa el arqueo y cierre de caja de un periodo.
+
+**Propiedades principales:**
+
+- Inicio y fin del periodo.
+- Saldo inicial.
+- Efectivo contado físicamente.
+- Usuario responsable del cierre.
+- Fecha y hora del cierre.
+- Fecha de creación (`created_at`).
+
+**Valores derivados:**
+
+- Efectivo esperado: saldo inicial más ventas en efectivo del periodo.
+- Diferencia: efectivo contado menos efectivo esperado.
+- Resultado: caja cuadrada, faltante o sobrante, derivado de la diferencia.
+
+**Reglas:**
+
+- Solo puede existir un cierre por periodo.
+- Los importes de efectivo no pueden ser negativos.
 
 #### SaleItem
 
@@ -1145,6 +1319,7 @@ Configurar la generación automática y periódica de un reporte.
 - Cantidad.
 - Precio unitario.
 - Subtotal.
+- Fecha de creación (`created_at`), como parte persistida del detalle.
 
 **Reglas:**
 
@@ -1171,6 +1346,7 @@ Configurar la generación automática y periódica de un reporte.
 - Existencias posteriores.
 - Usuario responsable.
 - Fecha de realización.
+- Fecha de creación (`created_at`).
 - Motivo, cuando corresponda.
 
 **Reglas:**
@@ -1193,10 +1369,14 @@ classDiagram
     class Sale {
         <<Aggregate Root>>
         decimal total
+        decimal amountReceived
+        decimal changeGiven
         DateTime date
+        DateTime createdAt
 
         AddItem()
         CalculateTotal()
+        CalculateChange()
     }
 
     class SaleItem {
@@ -1204,8 +1384,21 @@ classDiagram
         int quantity
         decimal unitPrice
         decimal subtotal
+        DateTime createdAt
 
         CalculateSubtotal()
+    }
+
+    class CashClosing {
+        <<Entity>>
+        DateTime periodStart
+        DateTime periodEnd
+        decimal openingBalance
+        decimal countedCash
+        DateTime closedAt
+        DateTime createdAt
+        CalculateExpectedCash()
+        CalculateDifference()
     }
 
     class StockMovement {
@@ -1215,6 +1408,7 @@ classDiagram
         int newStock
         string reason
         DateTime date
+        DateTime createdAt
     }
 
     class User {
@@ -1222,6 +1416,8 @@ classDiagram
         Role role
         string name
         bool isActive
+        DateTime createdAt
+        DateTime updatedAt
 
         Activate()
         Deactivate()
@@ -1234,6 +1430,8 @@ classDiagram
         decimal unitPrice
         int stock
         bool isActive
+        DateTime createdAt
+        DateTime updatedAt
 
         AddStock(quantity)
         DecreaseStock(quantity)
@@ -1246,6 +1444,7 @@ classDiagram
     Sale *-- SaleItem : contiene
     SaleItem --> Product : corresponde a
     Sale --> StockMovement : genera
+    CashClosing --> User : registrado por
     StockMovement --> Product : afecta
     User --> StockMovement : responsable
 ```
@@ -1256,65 +1455,124 @@ classDiagram
 
 ### 8.1 Tablas principales
 
-| Tabla               | Descripción                                                                                                                                |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `users`           | Almacena los usuarios que pueden acceder al sistema, incluyendo su información, rol y estado.                                              |
-| `products`        | Almacena los productos registrados, su precio actual, existencias y estado.                                                                 |
-| `sales`           | Almacena las ventas realizadas, incluyendo el folio, total, fecha y usuario responsable.                                                    |
-| `sale_items`      | Almacena el detalle de los productos incluidos en cada venta, conservando la cantidad y el precio unitario aplicado al momento de la venta. |
-| `stock_movements` | Almacena el historial de cambios en las existencias de los productos, incluyendo entradas, salidas por venta y ajustes de inventario.       |
+| Tabla                | Descripción                                                                                                                                              |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `users`            | Almacena la identidad, credenciales, rol y estado activo de los usuarios. |
+| `user_sessions`    | Almacena las sesiones de cada usuario, con el hash del refresh token vigente, su vencimiento y revocación. Permite sesiones simultáneas independientes. |
+| `products`         | Almacena los productos registrados, su precio actual, existencias y estado.                                                                               |
+| `sales`            | Almacena las ventas realizadas, incluyendo el folio, método de pago, total, importe recibido, cambio, fecha y usuario responsable.                       |
+| `sale_items`       | Almacena el detalle de los productos incluidos en cada venta, conservando la cantidad y el precio unitario aplicado al momento de la venta.               |
+| `stock_movements`  | Almacena el historial de cambios en las existencias de los productos, incluyendo entradas, salidas por venta y ajustes de inventario.                     |
+| `cash_closings`    | Almacena el periodo, saldo inicial, efectivo contado, usuario responsable y fecha del cierre de caja. Los importes esperado y diferencia se derivan.      |
+| `report_schedules` | Almacena la configuración de reportes automáticos: tipo, periodicidad, zona horaria, parámetros, usuario responsable y estado activo.                  |
 
 ### 8.2 Diagrama ER
+
+`users`, `products` y `sales` reflejan el esquema resultante de las migraciones. Las demás tablas
+representan el diseño previsto y todavía requieren sus migraciones. Los campos
+que referencian usuarios o productos usarán `int`, compatible con sus claves
+`serial`.
 
 ```mermaid
 erDiagram
     direction TB
 
     USERS {
-        bigint id PK
+        int id PK
+        varchar username UK
         varchar name
-        varchar role
+        varchar middle_name
+        varchar last_name
+        smallint role
+        varchar email UK
+        varchar password_hash
         boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    USER_SESSIONS {
+        uuid id PK
+        int user_id FK
+        varchar refresh_token_hash UK
+        timestamptz expires_at
+        timestamptz revoked_at
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     PRODUCTS {
-        bigint id PK
+        int id PK
         varchar name
         decimal unit_price
-        int stock
+        int stock_quantity
         boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
+        varchar barcode UK
     }
 
     SALES {
         uuid id PK
-        varchar folio UK
-        bigint user_id FK
-        decimal total
-        timestamp created_at
+        int user_id FK
+        varchar sale_number UK
+        smallint payment_method
+        decimal total_amount
+        decimal amount_received
+        decimal change_given
+        timestamptz created_at
     }
 
     SALE_ITEMS {
         uuid sale_id PK, FK
-        bigint product_id PK, FK
+        int product_id PK, FK
         int quantity
         decimal unit_price
         decimal subtotal
+        timestamptz created_at
     }
 
     STOCK_MOVEMENTS {
         uuid id PK
-        bigint product_id FK
-        bigint user_id FK
+        int product_id FK
+        int user_id FK
         uuid sale_id FK
         varchar movement_type
         int previous_stock
         int new_stock
         varchar reason
-        timestamp created_at
+        timestamptz created_at
+    }
+
+    CASH_CLOSINGS {
+        uuid id PK
+        timestamptz period_start
+        timestamptz period_end
+        decimal opening_balance
+        decimal counted_cash
+        int user_id FK
+        timestamptz closed_at
+        timestamptz created_at
+    }
+    %% UNIQUE(period_start, period_end) evita registrar más de un cierre para el mismo periodo.
+
+    REPORT_SCHEDULES {
+        uuid id PK
+        int user_id FK
+        varchar report_type
+        varchar cron_expression
+        varchar time_zone
+        jsonb parameters
+        boolean is_active
+        timestamptz created_at
+        timestamptz updated_at
     }
 
     USERS ||--o{ SALES : realiza
+    USERS ||--o{ USER_SESSIONS : tiene
     USERS ||--o{ STOCK_MOVEMENTS : registra
+    USERS ||--o{ CASH_CLOSINGS : realiza
+    USERS ||--o{ REPORT_SCHEDULES : configura
 
     PRODUCTS ||--o{ SALE_ITEMS : aparece_en
     PRODUCTS ||--o{ STOCK_MOVEMENTS : tiene
@@ -1325,11 +1583,67 @@ erDiagram
 
 ### 8.3 Consideraciones
 
+#### Sesiones de usuario
+
+Cada inicio de sesión creará un registro independiente en `user_sessions`,
+permitiendo que un usuario mantenga sesiones simultáneas en distintos dispositivos
+o navegadores. `user_id` será obligatorio y no tendrá una restricción de unicidad.
+
+`refresh_token_hash` almacenará únicamente el hash del token vigente, nunca su
+valor original. La renovación comprobará que la sesión no esté revocada ni vencida
+y reemplazará el hash de forma atómica, condicionado a que el hash anterior aún
+coincida. Solo una renovación concurrente con el mismo token podrá tener éxito.
+No se conservará una familia ni un historial de tokens en el alcance inicial.
+
+`expires_at` se fijará a las 12 horas del inicio de sesión y no se extenderá al
+rotar el token. `revoked_at` será nulo mientras no se haya revocado la sesión;
+al cerrar sesión se establecerá en el registro correspondiente, invalidando su
+refresh token sin afectar las sesiones de los otros dispositivos. Este registro
+no invalida por sí solo un JWT de acceso ya emitido; se acepta su vigencia hasta
+la expiración, sin consultar la revocación de sesión para invalidarlo antes.
+
+#### Configuración de reportes automáticos
+
+Cada registro de `report_schedules` representará una programación de RF-021.
+`report_type` identificará el tipo de reporte y `parameters` contendrá sus
+filtros y opciones. La periodicidad se expresará mediante `cron_expression`,
+interpretada en la zona horaria IANA indicada en `time_zone`. El sistema validará
+el tipo de reporte, sus parámetros, la expresión y la zona horaria antes de
+guardar la configuración.
+
+`user_id` identificará al usuario responsable de la configuración. Solo las
+programaciones con `is_active = true` podrán ejecutarse automáticamente.
+Esta tabla guardará la configuración; no representa el historial de ejecuciones
+ni el contenido de los reportes generados.
+
+#### Marcas de tiempo y estado
+
+Las entidades persistentes tendrán `created_at` para registrar cuándo se
+creó el registro. Las entidades que puedan editarse tendrán también
+`updated_at`, que se actualizará en cada modificación. Ambas marcas se
+almacenarán en UTC. Las fechas propias de una operación, como la fecha de
+la venta (`created_at`) o el cierre (`closed_at`), describen cuándo ocurrió
+el hecho de negocio y no se sustituirán por `updated_at`.
+
+Las fechas de creación y modificación serán obligatorias. Los triggers de
+`users` y `products` asignarán `CURRENT_TIMESTAMP` a `updated_at` antes de
+cada actualización.
+
+En PostgreSQL, estos campos usarán `timestamptz`. La API tratará los valores
+como UTC y los devolverá con zona explícita; al mostrar o interpretar un
+periodo local, convertirá la hora local a UTC en la aplicación.
+
+`is_active` se utilizará solo en entidades que puedan desactivarse sin
+borrar su historial, como usuarios, productos y programaciones de reportes.
+Ventas, detalles de venta, movimientos de inventario y cierres de caja son
+registros históricos y no tendrán `is_active` ni `updated_at`.
+
 #### Estrategia de eliminación
 
-Las ventas y movimientos de inventario no pueden ser eliminados ni desactivados.
-
-Las entidades no podran ser eliminadas, solo desactivadas para no interferir con su historial.
+Los registros históricos —ventas, detalles de venta, movimientos de
+inventario y cierres de caja— no podrán eliminarse ni desactivarse. Los
+usuarios, productos y programaciones podrán desactivarse, pero no eliminarse
+si tienen historial relacionado.
 
 #### Concurrencia
 
@@ -1356,7 +1670,7 @@ Los índices serán definidos de acuerdo con el performance de consultas y filtr
 | **API**            | Exponer endpoints HTTP, recibir solicitudes, validar su formato y devolver respuestas.                                                                   |
 | **Application**    | Implementar los casos de uso, coordinar las operaciones del dominio y definir los contratos necesarios para acceder a servicios externos o persistencia. |
 | **Domain**         | Contener las entidades, reglas de negocio, comportamientos e invariantes del sistema.                                                                    |
-| **Infrastructure** | Implementar el acceso a datos, repositorios y demás integraciones técnicas mediante EF Core y PostgreSQL.                                              |
+| **Infrastructure** | Implementar el acceso a datos mediante Npgsql y PostgreSQL, con consultas parametrizadas; administrar cambios de esquema con Flyway.                     |
 
 ### 9.3 Dependencias
 
@@ -1377,7 +1691,7 @@ Los diagramas C4 del sistema se encuentran en [`docs/architecture/`](architectur
 
 ![Diagrama de contexto del sistema](architecture/SystemContext-dark.svg)
 
-[Abrir diagrama de contexto](architecture/SystemContext-dark.svg) · [Abrir leyenda](architecture/SystemContext-dark-key.svg)
+[Abrir diagrama de cog ntexto](architecture/SystemContext-dark.svg) · [Abrir leyenda](architecture/SystemContext-dark-key.svg)
 
 #### Contenedores
 
@@ -1395,18 +1709,22 @@ Los diagramas C4 del sistema se encuentran en [`docs/architecture/`](architectur
 
 ## 10. Stack tecnológico
 
-  Área            Tecnología       Versión
-
----
-
-  Backend         \[Tecnología\]   \[Versión\]
-  Frontend        \[Tecnología\]   \[Versión\]
-  Base de datos   \[Tecnología\]   \[Versión\]
-  ORM             \[Tecnología\]   \[Versión\]
-  Testing         \[Tecnología\]   \[Versión\]
-
-Las decisiones tecnológicas relevantes deberán justificarse mediante
-ADRs.
+| Área                       | Tecnología                                                        | Versión / estado                                                                |
+| --------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| Backend                     | .NET / ASP.NET Core Web API                                        | .NET 10 (`net10.0`)                                                            |
+| Arquitectura                | Separación en proyectos API, Application, Domain e Infrastructure | Implementada como estructura del backend                                         |
+| Acceso a datos              | Npgsql                                                             | 10.0.3; integración en desarrollo                                               |
+| Base de datos               | PostgreSQL                                                         | Configurada localmente; versión del servidor por definir                        |
+| Migraciones SQL             | Flyway                                                             | Configuración y scripts del proyecto; versión de CLI según instalación local |
+| Frontend                    | React / React DOM                                                  | 19.3.1                                                                           |
+| Lenguaje frontend           | TypeScript                                                         | 6.0.3                                                                            |
+| Gestor de paquetes frontend | pnpm                                                               | Lockfile v9                                                                      |
+| Runtime frontend            | Node.js                                                            | Versión por definir                                                             |
+| Desarrollo y build frontend | Vite                                                               | 8.3.8 (lockfile)                                                                 |
+| Componentes visuales        | Ant Design                                                         | 6.7.0                                                                            |
+| API                         | OpenAPI                                                            | `Microsoft.AspNetCore.OpenApi` 10.0.12                                         |
+| Pruebas frontend            | Node.js test runner                                                | Script configurado; cobertura pendiente                                          |
+| Pruebas backend             | —                                                                 | Proyecto de pruebas pendiente                                                    |
 
 ---
 
@@ -1414,23 +1732,43 @@ ADRs.
 
 ### Autenticación
 
-\[Estrategia utilizada.\]
+La API utilizará un JWT de acceso de corta duración y un refresh token de larga duración almacenado en una cookie `HttpOnly`, `Secure` y `SameSite=Strict`. El token de acceso se enviará en las solicitudes a endpoints protegidos. Los secretos de firma y demás credenciales se guardarán fuera del código fuente y de los archivos versionados. La política de cookie se registra en [ADR-007](adr/ADR-007-samesite-strict.md).
 
-##### Autorización
+#### Refresh tokens
 
-\[Estrategia utilizada.\]
+El refresh token será opaco, aleatorio y validado mediante comparación con un hash persistido en el servidor. Cada sesión tendrá una duración absoluta de 12 horas desde el inicio de sesión; la rotación no extenderá ese límite y en la versión inicial no habrá expiración por inactividad. La cookie tendrá una expiración alineada con el límite de la sesión. El refresh token se rotará en cada renovación exitosa del access token y el anterior se invalidará. La operación será atómica para que solo una de varias renovaciones simultáneas con el mismo token tenga éxito.
 
-### Consideraciones
+El cliente agrupará las renovaciones concurrentes dentro de cada pestaña; no habrá coordinación entre pestañas. Si dos pestañas renuevan simultáneamente, una solicitud puede rechazarse; ese rechazo no borrará la cookie ni cerrará la sesión. Después de que el navegador reciba la cookie nueva de la renovación exitosa, la pestaña perdedora podrá reintentar la renovación; si la solicitud protegida que la originó también falló, deberá reintentarse. Si el servidor completa una rotación pero se pierde la respuesta con la cookie nueva, el token anterior será rechazado y el usuario tendrá que iniciar sesión nuevamente. La recuperación de esa respuesta perdida queda fuera del alcance inicial.
 
-- Manejo de credenciales
-- Manejo de secretos
-- Validación de entrada
-- Autorización
-- CORS
-- Rate limiting
-- Auditoría
+La agrupación de tokens en familias y la detección/revocación coordinada por reutilización de un token antiguo quedan para una funcionalidad futura. El inicio de sesión crea una sesión; el cierre de sesión revoca el refresh token vigente de esa sesión.
 
-Documentar únicamente las medidas que realmente implemente el proyecto.
+### Autorización
+
+Los endpoints exigirán autenticación y aplicarán políticas/roles usando claims del JWT. El token incluirá el identificador estable del usuario (claim `sub`) y su rol. El backend validará firma, emisor, audiencia y expiración. Cada operación comprobará que el usuario siga activo y que los permisos continúen vigentes; los claims de un JWT ya emitido no cambian al modificar el rol. El cierre de sesión revocará la renovación, pero se aceptará que el JWT de acceso siga siendo válido hasta expirar.
+
+### Validación de entradas e integridad
+
+Se validarán los datos en la API, en los casos de uso de Application y mediante invariantes del dominio. La validación comprueba formato, rangos y reglas de negocio. La sanitización se aplicará según el contexto de salida o almacenamiento; no se debe transformar indiscriminadamente la entrada, y las consultas a datos usarán parámetros mediante Npgsql. La base de datos impondrá restricciones `NOT NULL`, `UNIQUE`, `CHECK` y claves foráneas donde correspondan, como última barrera contra datos inválidos o corruptos.
+
+### CORS
+
+En producción, React y la API se expondrán bajo el mismo origen mediante enrutamiento por ruta (por ejemplo, `/` para React y `/api/*` para la API). Por ello, el navegador no necesitará CORS para las llamadas de la aplicación y no se habilitará CORS en producción. En desarrollo local, si frontend y API usan puertos distintos, CORS permitirá solo el origen local exacto del frontend y únicamente los métodos y encabezados necesarios; se permitirán cookies solo para el flujo que las use. No se permitirá cualquier origen (`*`) junto con cookies. Véanse [ADR-005](adr/ADR-005-despliegue-bajo-un-origen.md), [ADR-006](adr/ADR-006-cors-y-origen-unico.md) y [ADR-008](adr/ADR-008-proteccion-csrf-refresh.md).
+
+### Rate limiting
+
+Se combinarán políticas por tipo de endpoint:
+
+- **Endpoints públicos de autenticación (inicio de sesión):** ventana deslizante particionada por IP para limitar intentos de forma continua y evitar ráfagas en el borde entre ventanas fijas. Cuando exista una identidad de cuenta normalizada, se podrá añadir un límite complementario por cuenta, cuidando no permitir que terceros bloqueen cuentas fácilmente.
+- **Renovación de tokens:** política propia y estricta, también con ventana deslizante por IP y por el refresh token presentado. La renovación no se agrupa con el límite general porque usa una credencial de larga duración y puede emitir nuevos tokens.
+- **Endpoints protegidos de uso general:** ventana deslizante con un límite amplio por usuario autenticado, como control contra automatización, bucles de reintento o abuso de una cuenta.
+
+Se usará ventana deslizante en todas las categorías de endpoints, con límites y particiones distintos según el riesgo: más estrictos para login y renovación, y amplios para endpoints protegidos generales. Los límites concretos se determinarán según el volumen legítimo esperado y se ajustarán con métricas. Las respuestas rechazadas usarán `429 Too Many Requests` y `Retry-After` cuando el algoritmo permita calcularlo. Si la API se despliega detrás de un proxy, solo se confiará en la IP indicada por encabezados reenviados cuando la solicitud provenga de un proxy configurado como confiable. Hasta entonces, se usará la IP de la conexión directa.
+
+### Auditoría
+
+Se registrarán eventos relevantes para reconstruir quién hizo qué y cuándo: inicios de sesión y fallos, cambios de usuarios/roles, altas y cambios de productos, ventas y movimientos de inventario. No se registrarán eventos de renovación de tokens ni de cierre de sesión. Cada evento auditado debe incluir fecha UTC, actor (ID del usuario o indicación de anónimo), acción, entidad afectada e identificador de correlación; para cambios críticos también puede conservar valores anteriores y posteriores, evitando secretos, contraseñas, JWT y refresh tokens. Los registros deben tener acceso restringido y retención definida. La auditoría de negocio debe persistirse de forma consistente con la operación crítica; los logs operativos sirven para diagnóstico y no sustituyen ese historial.
+
+Las medidas descritas en esta sección son el diseño acordado; varias aún requieren implementación y configuración por ambiente.
 
 ---
 
@@ -1438,32 +1776,66 @@ Documentar únicamente las medidas que realmente implemente el proyecto.
 
 ### Recursos críticos
 
-\[Datos que pueden recibir modificaciones concurrentes.\]
+- Existencias de cada producto, modificadas por entradas de inventario,
+  ajustes y ventas (RF-012, RF-013 y RF-017).
+- Cierre de caja de cada periodo, que no debe registrarse más de una vez
+  (RF-023).
+- Identificadores definidos como únicos para usuarios y productos durante
+  su registro (RF-003 y RF-007).
 
 ### Estrategia
 
-\[Optimistic concurrency / locking / operaciones atómicas / etc.\]
+- Las ventas descontarán existencias mediante una operación atómica que
+  solo tendrá éxito si el stock actual alcanza para cubrir la cantidad
+  vendida. Las entradas incrementarán el stock actual de forma atómica.
+- Los ajustes manuales compararán el stock observado con el valor actual
+  al guardar. Si cambió, el sistema rechazará el ajuste para que el
+  administrador revise o repita el conteo; no se reintentará
+  automáticamente.
+- Una restricción única en la base de datos impedirá más de un cierre
+  para el mismo periodo.
+- Las restricciones únicas de los identificadores de usuarios y productos
+  se impondrán en la base de datos. Se asume una concurrencia operativa
+  baja; no se requieren bloqueos distribuidos.
 
 ### Transacciones
 
-\[Operaciones que deben ejecutarse de manera atómica.\]
+- **Registrar una venta:** validar y descontar el stock de todos los
+  productos, guardar la venta y sus detalles, y registrar los movimientos
+  de inventario. Si no se puede descontar el stock de algún producto, se
+  revierte la operación completa.
+- **Registrar una entrada de inventario:** incrementar el stock y guardar
+  el movimiento correspondiente como una sola operación.
+- **Ajustar existencias:** comprobar que el stock no haya cambiado,
+  actualizarlo y guardar el movimiento del ajuste como una sola operación.
+- **Registrar un cierre de caja:** calcular los importes del periodo y
+  registrar el cierre como una sola operación. La restricción única por
+  periodo protege contra cierres duplicados.
 
 ---
 
 ## 13. Manejo de errores
 
-  Error          Respuesta
+Los errores de negocio se manejarán mediante el patrón **Result**. Las operaciones
+de aplicación devolverán un resultado de éxito o de fallo con un código y un
+mensaje personalizado, para que la API pueda responder con información útil
+sin usar excepciones como flujo normal de control.
 
----
+La API traducirá los errores del resultado a respuestas HTTP según su tipo:
 
-  Validation     400
-  Unauthorized   401
-  Forbidden      403
-  Not Found      404
-  Conflict       409
-  Unexpected     500
+| Tipo de error                                    | Respuesta |
+| ------------------------------------------------ | --------: |
+| Validación o solicitud inválida                |       400 |
+| No autenticado                                   |       401 |
+| Sin permisos                                     |       403 |
+| Recurso no encontrado                            |       404 |
+| Conflicto con el estado o las reglas del negocio |       409 |
 
-\[Agregar convenciones adicionales.\]
+Las excepciones no esperadas se manejarán en un middleware global de excepciones.
+El middleware registrará los detalles técnicos en los logs y responderá al cliente
+con un mensaje genérico y un identificador de seguimiento, sin exponer trazas ni
+información interna. Estas respuestas usarán el estado 500, salvo que se defina
+una correspondencia específica para una excepción conocida.
 
 ---
 
@@ -1521,18 +1893,18 @@ Commit / Pull Request
 
 ## 17. Decisiones arquitectónicas
 
-Las decisiones importantes se encuentran en:
+Las decisiones y su estado se documentan en [docs/adr/](adr/):
 
-```text
-docs/adr/
-```
-
-  ADR       Decisión       Estado
-
----
-
-  ADR-001   \[Decisión\]   Accepted
-  ADR-002   \[Decisión\]   Accepted
+| ADR                                                              | Decisión                                                                            | Estado   |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------- |
+| [ADR-001](adr/ADR-001-autenticacion-jwt-y-refresh-token.md)       | JWT de acceso y refresh token en cookie; rotación al renovar                        | Accepted |
+| [ADR-002](adr/ADR-002-autorizacion-mediante-claims.md)            | Autorización con rol e identificador en claims                                      | Accepted |
+| [ADR-003](adr/ADR-003-validacion-por-capas-y-restricciones-bd.md) | Validación por capas y constraints en la base de datos                              | Accepted |
+| [ADR-004](adr/ADR-004-rate-limiting-por-tipo-de-endpoint.md)      | Ventana deslizante para autenticación, renovación y endpoints protegidos generales | Accepted |
+| [ADR-005](adr/ADR-005-despliegue-bajo-un-origen.md)               | Frontend y API bajo un origen con enrutamiento por rutas                             | Accepted |
+| [ADR-006](adr/ADR-006-cors-y-origen-unico.md)                     | Sin CORS en producción de mismo origen; allowlist local en desarrollo               | Accepted |
+| [ADR-007](adr/ADR-007-samesite-strict.md)                         | Cookie de refresh con `SameSite=Strict`                                            | Accepted |
+| [ADR-008](adr/ADR-008-proteccion-csrf-refresh.md)                 | Protección CSRF del endpoint de renovación                                         | Proposed |
 
 ---
 
