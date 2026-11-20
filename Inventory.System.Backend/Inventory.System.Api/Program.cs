@@ -1,10 +1,4 @@
-using Inventory.System.Infrastructure;
-
 var builder = WebApplication.CreateBuilder(args);
-
-var connectionString = builder.Configuration.GetConnectionString("InventoryDatabase")
-    ?? throw new InvalidOperationException(
-        "Connection string 'InventoryDatabase' is required. Configure it using ConnectionStrings__InventoryDatabase.");
 
 // Add services to the container.
 
