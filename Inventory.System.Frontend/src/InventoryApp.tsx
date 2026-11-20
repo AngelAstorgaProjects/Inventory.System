@@ -45,7 +45,7 @@ export function InventoryApp() {
   </section></div>
 
   return <div className="app-shell">
-    <aside className="sidebar"><a className="brand" href="#inicio"><span className="brand-icon"><AppstoreOutlined /></span><span>Inventory<span className="brand-light">System</span></span></a><div className="sidebar-caption">MI NEGOCIO</div>{menu}<div className="sidebar-note"><span className="demo-dot" /> Datos de demostración<p>Tu inventario, siempre a mano.</p></div></aside>
+    <aside className="sidebar"><a className="brand" href="#inicio"><span className="brand-icon"><AppstoreOutlined /></span><span>Easy<span className="brand-light">Sell</span></span></a><div className="sidebar-caption">MI NEGOCIO</div>{menu}<div className="sidebar-note"><span className="demo-dot" /> Datos de demostración<p>Tu inventario, siempre a mano.</p></div></aside>
     <div className="workspace">
       <header className="workspace-header"><div className="workspace-title"><Button className="mobile-menu-button" aria-label="Abrir menú" icon={<MenuOutlined />} onClick={() => setNavigationOpen(true)} /><span>Mi negocio <span className="header-divider">/</span> <strong>{available.find(module => module.key === activeRoute)?.label}</strong></span></div>
         <Dropdown trigger={['click']} menu={{ items: [
@@ -65,7 +65,7 @@ export function InventoryApp() {
         <footer className="page-footer"><span><span className="demo-dot" /> Demostración interactiva</span><span>Datos guardados en este navegador · Sin conexión al servidor</span></footer>
       </main>
     </div>
-    <Drawer title="Mi negocio" placement="left" open={navigationOpen} onClose={() => setNavigationOpen(false)}>{menu}</Drawer>
+    <Drawer title="EasySell" placement="left" open={navigationOpen} onClose={() => setNavigationOpen(false)}>{menu}</Drawer>
     <nav className="mobile-bottom-nav" aria-label="Navegación principal">{available.slice(0, 3).map(module => <a key={module.key} href={`#${module.key}`} aria-current={activeRoute === module.key ? 'page' : undefined}>{module.icon}<span>{module.label}</span></a>)}<button onClick={() => setNavigationOpen(true)}><MenuOutlined /><span>Más</span></button></nav>
   </div>
 }
