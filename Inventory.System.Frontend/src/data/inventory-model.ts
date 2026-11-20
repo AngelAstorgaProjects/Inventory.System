@@ -10,7 +10,15 @@ export interface User {
 }
 export type UserValues = Omit<User, 'id'>
 export interface SaleItem { productId: number; name: string; quantity: number; price: number }
-export interface Sale { id: string; folio: string; date: string; userId: number; userName: string; items: SaleItem[]; total: number }
+export interface Sale { id: string; folio: string; date: string; userId: number; userName: string; items: SaleItem[]; total: number; cashShiftId?: string }
+export interface CashShift {
+  id: string
+  openedAt: string
+  openedByUserId: number
+  openedBy: string
+  openingBalance: number
+  closing?: { date: string; userId: number; userName: string; countedCash: number }
+}
 export interface Movement {
   id: string; date: string; productId: number; productName: string
   type: 'Entrada' | 'Salida' | 'Venta' | 'Ajuste'
@@ -25,11 +33,14 @@ export interface Discrepancy {
 export interface InventoryState {
   version: 1
   products: Product[]; users: User[]; sales: Sale[]; movements: Movement[]; discrepancies: Discrepancy[]
+  cashShifts: CashShift[]
 }
 export type Command =
   | { type: 'saveProduct'; values: ProductValues; id?: number }
   | { type: 'toggleProduct'; id: number }
-  | { type: 'sale'; items: { productId: number; quantity: number }[] }
+  | { type: 'sale'; cashShiftId: string; items: { productId: number; quantity: number }[] }
+  | { type: 'openCash'; openingBalance: number }
+  | { type: 'closeCash'; cashShiftId: string; countedCash: number }
   | { type: 'movement'; productId: number; kind: 'Entrada' | 'Salida'; quantity: number; reason: string }
   | { type: 'saveUser'; values: UserValues; id?: number }
   | { type: 'toggleUser'; id: number }
@@ -40,6 +51,28 @@ const id = () => crypto.randomUUID()
 const requireValue = (condition: unknown, message: string) => { if (!condition) throw new Error(message) }
 const integer = (value: number) => Number.isSafeInteger(value) && value >= 0
 const round = (value: number) => Math.round(value * 100) / 100
+const validCash = (value: number) => integer(Math.round(value * 100)) && value >= 0 && round(value) === value
+
+export const openCashShift = (state: InventoryState) => state.cashShifts.find(shift => !shift.closing)
+export const cashDifference = (counted: number, expected: number) =>
+  (Math.round(counted * 100) - Math.round(expected * 100)) / 100
+
+export function cashCut(sales: Sale[]) {
+  const products = new Map<number, { productId: number; name: string; quantity: number; cents: number }>()
+  for (const sale of sales) {
+    for (const item of sale.items) {
+      const row = products.get(item.productId) ?? { productId: item.productId, name: item.name, quantity: 0, cents: 0 }
+      row.quantity += item.quantity
+      row.cents += Math.round(item.price * 100) * item.quantity
+      products.set(item.productId, row)
+    }
+  }
+  return {
+    salesCount: sales.length,
+    total: sales.reduce((sum, sale) => sum + Math.round(sale.total * 100), 0) / 100,
+    products: [...products.values()].map(({ cents, ...product }) => ({ ...product, total: cents / 100 })),
+  }
+}
 
 export function executeCommand(state: InventoryState, command: Command, userId: number, date = new Date().toISOString()): InventoryState {
   const user = state.users.find(item => item.id === userId)
@@ -76,7 +109,23 @@ export function executeCommand(state: InventoryState, command: Command, userId: 
       const product = productFor(command.id)
       return { ...state, products: state.products.map(item => item.id === product.id ? { ...item, active: !item.active } : item) }
     }
+    case 'openCash': {
+      requireValue(!openCashShift(state), 'Ya hay un turno de caja abierto.')
+      requireValue(validCash(command.openingBalance), 'Ingresa un monto inicial de cero o más, con hasta dos decimales.')
+      const shift: CashShift = { id: id(), openedAt: date, openedByUserId: actor.id, openedBy: actor.name, openingBalance: command.openingBalance }
+      return { ...state, cashShifts: [shift, ...state.cashShifts] }
+    }
+    case 'closeCash': {
+      admin()
+      const shift = openCashShift(state)
+      requireValue(shift && shift.id === command.cashShiftId, 'El turno de caja ya está cerrado o no existe.')
+      requireValue(validCash(command.countedCash), 'Ingresa el efectivo contado, de cero o más, con hasta dos decimales.')
+      const closing = { date, userId: actor.id, userName: actor.name, countedCash: command.countedCash }
+      return { ...state, cashShifts: state.cashShifts.map(item => item.id === command.cashShiftId ? { ...item, closing } : item) }
+    }
     case 'sale': {
+      const shift = openCashShift(state)
+      requireValue(shift && shift.id === command.cashShiftId, 'Abre un turno de caja para registrar la venta.')
       requireValue(command.items.length, 'Agrega al menos un producto a la venta.')
       const quantities = new Map<number, number>()
       for (const line of command.items) {
@@ -91,7 +140,7 @@ export function executeCommand(state: InventoryState, command: Command, userId: 
       })
       const year = new Date(date).getFullYear()
       const sequence = state.sales.filter(sale => new Date(sale.date).getFullYear() === year).length + 1
-      const sale: Sale = { id: id(), folio: `INV-${year}-${String(sequence).padStart(4, '0')}`, date, userId: actor.id, userName: actor.name, items, total: round(items.reduce((sum, item) => sum + item.price * item.quantity, 0)) }
+      const sale: Sale = { id: id(), folio: `INV-${year}-${String(sequence).padStart(4, '0')}`, date, userId: actor.id, userName: actor.name, cashShiftId: command.cashShiftId, items, total: items.reduce((sum, item) => sum + Math.round(item.price * 100) * item.quantity, 0) / 100 }
       return { ...state,
         sales: [sale, ...state.sales],
         products: state.products.map(product => ({ ...product, stock: product.stock - (quantities.get(product.id) ?? 0) })),
@@ -161,7 +210,7 @@ export function createDemoState(): InventoryState {
     { id: 2, name: 'María López', email: 'maria@inventario.demo', role: 'Vendedor', active: true },
     { id: 3, name: 'Luis García', email: 'luis@inventario.demo', role: 'Vendedor', active: false },
   ]
-  let state: InventoryState = { version: 1, products: initialProducts.map(product => ({ ...product, stock: 0 })), users, sales: [], movements: [], discrepancies: [] }
+  let state: InventoryState = { version: 1, products: initialProducts.map(product => ({ ...product, stock: 0 })), users, sales: [], movements: [], discrepancies: [], cashShifts: [] }
   const batches = [[1, 3], [2, 4], [3, 2], [1, 2], [4, 1], [6, 1], [7, 2]]
   const seedDate = (days: number, hour: number) => { const date = new Date(); date.setDate(date.getDate() - days); date.setHours(hour, 15, 0, 0); return date.toISOString() }
   for (const product of initialProducts.filter(item => item.stock > 0)) {
@@ -171,7 +220,12 @@ export function createDemoState(): InventoryState {
     state.movements.unshift({ id: id(), date: seedDate(7, 8), productId: product.id, productName: product.name, type: 'Entrada', quantity, previous: 0, next: quantity, reason: 'Carga inicial de demostración', userId: 1, userName: users[0].name })
   }
   batches.forEach(([productId, quantity], index) => {
-    state = executeCommand(state, { type: 'sale', items: [{ productId, quantity }] }, index % 2 ? 2 : 1, seedDate(Math.max(0, 5 - index), 9 + index))
+    const days = Math.max(0, 5 - index)
+    const hour = 9 + index
+    state = executeCommand(state, { type: 'openCash', openingBalance: 0 }, 1, seedDate(days, hour - 1))
+    const cashShiftId = state.cashShifts[0].id
+    state = executeCommand(state, { type: 'sale', cashShiftId, items: [{ productId, quantity }] }, index % 2 ? 2 : 1, seedDate(days, hour))
+    state = executeCommand(state, { type: 'closeCash', cashShiftId, countedCash: state.sales[0].total }, 1, seedDate(days, hour))
   })
   state = executeCommand(state, { type: 'discrepancy', productId: 3, counted: 22, reason: 'Diferencia detectada en conteo de estante (ejemplo).' }, 1)
   return state

@@ -1,6 +1,6 @@
 import { useFeedback } from '../../shared/useFeedback'
 import { useState } from 'react'
-import { Descriptions, Drawer, Dropdown, Button, Table } from 'antd'
+import { App, Descriptions, Modal, Dropdown, Button, Table } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { PlusOutlined } from '@ant-design/icons'
 import type { InventoryController } from '../../data/useInventory'
@@ -20,6 +20,7 @@ export function ProductsPage({ store }: { store: InventoryController }) {
   const [detailId, setDetailId] = useState<number | null>(null)
   const [page, setPage] = useState(1)
   const feedback = useFeedback()
+  const { modal } = App.useApp()
   const detail = state.products.find(product => product.id === detailId)
   const filtered = state.products.filter(product =>
     normalize(`${product.name} ${product.description} ${product.id} ${product.barcode ?? ''}`).includes(normalize(query.trim())) &&
@@ -35,9 +36,30 @@ export function ProductsPage({ store }: { store: InventoryController }) {
 
   function scan(code: string) {
     const product = state.products.find(item => item.barcode === code)
-    if (product) { setQuery(code); setStatus('all'); setPage(1); setDetailId(product.id) }
-    else if (isAdmin) { setNewBarcode(code); setCreating(true); setEditing(null); setDetailId(null) }
+    if (isAdmin) {
+      setEditing(product ?? null)
+      setCreating(!product)
+      setNewBarcode(product ? '' : code)
+    }
+    else if (product) setDetailId(product.id)
     else feedback(() => { throw new Error('Código no registrado. Un administrador puede agregar el producto.') })
+  }
+
+  function toggleProduct(product: Product) {
+    const update = () => feedback(() => {
+      run({ type: 'toggleProduct', id: product.id })
+      setPage(1)
+    }, product.active ? 'Producto desactivado.' : 'Producto activado.')
+
+    if (product.active) {
+      modal.confirm({
+        title: `¿Desactivar ${product.name}?`,
+        content: 'El producto dejará de estar disponible para nuevas ventas.',
+        okText: 'Desactivar',
+        okButtonProps: { danger: true },
+        onOk: update,
+      })
+    } else update()
   }
 
   function actions(product: Product) {
@@ -45,10 +67,7 @@ export function ProductsPage({ store }: { store: InventoryController }) {
       { key: 'detail', label: 'Ver detalle', onClick: () => setDetailId(product.id) },
       ...(isAdmin ? [
         { key: 'edit', label: 'Editar', onClick: () => { setCreating(false); setEditing(product) } },
-        { key: 'status', label: product.active ? 'Desactivar' : 'Activar', onClick: () => feedback(() => {
-          run({ type: 'toggleProduct', id: product.id }); setPage(1)
-          if (editing?.id === product.id) setEditing(null)
-        }, product.active ? 'Producto desactivado.' : 'Producto activado.') },
+        { key: 'status', danger: product.active, label: product.active ? 'Desactivar' : 'Activar', onClick: () => toggleProduct(product) },
       ] : []),
     ] }}><Button type="text" className="row-actions" aria-label={`Opciones de ${product.name}`}>Opciones</Button></Dropdown>
   }
@@ -64,7 +83,7 @@ export function ProductsPage({ store }: { store: InventoryController }) {
 
   return <>
     <PageHeading title="Productos" />
-    {(creating || editing) && <ProductForm key={editing?.id ?? `new-${newBarcode}`} product={editing ?? undefined} barcode={newBarcode} onSave={saveProduct} onBack={() => { setCreating(false); setEditing(null); setNewBarcode('') }} />}
+    {isAdmin && (creating || editing) && <ProductForm key={editing?.id ?? `new-${newBarcode}`} product={editing ?? undefined} barcode={newBarcode} onSave={saveProduct} onCancel={() => { setCreating(false); setEditing(null); setNewBarcode('') }} />}
     <div className="module-toolbar">
       {isAdmin && <Button type="primary" icon={<PlusOutlined />} disabled={creating} onClick={() => { setNewBarcode(''); setEditing(null); setCreating(true) }}>Agregar producto</Button>}
       <SearchField value={query} onChange={value => { setQuery(value); setPage(1) }} placeholder="Buscar producto o código…" />
@@ -81,7 +100,7 @@ export function ProductsPage({ store }: { store: InventoryController }) {
         <div className="mobile-card-bottom"><strong>{money(product.price)}</strong><StockText stock={product.stock} />{actions(product)}</div>
       </article>)}
     </div>
-    <Drawer title="Detalle del producto" open={!!detail} onClose={() => setDetailId(null)}>
+    <Modal centered title="Detalle del producto" open={!!detail} footer={null} onCancel={() => setDetailId(null)}>
       {detail && <Descriptions column={1} items={[
         { key: 'id', label: 'ID', children: `#${String(detail.id).padStart(4, '0')}` },
         { key: 'name', label: 'Nombre', children: detail.name },
@@ -91,6 +110,6 @@ export function ProductsPage({ store }: { store: InventoryController }) {
         { key: 'stock', label: 'Existencias', children: <StockText stock={detail.stock} /> },
         { key: 'status', label: 'Estado', children: <StatusText active={detail.active} /> },
       ]} />}
-    </Drawer>
+    </Modal>
   </>
 }

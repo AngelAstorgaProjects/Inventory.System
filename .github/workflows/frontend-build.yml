@@ -4,6 +4,9 @@ on:
   pull_request:
     branches: [develop, main]
     types: [opened, synchronize, reopened, edited]
+    paths:
+      - 'Inventory.System.Frontend/**'
+      - '.github/workflows/frontend-build.yml'
 
 permissions:
   contents: read

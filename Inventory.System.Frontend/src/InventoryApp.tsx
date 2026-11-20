@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Alert, Avatar, Button, Drawer, Dropdown, Menu, Select } from 'antd'
-import { AppstoreOutlined, BarChartOutlined, HomeOutlined, MenuOutlined, ShoppingCartOutlined, SwapOutlined, TeamOutlined, WarningOutlined } from '@ant-design/icons'
+import { Alert, Avatar, Button, Drawer, Dropdown, Menu, Modal, Select } from 'antd'
+import { AppstoreOutlined, BarChartOutlined, HomeOutlined, MenuOutlined, ShoppingCartOutlined, SwapOutlined, TeamOutlined, WalletOutlined, WarningOutlined } from '@ant-design/icons'
 import { useInventory } from './data/useInventory'
 import { ProductsPage } from './features/products/ProductsPage'
 import { DashboardPage } from './features/dashboard/DashboardPage'
 import { SalesPage } from './features/sales/SalesPage'
+import { CashPage } from './features/cash/CashPage'
 import { MovementsPage } from './features/movements/MovementsPage'
 import { DiscrepanciesPage } from './features/discrepancies/DiscrepanciesPage'
 import { ReportsPage } from './features/reports/ReportsPage'
@@ -14,6 +15,7 @@ const modules = [
   { key: 'inicio', label: 'Inicio', icon: <HomeOutlined /> },
   { key: 'productos', label: 'Productos', icon: <AppstoreOutlined /> },
   { key: 'ventas', label: 'Ventas', icon: <ShoppingCartOutlined /> },
+  { key: 'caja', label: 'Caja', icon: <WalletOutlined /> },
   { key: 'movimientos', label: 'Movimientos', icon: <SwapOutlined /> },
   { key: 'discrepancias', label: 'Discrepancias', icon: <WarningOutlined /> },
   { key: 'reportes', label: 'Reportes', icon: <BarChartOutlined /> },
@@ -34,15 +36,16 @@ export function InventoryApp() {
   function navigate(key: string) { location.hash = key; setRoute(key); setNavigationOpen(false); window.scrollTo({ top: 0 }) }
   const available = modules.filter(module => module.key !== 'usuarios' || store.isAdmin)
   const activeRoute = available.some(module => module.key === route) ? route : 'inicio'
-  const menu = <Menu mode="inline" selectedKeys={[activeRoute]} items={available} onClick={({ key }: { key: string }) => navigate(key)} />
+  const menu = <Menu className="navigation-menu" mode="inline" selectedKeys={[activeRoute]} items={available} onClick={({ key }: { key: string }) => navigate(key)} />
 
-  if (!store.user) return <div className="login-shell"><section className="login-card">
-    <div className="brand"><span className="brand-icon"><AppstoreOutlined /></span>Inventory<span className="brand-light">System</span></div>
-    <h1>Bienvenido de nuevo</h1><p>Selecciona un usuario para explorar tu inventario.</p>
+  if (!store.user) return <div className="login-shell"><Modal open centered width={440} title="Bienvenido de nuevo"
+    closable={false} keyboard={false} mask={{ closable: false }} footer={null}>
+    <div className="brand"><span className="brand-icon"><AppstoreOutlined /></span><span>Inventory<span className="brand-light">System</span></span></div>
+    <p className="muted">Selecciona un usuario para explorar tu inventario.</p>
     <Alert type="info" title="Acceso de demostración" description="Esta selección simula los roles. No es autenticación real." showIcon />
     <label htmlFor="login-user" className="field-label">Usuario</label><Select id="login-user" className="full-width" value={loginUser} onChange={(value: number) => setLoginUser(value)} options={store.state.users.filter(user => user.active).map(user => ({ value: user.id, label: `${user.name} · ${user.role}` }))} />
-    <Button block type="primary" onClick={() => store.selectUser(loginUser)}>Entrar a la demostración</Button>
-  </section></div>
+    <Button block type="primary" className="spaced-form" onClick={() => store.selectUser(loginUser)}>Entrar a la demostración</Button>
+  </Modal></div>
 
   return <div className="app-shell">
     <aside className="sidebar"><a className="brand" href="#inicio"><span className="brand-icon"><AppstoreOutlined /></span><span>Easy<span className="brand-light">Sell</span></span></a><div className="sidebar-caption">MI NEGOCIO</div>{menu}<div className="sidebar-note"><span className="demo-dot" /> Datos de demostración<p>Tu inventario, siempre a mano.</p></div></aside>
@@ -57,7 +60,8 @@ export function InventoryApp() {
         {store.storageWarning && <Alert className="storage-alert" type="warning" title={store.storageWarning} showIcon />}
         {activeRoute === 'inicio' && <DashboardPage store={store} navigate={navigate} />}
         {activeRoute === 'productos' && <ProductsPage store={store} />}
-        {activeRoute === 'ventas' && <SalesPage store={store} />}
+        {activeRoute === 'ventas' && <SalesPage store={store} onOpenCash={() => navigate('caja')} />}
+        {activeRoute === 'caja' && <CashPage store={store} onSell={() => navigate('ventas')} />}
         {activeRoute === 'movimientos' && <MovementsPage store={store} />}
         {activeRoute === 'discrepancias' && <DiscrepanciesPage store={store} />}
         {activeRoute === 'reportes' && <ReportsPage store={store} />}
