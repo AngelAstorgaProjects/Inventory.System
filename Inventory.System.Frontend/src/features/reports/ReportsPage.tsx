@@ -50,7 +50,7 @@ export function ReportsPage({ store }: { store: InventoryController }) {
     setFrom(dayKey(date)); setTo(dayKey())
   }
   return <>
-    <PageHeading title="Reportes" subtitle="Consulta el comportamiento de tus ventas e inventario." extra={<Button icon={<DownloadOutlined />} disabled={invalid || !sales.length} onClick={() => downloadCsv([
+    <PageHeading title="Reportes" subtitle="Consulta el comportamiento de tus ventas e inventario." extra={<Button type="primary" className="action-tone action-export" icon={<DownloadOutlined />} disabled={invalid || !sales.length} onClick={() => downloadCsv([
       ['Folio', 'Fecha', 'Usuario', 'Producto', 'Cantidad', 'Precio unitario MXN', 'Importe MXN'],
       ...sales.flatMap(sale => sale.items.map(item => [sale.folio, new Date(sale.date).toLocaleString('es-MX'), sale.userName, item.name, item.quantity, item.price, Math.round(item.quantity * item.price * 100) / 100])),
     ])}>Exportar CSV</Button>} />

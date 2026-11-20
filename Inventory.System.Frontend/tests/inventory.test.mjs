@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createDemoState, executeCommand } from '../src/data/inventory-model.ts'
+import { cashCut, cashDifference, createDemoState, executeCommand, openCashShift } from '../src/data/inventory-model.ts'
+
+const withOpenCash = () => executeCommand(createDemoState(), { type: 'openCash', openingBalance: 0 }, 1)
 
 test('demo ledger reconciles with every product balance and recorded sale', () => {
   const state = createDemoState()
@@ -18,9 +20,9 @@ test('demo ledger reconciles with every product balance and recorded sale', () =
 })
 
 test('sale atomically combines repeated products and records the actor and stock change', () => {
-  const state = createDemoState()
+  const state = withOpenCash()
   const previous = state.products.find(product => product.id === 1).stock
-  const next = executeCommand(state, { type: 'sale', items: [{ productId: 1, quantity: 2 }, { productId: 1, quantity: 3 }] }, 2)
+  const next = executeCommand(state, { type: 'sale', cashShiftId: openCashShift(state).id, items: [{ productId: 1, quantity: 2 }, { productId: 1, quantity: 3 }] }, 2)
   assert.equal(next.products.find(product => product.id === 1).stock, previous - 5)
   assert.equal(state.products.find(product => product.id === 1).stock, previous)
   assert.equal(next.sales[0].items.length, 1)
@@ -31,12 +33,13 @@ test('sale atomically combines repeated products and records the actor and stock
 })
 
 test('invalid sale cannot partially decrement another product', () => {
-  const state = createDemoState()
+  const state = withOpenCash()
+  const cashShiftId = openCashShift(state).id
   const snapshot = JSON.stringify(state)
-  assert.throws(() => executeCommand(state, { type: 'sale', items: [{ productId: 1, quantity: 1 }, { productId: 5, quantity: 1 }] }, 1), /insuficientes/)
+  assert.throws(() => executeCommand(state, { type: 'sale', cashShiftId, items: [{ productId: 1, quantity: 1 }, { productId: 5, quantity: 1 }] }, 1), /insuficientes/)
   assert.equal(JSON.stringify(state), snapshot)
-  assert.throws(() => executeCommand(state, { type: 'sale', items: [{ productId: 8, quantity: 1 }] }, 1), /desactivado/)
-  assert.throws(() => executeCommand(state, { type: 'sale', items: [{ productId: 1, quantity: 0.5 }] }, 1), /entero/)
+  assert.throws(() => executeCommand(state, { type: 'sale', cashShiftId, items: [{ productId: 8, quantity: 1 }] }, 1), /desactivado/)
+  assert.throws(() => executeCommand(state, { type: 'sale', cashShiftId, items: [{ productId: 1, quantity: 0.5 }] }, 1), /entero/)
 })
 
 test('inactive users and sellers cannot perform administration', () => {
@@ -66,9 +69,9 @@ test('stock entries and adjustments require reasons and prevent negative balance
 })
 
 test('discrepancy resolution uses a confirmed recount against current stock', () => {
-  let state = createDemoState()
+  let state = withOpenCash()
   const discrepancy = state.discrepancies[0]
-  state = executeCommand(state, { type: 'sale', items: [{ productId: discrepancy.productId, quantity: 1 }] }, 1)
+  state = executeCommand(state, { type: 'sale', cashShiftId: openCashShift(state).id, items: [{ productId: discrepancy.productId, quantity: 1 }] }, 1)
   const next = executeCommand(state, { type: 'resolve', id: discrepancy.id, counted: 21, resolution: 'Recount confirmed' }, 1)
   assert.equal(next.products.find(product => product.id === discrepancy.productId).stock, 21)
   assert.equal(next.movements[0].previous, 23)
@@ -78,8 +81,52 @@ test('discrepancy resolution uses a confirmed recount against current stock', ()
 })
 
 test('sales folios restart the sequence for a new year', () => {
-  const state = createDemoState()
+  const state = withOpenCash()
   const year = new Date().getFullYear() + 1
-  const next = executeCommand(state, { type: 'sale', items: [{ productId: 1, quantity: 1 }] }, 1, `${year}-02-01T12:00:00.000Z`)
+  const next = executeCommand(state, { type: 'sale', cashShiftId: openCashShift(state).id, items: [{ productId: 1, quantity: 1 }] }, 1, `${year}-02-01T12:00:00.000Z`)
   assert.equal(next.sales[0].folio, `INV-${year}-0001`)
+})
+
+test('cash requires explicit funding and rejects sales outside the selected open shift', () => {
+  const state = createDemoState()
+  const items = [{ productId: 1, quantity: 1 }]
+  assert.throws(() => executeCommand(state, { type: 'sale', cashShiftId: 'missing', items }, 2), /Abre un turno/)
+  for (const openingBalance of [undefined, -1, 0.001]) {
+    assert.throws(() => executeCommand(state, { type: 'openCash', openingBalance }, 2), /monto inicial/)
+  }
+
+  const opened = executeCommand(state, { type: 'openCash', openingBalance: 0 }, 2)
+  const shift = openCashShift(opened)
+  assert.equal(shift.openingBalance, 0)
+  assert.throws(() => executeCommand(opened, { type: 'openCash', openingBalance: 0 }, 1), /Ya hay/)
+  const sold = executeCommand(opened, { type: 'sale', cashShiftId: shift.id, items }, 2)
+  assert.equal(sold.sales[0].cashShiftId, shift.id)
+
+  const close = { type: 'closeCash', cashShiftId: shift.id, countedCash: 20 }
+  assert.throws(() => executeCommand(sold, close, 2), /Administrador/)
+  const closed = executeCommand(sold, close, 1)
+  assert.equal(openCashShift(closed), undefined)
+  assert.equal(closed.cashShifts[0].closing.countedCash, 20)
+  assert.throws(() => executeCommand(closed, close, 1), /cerrado/)
+  const reopened = executeCommand(closed, { type: 'openCash', openingBalance: 100 }, 1)
+  assert.throws(() => executeCommand(reopened, { type: 'sale', cashShiftId: shift.id, items }, 2), /Abre un turno/)
+})
+
+test('cash cut groups product quantities and keeps historical prices', () => {
+  const state = withOpenCash()
+  const cashShiftId = openCashShift(state).id
+  const sale = { type: 'sale', cashShiftId, items: [{ productId: 1, quantity: 1 }] }
+  const first = executeCommand(state, sale, 2)
+  const product = first.products.find(item => item.id === 1)
+  const edited = executeCommand(first, { type: 'saveProduct', id: 1, values: { ...product, price: 25.01 } }, 1)
+  const second = executeCommand(edited, sale, 2)
+  const result = cashCut(second.sales.filter(item => item.cashShiftId === cashShiftId))
+  assert.equal(result.salesCount, 2)
+  assert.equal(result.total, 47.01)
+  assert.equal(result.products[0].quantity, 2)
+  assert.equal(result.products[0].total, 47.01)
+  const expected = 100.25 + result.total
+  assert.equal(cashDifference(147.26, expected), 0)
+  assert.equal(cashDifference(147.25, expected), -0.01)
+  assert.equal(cashDifference(147.27, expected), 0.01)
 })
