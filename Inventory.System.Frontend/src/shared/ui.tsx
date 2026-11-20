@@ -6,8 +6,8 @@ export function PageHeading({ title, subtitle, extra }: { title: string; subtitl
   return <div className="page-heading"><div><h1>{title}<span className="heading-dot">.</span></h1>{subtitle && <p>{subtitle}</p>}</div>{extra}</div>
 }
 
-export function SearchField({ value, onChange, placeholder = 'Buscar…' }: { value: string; onChange: (value: string) => void; placeholder?: string }) {
-  return <Input className="product-search" aria-label={placeholder} prefix={<SearchOutlined />} placeholder={placeholder} allowClear value={value} onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value)} />
+export function SearchField({ value, onChange, onSubmit, placeholder = 'Buscar…' }: { value: string; onChange: (value: string) => void; onSubmit?: () => void; placeholder?: string }) {
+  return <Input className="product-search" aria-label={placeholder} prefix={<SearchOutlined />} placeholder={placeholder} allowClear value={value} onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value)} onPressEnter={onSubmit} />
 }
 
 export function StatusText({ active }: { active: boolean }) {

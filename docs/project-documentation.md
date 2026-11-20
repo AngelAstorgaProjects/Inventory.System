@@ -61,6 +61,8 @@ El sistema contemplará:
   inventario.
 - Consulta de cortes de caja con el resumen del dinero total vendido y
   el dinero vendido por producto.
+- Apertura obligatoria de un turno de caja antes de registrar ventas, con
+  un fondo inicial que puede ser de $0.00, y cierre con arqueo de efectivo.
 
 ### 2.2 Fuera de alcance
 
@@ -488,6 +490,8 @@ Usuario autorizado.
 **Criterios de aceptación:**
 
 - La venta deberá contener al menos un producto.
+- Solo se podrá registrar una venta en un turno de caja abierto. El sistema
+  asociará cada venta al turno correspondiente (RF-024).
 - Todos los productos incluidos deberán existir y encontrarse activos.
 - Las cantidades vendidas deberán ser mayores que cero.
 - El sistema deberá validar que existan suficientes unidades
@@ -621,6 +625,8 @@ Usuario administrador.
 **Criterios de aceptación:**
 
 - El administrador deberá poder definir el periodo del corte.
+- Al consultar el corte de un turno, el sistema deberá usar las ventas
+  asociadas a ese turno. La consulta no cambia su estado.
 - El sistema deberá mostrar el importe total de las ventas del periodo.
 - El sistema deberá mostrar por producto la cantidad vendida y el importe
   correspondiente.
@@ -638,9 +644,8 @@ caja y el arqueo de efectivo se especifican en RF-023.
 
 **Descripción:**
 
-El sistema deberá permitir que el administrador registre el cierre de
-caja para un periodo, indicando el saldo inicial y el efectivo físico
-contado al cierre.
+El sistema deberá permitir que el administrador cierre un turno de caja
+abierto, registrando el efectivo físico contado al cierre.
 
 **Actor:**
 
@@ -648,19 +653,44 @@ Usuario administrador.
 
 **Criterios de aceptación:**
 
-- El administrador deberá indicar el periodo que se cierra y el saldo
-  inicial de efectivo.
+- El administrador deberá seleccionar el turno abierto que se cierra. El
+  sistema deberá recuperar el fondo inicial registrado en la apertura.
 - El administrador deberá registrar el efectivo físico contado al cierre.
-- El sistema deberá calcular el efectivo esperado como el saldo inicial
-  más el total de las ventas en efectivo registradas durante el periodo.
+- El sistema deberá calcular el efectivo esperado como el fondo inicial
+  más el total de las ventas en efectivo asociadas al turno. Si el turno
+  no tuvo ventas, ese total será de $0.00.
 - El sistema deberá calcular la diferencia como el efectivo contado
   menos el efectivo esperado.
 - El sistema deberá indicar si la caja quedó cuadrada, con faltante o
   con sobrante, según el signo de la diferencia.
 - El cierre deberá registrar al usuario que lo realizó y la fecha y hora.
-- El sistema no deberá permitir más de un cierre para el mismo periodo.
+- El sistema deberá marcar el turno como cerrado al confirmar el cierre.
+  Un turno cerrado no admite nuevas ventas ni otro cierre.
 
 ---
+
+### RF-024 --- Abrir turno de caja
+
+**Descripción:**
+
+El sistema deberá permitir abrir un turno de caja antes de registrar
+ventas, capturando el efectivo físico disponible al inicio del turno.
+
+**Actor:**
+
+Usuario autorizado para abrir caja.
+
+**Criterios de aceptación:**
+
+- El monto inicial es obligatorio. Debe ser igual o mayor que $0.00.
+- El usuario puede capturar explícitamente $0.00 cuando no hay efectivo
+  inicial. Un campo vacío no equivale a $0.00.
+- El sistema deberá rechazar montos negativos, valores no numéricos y la
+  omisión del monto inicial.
+- Al confirmar la apertura, el sistema deberá guardar el monto inicial,
+  el usuario responsable y la fecha y hora, y dejar el turno abierto.
+- Si no hay un turno abierto para la venta, el sistema deberá bloquear
+  su registro e indicar que se requiere abrir un turno de caja.
 
 ---
 
@@ -749,6 +779,8 @@ negocio y operaciones críticas.
 Como mínimo, deberán contemplarse pruebas para:
 
 - Registro de ventas y cálculo de sus totales.
+- Apertura con $0.00, rechazo de un monto vacío o negativo, bloqueo de
+  ventas sin turno abierto y cálculo del arqueo con el fondo de apertura.
 - Modificación de existencias producida por una venta.
 - Validación de existencias disponibles.
 - Operaciones concurrentes que modifiquen el inventario.
@@ -848,16 +880,26 @@ El cambio será:
 El importe recibido deberá ser igual o mayor que el total; el cambio no
 podrá ser negativo.
 
-Para el cierre de caja, el efectivo esperado será el saldo inicial más
-el total de las ventas en efectivo del periodo. La diferencia será el
-efectivo contado menos el efectivo esperado: cero indica caja cuadrada,
-un valor negativo indica faltante y uno positivo indica sobrante.
-
 ---
 
 #### RN-007 --- Ventas definitivas
 
 Una vez registrada una venta, esta no podrá ser cancelada ni eliminada.
+
+---
+
+#### RN-008 --- Turno de caja obligatorio para vender
+
+Cada venta debe pertenecer a un turno abierto al momento de confirmarla.
+El monto inicial se captura en la apertura, es obligatorio y puede ser
+de $0.00. El cierre usa ese monto sin volver a capturarlo.
+
+`Efectivo esperado = monto inicial + total de ventas en efectivo del turno`
+
+`Diferencia = efectivo contado − efectivo esperado`
+
+Una diferencia de cero indica caja cuadrada, un valor negativo indica
+faltante y un valor positivo indica sobrante.
 
 ## 6. Casos de uso
 
@@ -1032,16 +1074,19 @@ Registrar la venta de uno o más productos y actualizar las existencias correspo
 **Requisitos relacionados:**
 
 - RF-017 — Registrar venta.
+- RF-024 — Abrir turno de caja.
 - RN-003 — Existencias no negativas.
 - RN-004 — Disponibilidad para venta.
 - RN-005 — Precio histórico de venta.
 - RN-006 — Cálculo del total de venta.
 - RN-007 — Ventas definitivas.
+- RN-008 — Turno de caja obligatorio para vender.
 
 **Precondiciones:**
 
 - El usuario debe estar autenticado.
 - El usuario debe contar con autorización para registrar ventas.
+- Debe haber un turno de caja abierto para la venta.
 
 **Flujo principal:**
 
@@ -1055,8 +1100,8 @@ Registrar la venta de uno o más productos y actualizar las existencias correspo
 8. El usuario indica el importe recibido.
 9. El sistema valida que el importe recibido sea igual o mayor que el total y calcula el cambio.
 10. El usuario confirma la venta.
-11. El sistema valida que los productos se encuentren activos y que existan suficientes unidades disponibles.
-12. El sistema registra la venta, los precios aplicados, el importe recibido y el cambio.
+11. El sistema valida que el turno siga abierto, que los productos se encuentren activos y que existan suficientes unidades disponibles.
+12. El sistema registra la venta y la vincula al turno. Conserva los precios aplicados, el importe recibido y el cambio.
 13. El sistema disminuye las existencias correspondientes.
 14. El sistema registra los movimientos de inventario generados por la venta.
 15. El sistema asocia la venta y los movimientos con el usuario responsable y la fecha y hora.
@@ -1066,14 +1111,14 @@ Registrar la venta de uno o más productos y actualizar las existencias correspo
 
 **A1 — Existencias insuficientes**
 
-1. En el paso 9, uno o más productos no cuentan con existencias suficientes.
+1. En el paso 11, uno o más productos no cuentan con existencias suficientes.
 2. El sistema informa que la venta no puede completarse.
 3. La venta no se registra.
 4. No se aplican modificaciones parciales al inventario.
 
 **A2 — Producto no disponible**
 
-1. En el paso 9, uno de los productos se encuentra desactivado o ya no está disponible.
+1. En el paso 11, uno de los productos se encuentra desactivado o ya no está disponible.
 2. El sistema informa que el producto no puede venderse.
 3. La venta no se completa hasta corregir su contenido.
 
@@ -1083,6 +1128,13 @@ Registrar la venta de uno o más productos y actualizar las existencias correspo
 2. El sistema informa el problema.
 3. La venta no se registra hasta corregir los datos.
 
+**A4 — No hay turno abierto**
+
+1. El sistema detecta que no existe un turno abierto para la venta o que
+   el turno se cerró antes de confirmarla.
+2. El sistema bloquea el registro e indica que se necesita un turno abierto.
+3. La venta no se registra y las existencias no cambian.
+
 **Postcondiciones:**
 
 - La venta queda registrada de forma definitiva.
@@ -1090,7 +1142,7 @@ Registrar la venta de uno o más productos y actualizar las existencias correspo
 - El importe recibido y el cambio quedan conservados como parte de la venta.
 - Las existencias quedan actualizadas.
 - Los movimientos de inventario correspondientes quedan registrados.
-- La venta queda asociada al usuario responsable.
+- La venta queda asociada al usuario responsable y al turno de caja.
 
 ---
 
@@ -1157,40 +1209,65 @@ Configurar la generación automática y periódica de un reporte.
 Administrador.
 
 **Objetivo:**
-Registrar el efectivo contado al cierre de un periodo y conocer si la
+Registrar el efectivo contado al cierre de un turno y conocer si la
 caja quedó cuadrada, con faltante o con sobrante.
 
 **Requisitos relacionados:**
 
 - RF-022 — Consultar corte de caja.
 - RF-023 — Registrar cierre de caja.
+- RF-024 — Abrir turno de caja.
+- RN-008 — Turno de caja obligatorio para vender.
 
 **Precondiciones:**
 
 - El administrador debe estar autenticado y autorizado para cerrar caja.
-- Debe existir información de ventas para el periodo que se desea cerrar.
+- Debe existir un turno abierto. Puede cerrarse sin ventas registradas.
 
 **Flujo principal:**
 
-1. El administrador selecciona el periodo que va a cerrar.
-2. El sistema muestra las ventas en efectivo del periodo y solicita el saldo inicial.
-3. El administrador indica el saldo inicial y cuenta el efectivo físico disponible.
+1. El administrador selecciona el turno abierto que va a cerrar.
+2. El sistema muestra el monto inicial registrado al abrir el turno y el total de sus ventas en efectivo.
+3. El administrador cuenta el efectivo físico disponible.
 4. El administrador registra el efectivo contado.
-5. El sistema calcula el efectivo esperado como saldo inicial más el total vendido en efectivo.
+5. El sistema calcula el efectivo esperado como monto inicial más el total vendido en efectivo en ese turno.
 6. El sistema calcula la diferencia entre el efectivo contado y el esperado.
 7. El sistema muestra si la caja quedó cuadrada, con faltante o con sobrante.
 8. El administrador confirma el cierre.
-9. El sistema registra el cierre con el usuario responsable y la fecha y hora.
+9. El sistema registra el cierre con el usuario responsable y la fecha y hora. El turno pasa a cerrado.
 
-**Flujo alternativo — Periodo ya cerrado:**
+**Flujo alternativo — Turno ya cerrado:**
 
-1. El sistema detecta que ya existe un cierre para el periodo.
-2. El sistema informa que el periodo ya fue cerrado y no registra otro cierre.
+1. El sistema detecta que ya existe un cierre para el turno.
+2. El sistema informa que el turno ya fue cerrado y no registra otro cierre.
 
 **Postcondiciones:**
 
-- El cierre queda asociado al periodo y al usuario que lo realizó.
-- El efectivo esperado, la diferencia y el resultado se derivan de los valores registrados y las ventas del periodo.
+- El cierre queda asociado al turno y al usuario que lo realizó.
+- El efectivo esperado, la diferencia y el resultado se derivan del
+  monto inicial, el efectivo contado y las ventas del turno.
+
+---
+
+### CU-007 — Abrir turno de caja
+
+**Actor:** Usuario autenticado con autorización para abrir caja.
+
+**Requisitos relacionados:** RF-024 y RN-008.
+
+**Flujo principal:**
+
+1. El usuario selecciona **Abrir turno** en Caja.
+2. El sistema solicita el monto inicial de efectivo.
+3. El usuario captura el monto, incluido $0.00 si inicia sin efectivo,
+   y confirma la apertura.
+4. El sistema valida el importe y registra el turno abierto con el
+   monto inicial, el usuario y la fecha y hora de apertura.
+
+**Flujo alternativo — Monto inicial inválido:**
+
+Si el campo está vacío, contiene un valor no numérico o el monto es
+negativo, el sistema solicita corregirlo y no abre el turno.
 
 ---
 
@@ -1256,6 +1333,7 @@ caja quedó cuadrada, con faltante o con sobrante.
 **Propiedades principales:**
 
 - Productos vendidos (`SaleItem`).
+- Turno de caja asociado (`CashShift`).
 - Método de pago (inicialmente, efectivo).
 - Total.
 - Importe recibido.
@@ -1267,6 +1345,7 @@ caja quedó cuadrada, con faltante o con sobrante.
 **Reglas:**
 
 - Una venta debe contener al menos un producto.
+- El turno asociado debe estar abierto cuando se confirma la venta.
 - El método de pago debe ser uno de los métodos habilitados; inicialmente,
   solo se permite efectivo.
 - El total de la venta corresponde a la suma de los subtotales de sus productos.
@@ -1281,16 +1360,28 @@ caja quedó cuadrada, con faltante o con sobrante.
 - Calcular total.
 - Calcular cambio.
 
+#### CashShift
+
+**Tipo:** Entidad
+
+**Responsabilidad:** Representa la apertura del turno de caja al que se
+asocian las ventas.
+
+**Propiedades principales:** Monto inicial, usuario que abrió el turno
+y fecha y hora de apertura.
+
+**Reglas:** El monto inicial es obligatorio y no puede ser negativo.
+El turno está abierto hasta que se registra su cierre.
+
 #### CashClosing
 
 **Tipo:** Entidad
 
-**Responsabilidad:** Representa el arqueo y cierre de caja de un periodo.
+**Responsabilidad:** Representa el arqueo y cierre de un turno de caja.
 
 **Propiedades principales:**
 
-- Inicio y fin del periodo.
-- Saldo inicial.
+- Turno de caja cerrado (`CashShift`).
 - Efectivo contado físicamente.
 - Usuario responsable del cierre.
 - Fecha y hora del cierre.
@@ -1298,13 +1389,13 @@ caja quedó cuadrada, con faltante o con sobrante.
 
 **Valores derivados:**
 
-- Efectivo esperado: saldo inicial más ventas en efectivo del periodo.
+- Efectivo esperado: monto inicial más ventas en efectivo del turno.
 - Diferencia: efectivo contado menos efectivo esperado.
 - Resultado: caja cuadrada, faltante o sobrante, derivado de la diferencia.
 
 **Reglas:**
 
-- Solo puede existir un cierre por periodo.
+- Solo puede existir un cierre por turno.
 - Los importes de efectivo no pueden ser negativos.
 
 #### SaleItem
@@ -1389,11 +1480,14 @@ classDiagram
         CalculateSubtotal()
     }
 
+    class CashShift {
+        <<Entity>>
+        decimal openingBalance
+        DateTime openedAt
+    }
+
     class CashClosing {
         <<Entity>>
-        DateTime periodStart
-        DateTime periodEnd
-        decimal openingBalance
         decimal countedCash
         DateTime closedAt
         DateTime createdAt
@@ -1441,10 +1535,13 @@ classDiagram
     }
 
     User --> Sale : realiza
+    User --> CashShift : abre
+    Sale --> CashShift : pertenece a
     Sale *-- SaleItem : contiene
     SaleItem --> Product : corresponde a
     Sale --> StockMovement : genera
     CashClosing --> User : registrado por
+    CashClosing --> CashShift : cierra
     StockMovement --> Product : afecta
     User --> StockMovement : responsable
 ```
@@ -1460,16 +1557,18 @@ classDiagram
 | `users`            | Almacena la identidad, credenciales, rol y estado activo de los usuarios. |
 | `user_sessions`    | Almacena las sesiones de cada usuario, con el hash del refresh token vigente, su vencimiento y revocación. Permite sesiones simultáneas independientes. |
 | `products`         | Almacena los productos registrados, su precio actual, existencias y estado.                                                                               |
-| `sales`            | Almacena las ventas realizadas, incluyendo el folio, método de pago, total, importe recibido, cambio, fecha y usuario responsable.                       |
+| `sales`            | Almacena las ventas realizadas, incluyendo el folio, método de pago, total, importe recibido, cambio, fecha y usuario responsable. El diseño prevé vincular cada nueva venta a su turno de caja. |
 | `sale_items`       | Almacena el detalle de los productos incluidos en cada venta, conservando la cantidad y el precio unitario aplicado al momento de la venta.               |
 | `stock_movements`  | Almacena el historial de cambios en las existencias de los productos, incluyendo entradas, salidas por venta y ajustes de inventario.                     |
-| `cash_closings`    | Almacena el periodo, saldo inicial, efectivo contado, usuario responsable y fecha del cierre de caja. Los importes esperado y diferencia se derivan.      |
+| `cash_shifts`      | Almacena el monto inicial, el usuario responsable y la fecha y hora de apertura. |
+| `cash_closings`    | Almacena el turno cerrado, efectivo contado, usuario responsable y fecha del cierre. El efectivo esperado y la diferencia se derivan. |
 | `report_schedules` | Almacena la configuración de reportes automáticos: tipo, periodicidad, zona horaria, parámetros, usuario responsable y estado activo.                  |
 
 ### 8.2 Diagrama ER
 
-`users`, `products` y `sales` reflejan el esquema resultante de las migraciones. Las demás tablas
-representan el diseño previsto y todavía requieren sus migraciones. Los campos
+`users`, `products` y `sales` reflejan el esquema resultante de las
+migraciones, excepto `sales.cash_shift_id`, que forma parte del diseño
+previsto. Las demás tablas todavía requieren sus migraciones. Los campos
 que referencian usuarios o productos usarán `int`, compatible con sus claves
 `serial`.
 
@@ -1515,6 +1614,7 @@ erDiagram
     SALES {
         uuid id PK
         int user_id FK
+        uuid cash_shift_id FK
         varchar sale_number UK
         smallint payment_method
         decimal total_amount
@@ -1544,17 +1644,21 @@ erDiagram
         timestamptz created_at
     }
 
+    CASH_SHIFTS {
+        uuid id PK
+        int opened_by_user_id FK
+        decimal opening_balance
+        timestamptz opened_at
+    }
+
     CASH_CLOSINGS {
         uuid id PK
-        timestamptz period_start
-        timestamptz period_end
-        decimal opening_balance
+        uuid cash_shift_id FK, UK
         decimal counted_cash
         int user_id FK
         timestamptz closed_at
         timestamptz created_at
     }
-    %% UNIQUE(period_start, period_end) evita registrar más de un cierre para el mismo periodo.
 
     REPORT_SCHEDULES {
         uuid id PK
@@ -1571,6 +1675,7 @@ erDiagram
     USERS ||--o{ SALES : realiza
     USERS ||--o{ USER_SESSIONS : tiene
     USERS ||--o{ STOCK_MOVEMENTS : registra
+    USERS ||--o{ CASH_SHIFTS : abre
     USERS ||--o{ CASH_CLOSINGS : realiza
     USERS ||--o{ REPORT_SCHEDULES : configura
 
@@ -1579,9 +1684,18 @@ erDiagram
 
     SALES ||--|{ SALE_ITEMS : contiene
     SALES o|--|{ STOCK_MOVEMENTS : genera
+    CASH_SHIFTS ||--o{ SALES : agrupa
+    CASH_SHIFTS ||--o| CASH_CLOSINGS : registra
 ```
 
 ### 8.3 Consideraciones
+
+#### Turnos de caja
+
+En el esquema previsto, el monto inicial será obligatorio y tendrá una
+restricción que permita cero y rechace montos negativos. Toda venta nueva
+requerirá un turno abierto. La fecha de apertura y la del cierre delimitan
+el turno, y las ventas se identifican por su vínculo con este.
 
 #### Sesiones de usuario
 
@@ -1659,9 +1773,17 @@ Los índices serán definidos de acuerdo con el performance de consultas y filtr
 
 ### 9.1 Arquitectura seleccionada
 
-**Estilo:** Clean Architecture.
+EasySell propone un **backend monolítico organizado con Clean Architecture**.
+Una sola API simplifica el despliegue y la operación del backend. Los casos
+de uso de Caja, Ventas e Inventario comparten PostgreSQL, lo que permite
+validar el turno y guardar la venta, el descuento de existencias y sus
+movimientos en una sola transacción (RF-017, RNF-004 y RNF-005).
 
-**Patrones utilizados:** Repository y Dependency Injection.
+Clean Architecture mantiene las reglas del negocio separadas de HTTP y
+Npgsql. Así pueden probarse, por ejemplo, el cálculo del cambio y las
+validaciones de cantidades sin iniciar la API ni conectarse a PostgreSQL.
+El costo es mantener límites claros entre proyectos, definir contratos y
+mapear datos entre las capas cuando sus modelos difieren.
 
 ### 9.2 Componentes principales
 
@@ -1670,14 +1792,40 @@ Los índices serán definidos de acuerdo con el performance de consultas y filtr
 | **API**            | Exponer endpoints HTTP, recibir solicitudes, validar su formato y devolver respuestas.                                                                   |
 | **Application**    | Implementar los casos de uso, coordinar las operaciones del dominio y definir los contratos necesarios para acceder a servicios externos o persistencia. |
 | **Domain**         | Contener las entidades, reglas de negocio, comportamientos e invariantes del sistema.                                                                    |
-| **Infrastructure** | Implementar el acceso a datos mediante Npgsql y PostgreSQL, con consultas parametrizadas; administrar cambios de esquema con Flyway.                     |
+| **Infrastructure** | Implementar los contratos de persistencia con Npgsql y PostgreSQL, usando operaciones parametrizadas. |
 
-### 9.3 Dependencias
+Dentro de la API, estos componentes colaborarán en las operaciones de caja y venta.
+
+| Componente funcional | Responsabilidad e interacción |
+| --- | --- |
+| **Caja** | Abre turnos con un monto inicial, consulta el corte y registra el cierre con el efectivo contado. Determina si el turno admite ventas y consulta los importes registrados para calcular el efectivo esperado al cerrar. |
+| **Ventas** | Comprueba con Caja que el turno esté abierto, calcula el total y el cambio, y coordina con Inventario el descuento de existencias. Registra la venta y su detalle vinculados al turno. |
+| **Inventario** | Gestiona entradas y ajustes. Durante una venta, aplica el descuento si hay stock suficiente y registra los movimientos vinculados a la venta. |
+
+La validación del turno, el descuento de existencias y el registro de la
+venta y sus movimientos comparten la misma transacción. Si alguna parte falla,
+la operación completa se revierte. La coordinación entre venta y cierre se
+describe en [Concurrencia y consistencia](#12-concurrencia-y-consistencia).
+
+### 9.3 Dependencias y patrones
 
 * Domain no dependerá de las demás capas.
 * Application dependerá de Domain.
 * Infrastructure dependerá de Application y Domain.
 * API dependerá de Application y utilizará Infrastructure para configurar las implementaciones mediante inyección de dependencias.
+
+- **Repository.** `Application` define los contratos con las operaciones de
+  persistencia que necesitan los casos de uso. `Infrastructure` implementa
+  esos contratos mediante Npgsql, envía parámetros a PostgreSQL y mapea los
+  resultados. El código de aplicación trabaja con esos contratos y puede usar
+  implementaciones de prueba.
+- **Inyección de dependencias.** La API registra las implementaciones de
+  `Infrastructure` al iniciar. El contenedor de dependencias las suministra
+  a los casos de uso que requieren esos contratos.
+- **Result.** `Application` devuelve un resultado de éxito o un fallo esperado
+  con código y mensaje, por ejemplo cuando el turno está cerrado o el stock es
+  insuficiente. La API traduce el resultado a HTTP siguiendo la sección
+  [Manejo de errores](#13-manejo-de-errores).
 
 ### 9.4 Decisiones Arquitectonicas
 
@@ -1685,13 +1833,16 @@ Las decisiones que requieran justificar alternativas y consecuencias se document
 
 ### 9.5 Diagrama de arquitectura
 
-Los diagramas C4 del sistema se encuentran en [`docs/architecture/`](architecture/). Cada diagrama incluye una leyenda para identificar sus elementos.
+Los diagramas C4 representan la arquitectura propuesta. El prototipo del
+frontend guarda los datos en `localStorage` y la integración con la API y
+PostgreSQL está pendiente. Cada vista cuenta con una leyenda en
+[`docs/architecture/`](architecture/).
 
 #### Contexto del sistema
 
 ![Diagrama de contexto del sistema](architecture/SystemContext-dark.svg)
 
-[Abrir diagrama de cog ntexto](architecture/SystemContext-dark.svg) · [Abrir leyenda](architecture/SystemContext-dark-key.svg)
+[Abrir diagrama de contexto](architecture/SystemContext-dark.svg) · [Abrir leyenda](architecture/SystemContext-dark-key.svg)
 
 #### Contenedores
 
@@ -1725,6 +1876,15 @@ Los diagramas C4 del sistema se encuentran en [`docs/architecture/`](architectur
 | API                         | OpenAPI                                                            | `Microsoft.AspNetCore.OpenApi` 10.0.12                                         |
 | Pruebas frontend            | Node.js test runner                                                | Script configurado; cobertura pendiente                                          |
 | Pruebas backend             | —                                                                 | Proyecto de pruebas pendiente                                                    |
+
+### 10.1 Justificación de las tecnologías
+
+| Tecnología | Justificación para EasySell | Costo o compromiso |
+| --- | --- | --- |
+| **ASP.NET Core sobre .NET 10** | Proporciona la base para exponer los casos de uso mediante controladores HTTP, aplicar políticas de autorización, configurar la inyección de dependencias y describir la API con OpenAPI. | La capa API debe mantener la configuración del pipeline HTTP y mapear las respuestas de los casos de uso a su contrato público. |
+| **React, TypeScript y Ant Design** | React y Ant Design permiten reutilizar tablas, formularios y modales entre productos, ventas y caja. TypeScript ayuda a detectar inconsistencias en los datos que intercambian los componentes. | El frontend debe organizar el estado, manejar errores y sincronizar las vistas con la API cuando se integre. |
+| **PostgreSQL y Npgsql directo** | PostgreSQL permite aplicar restricciones de integridad y agrupar las escrituras de la venta en una transacción. Npgsql permite ejecutar SQL y funciones PostgreSQL con parámetros y controlar de forma explícita los límites de la transacción. | El equipo mantiene el SQL, el mapeo de resultados y la coordinación de transacciones que abarcan varias llamadas a la base de datos. |
+| **Flyway** | Versiona los cambios de esquema y automatiza la aplicación de migraciones SQL en la base temporal de CI y en el despliegue descrito en la [sección 16](#16-cicd). | Los cambios sobre un esquema ya desplegado se incorporan mediante nuevas migraciones y deben considerar los datos existentes. |
 
 ---
 
@@ -1778,8 +1938,8 @@ Las medidas descritas en esta sección son el diseño acordado; varias aún requ
 
 - Existencias de cada producto, modificadas por entradas de inventario,
   ajustes y ventas (RF-012, RF-013 y RF-017).
-- Cierre de caja de cada periodo, que no debe registrarse más de una vez
-  (RF-023).
+- Turno de caja, cuyo cierre debe registrarse una sola vez y coordinarse
+  con el registro de sus ventas (RF-017, RF-023 y RF-024).
 - Identificadores definidos como únicos para usuarios y productos durante
   su registro (RF-003 y RF-007).
 
@@ -1792,15 +1952,16 @@ Las medidas descritas en esta sección son el diseño acordado; varias aún requ
   al guardar. Si cambió, el sistema rechazará el ajuste para que el
   administrador revise o repita el conteo; no se reintentará
   automáticamente.
-- Una restricción única en la base de datos impedirá más de un cierre
-  para el mismo periodo.
+- Una restricción única por turno impedirá más de un cierre. El registro
+  de ventas y el cierre se coordinarán en la base de datos para impedir
+  que se registren ventas después de cerrar el turno.
 - Las restricciones únicas de los identificadores de usuarios y productos
   se impondrán en la base de datos. Se asume una concurrencia operativa
   baja; no se requieren bloqueos distribuidos.
 
 ### Transacciones
 
-- **Registrar una venta:** validar y descontar el stock de todos los
+- **Registrar una venta:** validar que el turno esté abierto, validar y descontar el stock de todos los
   productos, guardar la venta y sus detalles, y registrar los movimientos
   de inventario. Si no se puede descontar el stock de algún producto, se
   revierte la operación completa.
@@ -1808,9 +1969,9 @@ Las medidas descritas en esta sección son el diseño acordado; varias aún requ
   el movimiento correspondiente como una sola operación.
 - **Ajustar existencias:** comprobar que el stock no haya cambiado,
   actualizarlo y guardar el movimiento del ajuste como una sola operación.
-- **Registrar un cierre de caja:** calcular los importes del periodo y
-  registrar el cierre como una sola operación. La restricción única por
-  periodo protege contra cierres duplicados.
+- **Registrar un cierre de caja:** validar que el turno siga abierto,
+  calcular los importes con su monto inicial y sus ventas en efectivo, y
+  registrar el cierre como una sola operación.
 
 ---
 
@@ -1875,19 +2036,46 @@ una correspondencia específica para una excepción conocida.
 
 ## 16. CI/CD
 
-```text
-Commit / Pull Request
-        ↓
-      Build
-        ↓
-      Tests
-        ↓
-   Validation
-        ↓
-     Deploy
+### Base de datos
+
+El workflow [Database CI](../.github/workflows/database-ci.yml) usa GitHub Actions y Flyway Community 13.12.1 para probar y desplegar los cambios de PostgreSQL. La configuración se encuentra en [flyway.toml](../Inventory.System.Database/flyway.toml), y el comando se ejecuta mediante `Inventory.System.Database/tools/flyway.sh`.
+
+**Estado:** el workflow está configurado en el repositorio; su funcionamiento de extremo a extremo en GitHub Actions y Neon aún está pendiente de comprobación.
+
+#### Activación
+
+- Los `push` y los pull requests activan el workflow si cambian archivos de `migrations/`, `functions/`, `flyway.toml`, `tools/flyway.sh` o del propio workflow.
+- `workflow_dispatch` permite iniciarlo manualmente para la rama seleccionada, sin depender del filtro de rutas.
+- Un push a una rama con un pull request abierto puede generar ejecuciones tanto por el push como por el pull request.
+
+#### Pruebas en PostgreSQL temporal
+
+Para pull requests y ejecuciones de ramas distintas de `main`, el job `migrations` inicia un contenedor PostgreSQL 18 en el runner de GitHub. Después de esperar a que el servicio esté disponible, instala Flyway y ejecuta:
+
+```bash
+bash Inventory.System.Database/tools/flyway.sh migrate --environment ci
+bash Inventory.System.Database/tools/flyway.sh validate --environment ci
 ```
 
-\[Describir pipeline real.\]
+El entorno `ci` usa la base temporal `inventory_system` y credenciales destinadas exclusivamente a esa prueba. Flyway aplica las migraciones y valida su historial; GitHub descarta el servicio al finalizar el job. Esta prueba comprueba la aplicación sobre una base nueva, pero no reproduce los datos ni el historial existentes en producción.
+
+#### Despliegue a Neon
+
+Para un `push` a `main` que coincida con las rutas configuradas, el job `deploy` instala Flyway y ejecuta:
+
+```bash
+bash Inventory.System.Database/tools/flyway.sh migrate --environment production
+```
+
+El entorno `production` obtiene la conexión desde los repository secrets `PROD_DATABASE_URL`, `PROD_DATABASE_USER` y `PROD_DATABASE_PASSWORD`. La URL debe usar el formato JDBC de PostgreSQL; las credenciales no se guardan en el repositorio. La ejecución manual sobre `main` también ejecuta el despliegue. El grupo de concurrencia `database-production` evita despliegues simultáneos.
+
+El despliegue en `main` no depende de que el job de prueba se ejecute en esa misma ejecución. Para exigir una prueba previa es necesario configurar la protección de `main` y las comprobaciones requeridas en GitHub, teniendo en cuenta el filtro de rutas del workflow.
+
+#### Migraciones y funciones
+
+Flyway busca archivos en `migrations/` y `functions/` y registra su historial en `flyway_schema_history`. Las migraciones versionadas ya aplicadas no deben modificarse: los cambios posteriores se agregan en nuevas migraciones. Para que una función se vuelva a aplicar al cambiar su archivo puede usarse una migración repetible con prefijo `R__`, siempre que su SQL admita esa ejecución.
+
+El pipeline de frontend y backend queda pendiente de definir.
 
 ---
 

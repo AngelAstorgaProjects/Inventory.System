@@ -1,18 +1,18 @@
 import type { ChangeEvent } from 'react'
 import { useFeedback } from '../../shared/useFeedback'
 import { useState } from 'react'
-import { Alert, Button, Descriptions, Drawer, Input, InputNumber, Select, Table, Tabs } from 'antd'
+import { Alert, Button, Descriptions, Drawer, Input, InputNumber, Popconfirm, Select, Table, Tabs, Tooltip } from 'antd'
 import type { TableColumnsType } from 'antd'
-import { DeleteOutlined, PlusOutlined, ShoppingCartOutlined } from '@ant-design/icons'
+import { DeleteOutlined, PlusOutlined, SearchOutlined, ShoppingCartOutlined } from '@ant-design/icons'
 import type { InventoryController } from '../../data/useInventory'
-import type { Sale } from '../../data/inventory-model'
+import { openCashShift, type Sale } from '../../data/inventory-model'
 import { BarcodeScanner } from '../../shared/BarcodeScanner'
 import { dateTime, dayKey, inDateRange, money, normalize } from '../../shared/format'
 import { NoResults, PageHeading, SearchField } from '../../shared/ui'
 
 interface CartLine { productId: number; quantity: number }
 
-export function SalesPage({ store }: { store: InventoryController }) {
+export function SalesPage({ store, onOpenCash }: { store: InventoryController; onOpenCash: () => void }) {
   const [tab, setTab] = useState('new')
   const [query, setQuery] = useState('')
   const [cart, setCart] = useState<CartLine[]>([])
@@ -22,8 +22,12 @@ export function SalesPage({ store }: { store: InventoryController }) {
   const [seller, setSeller] = useState<number | undefined>()
   const [detailId, setDetailId] = useState<string | null>(null)
   const feedback = useFeedback()
+  const shift = openCashShift(store.state)
   const detail = store.state.sales.find(sale => sale.id === detailId)
-  const products = store.state.products.filter(product => product.active && normalize(`${product.name} ${product.barcode ?? ''}`).includes(normalize(query)))
+  const search = normalize(query.trim())
+  const products = search ? store.state.products.filter(product => product.active && (
+    normalize(product.name).includes(search) || product.barcode?.includes(search)
+  )) : []
   const lines = cart.flatMap(line => {
     const product = store.state.products.find(item => item.id === line.productId)
     return product ? [{ ...line, product }] : []
@@ -59,23 +63,38 @@ export function SalesPage({ store }: { store: InventoryController }) {
   return <>
     <PageHeading title="Ventas" subtitle="Registra una venta y consulta tu historial." />
     <Tabs activeKey={tab} onChange={setTab} items={[
-      { key: 'new', label: 'Nueva venta', children: <div className="sales-layout">
-        <section className="sales-catalog"><div className="module-toolbar"><SearchField value={query} onChange={setQuery} placeholder="Buscar producto o código…" /><BarcodeScanner products={store.state.products} onScan={scan} /></div>
-          <div className="sale-products-grid">{products.map(product => <article className="sale-product-card" key={product.id}>
-            <span className="product-id">{product.barcode || 'Sin código'}</span><h3>{product.name}</h3><p>{product.stock > 0 ? `${product.stock} unidades disponibles` : 'Sin existencias'}</p>
-            <div><strong>{money(product.price)}</strong><Button icon={<PlusOutlined />} disabled={product.stock === 0} aria-label={`Agregar ${product.name} a la venta`} onClick={() => add(product.id)}>Agregar</Button></div>
-          </article>)}</div>{!products.length && <NoResults onClear={() => setQuery('')} />}
+      { key: 'new', label: 'Nueva venta', children: !shift
+        ? <Alert type="warning" showIcon title="Abre un turno de caja para vender" action={<Button onClick={onOpenCash}>Ir a Caja</Button>} />
+        : <div className="sales-layout">
+        <section className="panel sales-catalog" aria-labelledby="sale-search-title">
+          <div className="panel-heading"><h2 id="sale-search-title">Buscar productos</h2></div>
+          <div className="module-toolbar">
+            <SearchField value={query} onChange={setQuery} onSubmit={() => {
+              if (/^\d{8,14}$/.test(query.trim())) scan(query.trim())
+            }} placeholder="Buscar por nombre o código de barras…" />
+            <BarcodeScanner onScan={scan} />
+          </div>
+          {!search && <p className="sale-search-hint"><SearchOutlined aria-hidden="true" /> Escribe un nombre o escanea un código para agregar productos a la venta.</p>}
+          {search && products.length === 0 && <p className="sale-search-hint" role="status">No se encontraron productos activos para esta búsqueda.</p>}
+          {products.length > 0 && <ul className="sale-results" aria-label="Resultados de búsqueda">{products.map(product => <li className="sale-product" key={product.id}>
+            <div><h3>{product.name}</h3><span className="product-id">{product.barcode || 'Sin código'}</span>{' · '}{product.stock > 0
+              ? <span className="product-status active">{product.stock} disponibles</span>
+              : <span className="out-of-stock">Sin existencias</span>}</div>
+            <div className="sale-product-action"><strong>{money(product.price)}</strong><Button className="action-tone action-save action-outline" icon={<PlusOutlined />} disabled={product.stock <= (cart.find(line => line.productId === product.id)?.quantity ?? 0)} aria-label={`Agregar ${product.name} a la venta`} onClick={() => add(product.id)}>Agregar</Button></div>
+          </li>)}</ul>}
         </section>
         <aside className="cart-panel"><div className="panel-heading"><h2><ShoppingCartOutlined /> Venta actual</h2><span>{lines.reduce((sum, line) => sum + line.quantity, 0)} artículos</span></div>
-          {!lines.length && <NoResults />}
-          {lines.map(line => <div className="cart-line" key={line.productId}><div className="cart-line-title"><strong>{line.product.name}</strong><Button type="text" icon={<DeleteOutlined />} aria-label={`Quitar ${line.product.name}`} onClick={() => setCart(current => current.filter(item => item.productId !== line.productId))} /></div>
+          {!lines.length && <p className="muted">Todavía no hay productos en la venta.</p>}
+          {lines.map(line => <div className="cart-line" key={line.productId}><div className="cart-line-title"><strong>{line.product.name}</strong><Tooltip title="Quitar producto"><Button danger type="text" icon={<DeleteOutlined />} aria-label={`Quitar ${line.product.name}`} onClick={() => setCart(current => current.filter(item => item.productId !== line.productId))} /></Tooltip></div>
             <div className="cart-line-bottom"><InputNumber aria-label={`Cantidad de ${line.product.name}`} min={1} max={line.product.stock} precision={0} value={line.quantity} onChange={(quantity: number | null) => setCart(current => current.map(item => item.productId === line.productId ? { ...item, quantity: quantity ?? 1 } : item))} /><span>{money(line.product.price)} c/u</span><strong>{money(line.product.price * line.quantity)}</strong></div>
           </div>)}
           <div className="cart-total"><span>Total MXN</span><strong>{money(total)}</strong></div><p className="muted small-copy">Las ventas registradas se conservan en el historial y no se cancelan.</p>
-          <Button block type="primary" disabled={!lines.length} onClick={() => feedback(() => {
-            const next = store.run({ type: 'sale', items: cart }); setCart([]); setDetailId(next.sales[0].id)
+          <Button block type="primary" className="action-tone action-save" disabled={!lines.length} onClick={() => feedback(() => {
+            const next = store.run({ type: 'sale', cashShiftId: shift.id, items: cart }); setCart([]); setDetailId(next.sales[0].id)
           }, 'Venta registrada. Existencias actualizadas.')}>Registrar venta</Button>
-          {!!lines.length && <Button block type="text" onClick={() => setCart([])}>Vaciar venta</Button>}
+          {!!lines.length && <Popconfirm title="¿Vaciar la venta actual?" okText="Vaciar venta" cancelText="Conservar" okButtonProps={{ danger: true }} onConfirm={() => setCart([])}>
+            <Button block danger type="text">Vaciar venta</Button>
+          </Popconfirm>}
         </aside>
       </div> },
       { key: 'history', label: `Historial de ventas (${store.state.sales.length})`, children: <>

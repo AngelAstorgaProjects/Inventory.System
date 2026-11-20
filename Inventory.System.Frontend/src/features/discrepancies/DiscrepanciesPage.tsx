@@ -5,10 +5,10 @@ import {
   Button,
   Col,
   Descriptions,
-  Drawer,
   Form,
   Input,
   InputNumber,
+  Modal,
   Row,
   Select,
   Table,
@@ -86,7 +86,7 @@ export function DiscrepanciesPage({ store }: { store: InventoryController }) {
       dataIndex: "resolved",
       width: 130,
       render: (resolved: boolean) => (
-        <span className={resolved ? "positive" : "out-of-stock"}>
+        <span className={resolved ? "product-status active" : "out-of-stock"}>
           {resolved ? "Resuelta" : "Pendiente"}
         </span>
       ),
@@ -102,6 +102,11 @@ export function DiscrepanciesPage({ store }: { store: InventoryController }) {
       ),
     },
   ];
+
+  function closeCount() {
+    setSeed({ key: 0 });
+    setCreating(false);
+  }
 
   function simulate() {
     const product = store.state.products.find(
@@ -135,12 +140,9 @@ export function DiscrepanciesPage({ store }: { store: InventoryController }) {
         subtitle="Compara las existencias registradas con el conteo físico."
         extra={<span className="soft-label amber">{pending} pendientes</span>}
       />
-      {creating && (
-        <section className="product-form">
-          <div className="form-heading">
-            <h2>Registrar conteo</h2>
-            <Button onClick={() => setCreating(false)}>Regresar</Button>
-          </div>
+      <Modal open={creating && store.isAdmin} centered width={660}
+        title="Registrar conteo" onCancel={closeCount} footer={null}
+        mask={{ closable: false }} destroyOnHidden>
           <Alert
             type="info"
             title="El conteo no cambia las existencias hasta resolver la discrepancia."
@@ -154,8 +156,7 @@ export function DiscrepanciesPage({ store }: { store: InventoryController }) {
             onFinish={(values: CountValues) =>
               feedback(() => {
                 store.run({ type: "discrepancy", ...values });
-                setSeed({ key: 0 });
-                setCreating(false);
+                closeCount();
                 setStatus("pending");
               }, "Discrepancia registrada.")
             }
@@ -215,15 +216,15 @@ export function DiscrepanciesPage({ store }: { store: InventoryController }) {
                 placeholder="Describe dónde detectaste la diferencia"
               />
             </Form.Item>
-            <div className="form-footer">
+            <div className="form-footer modal-actions">
               <Button onClick={simulate}>Simular diferencia</Button>
-              <Button type="primary" htmlType="submit">
+              <Button onClick={closeCount}>Cancelar</Button>
+              <Button type="primary" className="action-tone action-save" htmlType="submit">
                 Guardar
               </Button>
             </div>
           </Form>
-        </section>
-      )}
+      </Modal>
       <div className="module-toolbar">
         {store.isAdmin && (
           <Button
@@ -260,12 +261,16 @@ export function DiscrepanciesPage({ store }: { store: InventoryController }) {
           pagination={{ pageSize: 8, showSizeChanger: false }}
         />
       </div>
-      <Drawer
+      <Modal
+        centered
+        width={680}
+        footer={null}
+        mask={{ closable: false }}
         title={
-          detail?.resolved ? "Discrepancia resuelta" : "Detalle de discrepancia"
+          detail?.resolved ? "Discrepancia resuelta" : store.isAdmin ? "Resolver discrepancia" : "Detalle de discrepancia"
         }
         open={!!detail}
-        onClose={() => setDetailId(null)}
+        onCancel={() => setDetailId(null)}
       >
         {detail && (
           <>
@@ -329,6 +334,7 @@ export function DiscrepanciesPage({ store }: { store: InventoryController }) {
               <Form<ResolutionValues>
                 key={detail.id}
                 layout="vertical"
+                className="spaced-form"
                 initialValues={{ counted: detail.counted }}
                 onFinish={(values: ResolutionValues) =>
                   feedback(() => {
@@ -374,14 +380,17 @@ export function DiscrepanciesPage({ store }: { store: InventoryController }) {
                     placeholder="Ej. Conteo verificado y merma confirmada"
                   />
                 </Form.Item>
-                <Button type="primary" block htmlType="submit">
-                  Resolver y ajustar existencias
-                </Button>
+                <div className="form-footer modal-actions">
+                  <Button onClick={() => setDetailId(null)}>Cancelar</Button>
+                  <Button type="primary" className="action-tone action-adjust" htmlType="submit">
+                    Resolver y ajustar existencias
+                  </Button>
+                </div>
               </Form>
             )}
           </>
         )}
-      </Drawer>
+      </Modal>
     </>
   );
 }

@@ -7,18 +7,18 @@ export default function App() {
   return (
     <ConfigProvider locale={esES} theme={{
       token: {
-        colorPrimary: '#2452d6', colorInfo: '#2452d6', borderRadius: 8,
-        colorText: '#202124', colorTextSecondary: '#4b4d52', colorTextPlaceholder: '#74777d',
-        colorBorder: '#ededee', colorBorderSecondary: '#f0f0f1',
+        colorPrimary: '#244bc3', colorInfo: '#244bc3', colorSuccess: '#146c43',
+        colorWarning: '#895200', colorError: '#b42336', borderRadius: 8,
+        colorText: '#182236', colorTextSecondary: '#475569', colorTextPlaceholder: '#5d6b80',
+        colorBorder: '#b5c0d1', colorBorderSecondary: '#e0e6ef',
         fontFamily: 'Arial, sans-serif', fontFamilyCode: 'Arial, sans-serif',
         fontSize: 16, fontSizeSM: 14, controlHeight: 44,
       },
       components: {
-        Table: { headerBg: '#fdfdff', headerColor: '#383b41', rowHoverBg: '#fbfcff', cellPaddingBlock: 20, borderColor: '#f0f0f1' },
+        Table: { headerBg: '#dce7fa', headerColor: '#23395d', headerSortActiveBg: '#cedefa', headerSortHoverBg: '#cedefa', rowHoverBg: '#e7f0ff', cellPaddingBlock: 16, borderColor: '#ced9eb' },
         Button: {
-          colorPrimary: '#2452d6', colorPrimaryHover: '#416ce2',
-          colorPrimaryActive: '#1b3faa', primaryColor: '#ffffff',
-          primaryShadow: '0 3px 8px rgb(36 82 214 / 14%)',
+          colorPrimaryHover: '#2143af', colorPrimaryActive: '#19358d',
+          primaryShadow: 'none', dangerShadow: 'none', defaultShadow: 'none',
         },
       },
     }}>
