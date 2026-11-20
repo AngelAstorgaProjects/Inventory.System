@@ -1558,7 +1558,7 @@ classDiagram
 | `user_sessions`    | Almacena las sesiones de cada usuario, con el hash del refresh token vigente, su vencimiento y revocación. Permite sesiones simultáneas independientes. |
 | `products`         | Almacena los productos registrados, su precio actual, existencias y estado.                                                                               |
 | `sales`            | Almacena las ventas realizadas, incluyendo el folio, método de pago, total, importe recibido, cambio, fecha y usuario responsable. El diseño prevé vincular cada nueva venta a su turno de caja. |
-| `sale_items`       | Almacena el detalle de los productos incluidos en cada venta, conservando la cantidad y el precio unitario aplicado al momento de la venta.               |
+| `sale_items`       | Almacena las líneas de cada venta con un identificador UUID, el producto, la cantidad y el precio unitario aplicado en el campo `price`. |
 | `stock_movements`  | Almacena el historial de cambios en las existencias de los productos, incluyendo entradas, salidas por venta y ajustes de inventario.                     |
 | `cash_shifts`      | Almacena el monto inicial, el usuario responsable y la fecha y hora de apertura. |
 | `cash_closings`    | Almacena el turno cerrado, efectivo contado, usuario responsable y fecha del cierre. El efectivo esperado y la diferencia se derivan. |
@@ -1566,11 +1566,22 @@ classDiagram
 
 ### 8.2 Diagrama ER
 
-`users`, `products` y `sales` reflejan el esquema resultante de las
-migraciones, excepto `sales.cash_shift_id`, que forma parte del diseño
-previsto. Las demás tablas todavía requieren sus migraciones. Los campos
-que referencian usuarios o productos usarán `int`, compatible con sus claves
-`serial`.
+`users`, `products`, `sales` y `sale_items` reflejan las migraciones existentes,
+excepto `sales.cash_shift_id`, que forma parte del diseño previsto. La existencia
+de una migración no implica que ya esté aplicada en cada ambiente. Las demás
+tablas todavía requieren sus migraciones. Los campos que referencian usuarios o
+productos usarán `int`, compatible con sus claves `serial`.
+
+Cada línea de `sale_items` tiene una clave primaria `id` de tipo UUID y
+referencias a `sales` y `products`. La migración exige `quantity > 0` y
+`price >= 0`; `price` conserva el precio unitario aplicado en la venta. El
+subtotal de la línea puede calcularse como `quantity * price` y no se almacena
+en esta tabla. La migración permite varias líneas con el mismo producto dentro
+de una venta; no define una restricción única sobre `sale_id` y `product_id`.
+Las fechas `created_at` y `updated_at` se inicializan al insertar, pero
+`updated_at` no se actualiza automáticamente. El UUID identifica la fila en
+persistencia y no obliga a cambiar por sí solo el tratamiento de `SaleItem`
+como objeto de valor en el modelo de dominio.
 
 ```mermaid
 erDiagram
@@ -1624,12 +1635,13 @@ erDiagram
     }
 
     SALE_ITEMS {
-        uuid sale_id PK, FK
-        int product_id PK, FK
+        uuid id PK
+        uuid sale_id FK
+        int product_id FK
         int quantity
-        decimal unit_price
-        decimal subtotal
+        decimal price
         timestamptz created_at
+        timestamptz updated_at
     }
 
     STOCK_MOVEMENTS {
