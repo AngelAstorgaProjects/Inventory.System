@@ -644,18 +644,18 @@ caja y el arqueo de efectivo se especifican en RF-023.
 
 **Descripción:**
 
-El sistema deberá permitir que el administrador cierre un turno de caja
-abierto, registrando el efectivo físico contado al cierre.
+El sistema deberá permitir que los usuarios con rol Administrador o Encargado
+cierren un turno de caja abierto y registren el efectivo físico contado.
 
 **Actor:**
 
-Usuario administrador.
+Administrador o Encargado.
 
 **Criterios de aceptación:**
 
-- El administrador deberá seleccionar el turno abierto que se cierra. El
+- El usuario deberá seleccionar el turno abierto que se cierra. El
   sistema deberá recuperar el fondo inicial registrado en la apertura.
-- El administrador deberá registrar el efectivo físico contado al cierre.
+- El usuario deberá registrar el efectivo físico contado al cierre.
 - El sistema deberá calcular el efectivo esperado como el fondo inicial
   más el total de las ventas en efectivo asociadas al turno. Si el turno
   no tuvo ventas, ese total será de $0.00.
@@ -1206,7 +1206,7 @@ Configurar la generación automática y periódica de un reporte.
 ### CU-006 — Registrar cierre de caja
 
 **Actor:**
-Administrador.
+Administrador o Encargado.
 
 **Objetivo:**
 Registrar el efectivo contado al cierre de un turno y conocer si la
@@ -1221,19 +1221,19 @@ caja quedó cuadrada, con faltante o con sobrante.
 
 **Precondiciones:**
 
-- El administrador debe estar autenticado y autorizado para cerrar caja.
+- El usuario debe estar autenticado y tener el rol Administrador o Encargado.
 - Debe existir un turno abierto. Puede cerrarse sin ventas registradas.
 
 **Flujo principal:**
 
-1. El administrador selecciona el turno abierto que va a cerrar.
+1. El usuario selecciona el turno abierto que va a cerrar.
 2. El sistema muestra el monto inicial registrado al abrir el turno y el total de sus ventas en efectivo.
-3. El administrador cuenta el efectivo físico disponible.
-4. El administrador registra el efectivo contado.
+3. El usuario cuenta el efectivo físico disponible.
+4. El usuario registra el efectivo contado.
 5. El sistema calcula el efectivo esperado como monto inicial más el total vendido en efectivo en ese turno.
 6. El sistema calcula la diferencia entre el efectivo contado y el esperado.
 7. El sistema muestra si la caja quedó cuadrada, con faltante o con sobrante.
-8. El administrador confirma el cierre.
+8. El usuario confirma el cierre.
 9. El sistema registra el cierre con el usuario responsable y la fecha y hora. El turno pasa a cerrado.
 
 **Flujo alternativo — Turno ya cerrado:**
@@ -1333,7 +1333,7 @@ negativo, el sistema solicita corregirlo y no abre el turno.
 **Propiedades principales:**
 
 - Productos vendidos (`SaleItem`).
-- Turno de caja asociado (`CashShift`).
+- Identificador obligatorio del turno de caja (`cashShiftId`).
 - Método de pago (inicialmente, efectivo).
 - Total.
 - Importe recibido.
@@ -1371,7 +1371,8 @@ asocian las ventas.
 y fecha y hora de apertura.
 
 **Reglas:** El monto inicial es obligatorio y no puede ser negativo.
-El turno está abierto hasta que se registra su cierre.
+El turno está abierto hasta que se registra su cierre. Puede reunir cero o
+más ventas y conserva su vínculo con ellas después del cierre.
 
 #### CashClosing
 
@@ -1385,7 +1386,6 @@ El turno está abierto hasta que se registra su cierre.
 - Efectivo contado físicamente.
 - Usuario responsable del cierre.
 - Fecha y hora del cierre.
-- Fecha de creación (`created_at`).
 
 **Valores derivados:**
 
@@ -1459,6 +1459,7 @@ El turno está abierto hasta que se registra su cierre.
 classDiagram
     class Sale {
         <<Aggregate Root>>
+        Guid cashShiftId
         decimal total
         decimal amountReceived
         decimal changeGiven
@@ -1482,6 +1483,7 @@ classDiagram
 
     class CashShift {
         <<Entity>>
+        Guid id
         decimal openingBalance
         DateTime openedAt
     }
@@ -1490,7 +1492,6 @@ classDiagram
         <<Entity>>
         decimal countedCash
         DateTime closedAt
-        DateTime createdAt
         CalculateExpectedCash()
         CalculateDifference()
     }
@@ -1536,7 +1537,7 @@ classDiagram
 
     User --> Sale : realiza
     User --> CashShift : abre
-    Sale --> CashShift : pertenece a
+    Sale "0..*" --> "1" CashShift : pertenece a
     Sale *-- SaleItem : contiene
     SaleItem --> Product : corresponde a
     Sale --> StockMovement : genera
@@ -1557,7 +1558,7 @@ classDiagram
 | `users`            | Almacena la identidad, credenciales, rol y estado activo de los usuarios. |
 | `user_sessions`    | Almacena las sesiones de cada usuario, con el hash del refresh token vigente, su vencimiento y revocación. Permite sesiones simultáneas independientes. |
 | `products`         | Almacena los productos registrados, su precio actual, existencias y estado.                                                                               |
-| `sales`            | Almacena las ventas realizadas, incluyendo el folio, método de pago, total, importe recibido, cambio, fecha y usuario responsable. El diseño prevé vincular cada nueva venta a su turno de caja. |
+| `sales`            | Almacena las ventas realizadas. El diseño incluye `cash_shift_id` para identificar el turno de cada venta, además del folio, método de pago, total, importe recibido, cambio, fecha y usuario responsable. |
 | `sale_items`       | Almacena las líneas de cada venta con un identificador UUID, el producto, la cantidad y el precio unitario aplicado en el campo `price`. |
 | `stock_movements`  | Almacena el historial de cambios en las existencias de los productos, incluyendo entradas, salidas por venta y ajustes de inventario.                     |
 | `cash_shifts`      | Almacena el monto inicial, el usuario responsable y la fecha y hora de apertura. |
@@ -1578,8 +1579,7 @@ referencias a `sales` y `products`. La migración exige `quantity > 0` y
 subtotal de la línea puede calcularse como `quantity * price` y no se almacena
 en esta tabla. La migración permite varias líneas con el mismo producto dentro
 de una venta; no define una restricción única sobre `sale_id` y `product_id`.
-Las fechas `created_at` y `updated_at` se inicializan al insertar, pero
-`updated_at` no se actualiza automáticamente. El UUID identifica la fila en
+La fecha `created_at` se inicializa al insertar. El UUID identifica la fila en
 persistencia y no obliga a cambiar por sí solo el tratamiento de `SaleItem`
 como objeto de valor en el modelo de dominio.
 
@@ -1591,7 +1591,6 @@ erDiagram
         int id PK
         varchar username UK
         varchar name
-        varchar middle_name
         varchar last_name
         smallint role
         varchar email UK
@@ -1641,7 +1640,6 @@ erDiagram
         int quantity
         decimal price
         timestamptz created_at
-        timestamptz updated_at
     }
 
     STOCK_MOVEMENTS {
@@ -1669,7 +1667,6 @@ erDiagram
         decimal counted_cash
         int user_id FK
         timestamptz closed_at
-        timestamptz created_at
     }
 
     REPORT_SCHEDULES {
@@ -1696,7 +1693,7 @@ erDiagram
 
     SALES ||--|{ SALE_ITEMS : contiene
     SALES o|--|{ STOCK_MOVEMENTS : genera
-    CASH_SHIFTS ||--o{ SALES : agrupa
+    CASH_SHIFTS ||..o{ SALES : agrupa
     CASH_SHIFTS ||--o| CASH_CLOSINGS : registra
 ```
 
@@ -1705,9 +1702,16 @@ erDiagram
 #### Turnos de caja
 
 En el esquema previsto, el monto inicial será obligatorio y tendrá una
-restricción que permita cero y rechace montos negativos. Toda venta nueva
-requerirá un turno abierto. La fecha de apertura y la del cierre delimitan
-el turno, y las ventas se identifican por su vínculo con este.
+restricción que permita cero y rechace montos negativos. La relación es de uno
+a muchos. Un turno puede tener cero o más ventas y cada venta pertenece a un
+solo turno mediante la clave foránea `sales.cash_shift_id → cash_shifts.id`.
+La columna será UUID y obligatoria en el esquema objetivo. Si existen ventas
+históricas, su tratamiento deberá definirse antes de exigir la columna en todas
+las filas.
+
+Al confirmar una venta, el sistema valida que su turno siga abierto. El corte
+y el cierre consultan las ventas por `cash_shift_id`; para calcular el efectivo
+esperado, suman las ventas en efectivo de ese turno al monto inicial.
 
 #### Sesiones de usuario
 
@@ -1744,8 +1748,9 @@ ni el contenido de los reportes generados.
 
 #### Marcas de tiempo y estado
 
-Las entidades persistentes tendrán `created_at` para registrar cuándo se
-creó el registro. Las entidades que puedan editarse tendrán también
+Las entidades persistentes usan `created_at` para registrar cuándo se creó
+el registro. La apertura de caja se registra con `opened_at` y el cierre con
+`closed_at`. Las entidades que puedan editarse tendrán también
 `updated_at`, que se actualizará en cada modificación. Ambas marcas se
 almacenarán en UTC. Las fechas propias de una operación, como la fecha de
 la venta (`created_at`) o el cierre (`closed_at`), describen cuándo ocurrió
