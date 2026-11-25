@@ -8,7 +8,7 @@ Completar en una sola etapa el esquema relacional de todos los módulos de EasyS
 
 | Migraciones presentes en el repositorio | Diseño pendiente de reflejar en las migraciones |
 | --- | --- |
-| `users`, `products`, `sales`, `sale_items` y `stock_movements`. | `user_sessions`, `cash_shifts`, `cash_closings`, `report_schedules` y la relación de ventas con turnos de caja. |
+| `users`, `products`, `sales`, `sale_items` y `stock_movements`. | `user_sessions`, `cash_shifts`, `cash_closings`, `report_schedules` y la clave foránea `sales.cash_shift_id → cash_shifts.id`. |
 
 Revisar también las tablas existentes contra el modelo documentado. Para modificar una migración ya aplicada, agregar una nueva migración versionada de acuerdo con la [guía de Flyway](../Inventory.System.Database/README.md).
 
@@ -24,6 +24,7 @@ Usar como referencia las [reglas de negocio](project-documentation.md#5-reglas-d
 
 - Flyway crea el esquema completo en una base vacía y aplica las migraciones pendientes sobre una base con el esquema anterior. La actualización conserva los datos existentes.
 - Todas las tablas del modelo están representadas y sus claves, tipos y relaciones coinciden con el diseño acordado. Si existen ventas previas a la relación con caja, el tratamiento de esas filas queda definido y probado.
+- Se puede abrir un turno sin ventas y asociarle varias ventas. Cada venta nueva requiere el identificador de un turno existente y el corte recupera las ventas del turno seleccionado.
 - PostgreSQL rechaza referencias inexistentes, folios duplicados, existencias negativas, cantidades de venta menores o iguales a cero y más de un cierre para el mismo turno. La apertura con monto inicial cero es válida.
 - La estructura resultante y el diagrama ER coinciden. Las reglas transaccionales de los casos de uso, como validar que el turno siga abierto al registrar una venta, se verifican al implementar los módulos.
 
