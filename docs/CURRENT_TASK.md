@@ -30,6 +30,10 @@ Usar como referencia las [reglas de negocio](project-documentation.md#5-reglas-d
 
 El [plan de implementación](IMPLEMENTATION_PLAN.md) define el orden de trabajo.
 
+## Ventas previas a la relación con caja
+
+Cuando se aplicó `V20261125030439587557__alter_sales_table_add_relation_with_cash_shifts.sql`, ningún ambiente tenía ventas registradas. Por eso la migración agrega `sales.cash_shift_id` como columna obligatoria sin asignar un turno a ventas anteriores. Se probó sobre una base con el esquema anterior: sin ventas, la actualización termina y conserva los datos existentes; con ventas, la migración falla y Flyway revierte el cambio sin perder datos.
+
 ## Cómo comprobar que está listo
 
 1. En una base de prueba vacía, ejecutar `migrate`, `validate` e `info` con el wrapper de Flyway. Confirmar que los comandos terminan correctamente y que `info` no muestra migraciones pendientes.

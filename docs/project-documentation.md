@@ -814,8 +814,8 @@ negocio.
 
 Los roles iniciales serán:
 
-- Administrador (`role = 1`).
-- Encargado (`role = 2`).
+- Administrador (`role = 0`).
+- Encargado (`role = 1`).
 
 ---
 
@@ -870,7 +870,7 @@ En el alcance inicial, todas las ventas se pagarán en efectivo. El método
 de pago se representará con un código numérico pequeño para permitir
 incorporar otros métodos posteriormente.
 
-El código inicial será `payment_method = 1` para efectivo. La base de datos
+El código inicial será `payment_method = 0` para efectivo. La base de datos
 restringirá el campo a este valor hasta habilitar otros métodos.
 
 El cambio será:
@@ -1440,9 +1440,18 @@ más ventas y conserva su vínculo con ellas después del cierre.
 - Fecha de creación (`created_at`).
 - Motivo, cuando corresponda.
 
+**Tipos de movimiento:**
+
+| Código | Tipo | Origen |
+| --- | --- | --- |
+| `0` | Entrada | RF-012 — Registrar entrada de inventario. |
+| `1` | Ajuste | RF-013 — Ajustar existencias. |
+| `2` | Venta | RF-017 — Registrar venta. |
+
 **Reglas:**
 
 - Un movimiento debe representar un cambio válido en las existencias.
+- El tipo debe ser uno de los códigos definidos.
 - Las existencias posteriores no pueden ser inferiores a cero.
 - Un movimiento registrado no debe modificarse ni eliminarse.
 - Los movimientos originados por ajustes deben conservar el motivo del ajuste.
@@ -1567,11 +1576,9 @@ classDiagram
 
 ### 8.2 Diagrama ER
 
-`users`, `products`, `sales` y `sale_items` reflejan las migraciones existentes,
-excepto `sales.cash_shift_id`, que forma parte del diseño previsto. La existencia
-de una migración no implica que ya esté aplicada en cada ambiente. Las demás
-tablas todavía requieren sus migraciones. Los campos que referencian usuarios o
-productos usarán `int`, compatible con sus claves `serial`.
+El diagrama refleja el esquema que construyen las migraciones de
+`Inventory.System.Database/migrations`. Los campos que referencian usuarios o
+productos usan `int`, compatible con sus claves `serial`.
 
 Cada línea de `sale_items` tiene una clave primaria `id` de tipo UUID y
 referencias a `sales` y `products`. La migración exige `quantity > 0` y
@@ -1647,7 +1654,7 @@ erDiagram
         int product_id FK
         int user_id FK
         uuid sale_id FK
-        varchar movement_type
+        smallint movement_type
         int previous_stock
         int new_stock
         varchar reason
@@ -1705,9 +1712,7 @@ En el esquema previsto, el monto inicial será obligatorio y tendrá una
 restricción que permita cero y rechace montos negativos. La relación es de uno
 a muchos. Un turno puede tener cero o más ventas y cada venta pertenece a un
 solo turno mediante la clave foránea `sales.cash_shift_id → cash_shifts.id`.
-La columna será UUID y obligatoria en el esquema objetivo. Si existen ventas
-históricas, su tratamiento deberá definirse antes de exigir la columna en todas
-las filas.
+La columna es UUID y obligatoria.
 
 Al confirmar una venta, el sistema valida que su turno siga abierto. El corte
 y el cierre consultan las ventas por `cash_shift_id`; para calcular el efectivo
@@ -1746,6 +1751,19 @@ programaciones con `is_active = true` podrán ejecutarse automáticamente.
 Esta tabla guardará la configuración; no representa el historial de ejecuciones
 ni el contenido de los reportes generados.
 
+#### Códigos numéricos
+
+Los valores enumerados se guardan como `smallint` y una restricción `CHECK`
+limita cada columna a los códigos definidos. Los códigos empiezan en `0` y los
+enums del backend deben usar los mismos valores. Agregar un valor requiere una migración
+que actualice la restricción.
+
+| Columna | Códigos | Restricción |
+| --- | --- | --- |
+| `users.role` | `0` Administrador, `1` Encargado | `ck_users_role_valid` |
+| `sales.payment_method` | `0` Efectivo | `ck_sales_payment_method_valid` |
+| `stock_movements.movement_type` | `0` Entrada, `1` Ajuste, `2` Venta | `ck_stock_movements_movement_type_valid` |
+
 #### Marcas de tiempo y estado
 
 Las entidades persistentes usan `created_at` para registrar cuándo se creó
@@ -1766,6 +1784,7 @@ periodo local, convertirá la hora local a UTC en la aplicación.
 
 `is_active` se utilizará solo en entidades que puedan desactivarse sin
 borrar su historial, como usuarios, productos y programaciones de reportes.
+En las tres tablas es obligatorio y toma `true` por defecto.
 Ventas, detalles de venta, movimientos de inventario y cierres de caja son
 registros históricos y no tendrán `is_active` ni `updated_at`.
 
@@ -1782,7 +1801,18 @@ Las operaciones que modifican las existencias deben evitar que operaciones concu
 
 #### Índices
 
-Los índices serán definidos de acuerdo con el performance de consultas y filtros utilizados por el sistema.
+Además de los índices que PostgreSQL crea para las claves primarias y las
+restricciones `UNIQUE`, el esquema define índices para las consultas previstas:
+
+| Índice | Columna | Consulta que respalda |
+| --- | --- | --- |
+| `ix_sales_cash_shift_id` | `sales.cash_shift_id` | Corte y cierre de caja: ventas del turno. |
+| `ix_sales_created_at` | `sales.created_at` | Historial y reportes de ventas por periodo. |
+| `ix_sale_items_sale_id` | `sale_items.sale_id` | Detalle de venta: partidas de la venta. |
+| `ix_stock_movements_product_id` | `stock_movements.product_id` | Historial de movimientos de un producto. |
+
+Las demás claves foráneas no tienen índice. Se agregarán índices nuevos cuando
+una consulta o filtro del sistema lo requiera.
 
 ---
 
