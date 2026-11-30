@@ -28,6 +28,12 @@ Desde la raíz del repositorio:
 ./Inventory.System.Database/tools/flyway.sh info
 ```
 
+`repair` corrige el historial de esquema de Flyway, por ejemplo checksums que ya no coinciden con los archivos o migraciones fallidas. El wrapper solo lo permite con `--environment local`:
+
+```bash
+./tools/flyway.sh repair --environment local
+```
+
 El wrapper calcula la raíz desde su propia ubicación, fija el directorio de trabajo y propaga el código de salida de Flyway. Funciona desde cualquier carpeta al indicar la ruta del script. En Windows úsalo desde Git Bash; PowerShell no ejecuta Bash de forma nativa.
 
 ## Generar SQL
