@@ -7,7 +7,7 @@ ENVIRONMENT=local
 ACTION=
 
 usage() {
-  echo 'Usage: ./flyway.sh info|validate|migrate [--environment local] [--database-dir PATH]'
+  echo 'Usage: ./flyway.sh info|validate|migrate|repair [--environment local] [--database-dir PATH]'
 }
 fail() { echo "Error: $*" >&2; exit 1; }
 
@@ -18,7 +18,7 @@ while (($#)); do
       (($# >= 2)) || fail "Missing value for $1."
       if [[ "$1" == --environment ]]; then ENVIRONMENT=$2; else DATABASE_ROOT=$2; fi
       shift 2 ;;
-    info|validate|migrate)
+    info|validate|migrate|repair)
       [[ -z "$ACTION" ]] || fail 'Choose only one command.'
       ACTION=$1; shift ;;
     *) fail "Unknown argument: $1" ;;
@@ -26,6 +26,8 @@ while (($#)); do
 done
 [[ -n "$ACTION" ]] || { usage >&2; exit 1; }
 [[ "$ENVIRONMENT" =~ ^[A-Za-z0-9_]+$ ]] || fail 'Invalid environment name.'
+# repair rewrites the schema history (checksums, failed entries); keep it away from shared databases.
+[[ "$ACTION" != repair || "$ENVIRONMENT" == local ]] || fail 'repair is only allowed with --environment local.'
 DATABASE_ROOT=$(cd -- "$DATABASE_ROOT" && pwd)
 [[ -f "$DATABASE_ROOT/flyway.toml" ]] || fail 'Database directory must contain flyway.toml.'
 case "${OSTYPE:-}" in
