@@ -4,16 +4,16 @@
 
 Las ramas con prefijo utilizan el formato `tipo/descripcion-corta`, en minúsculas y con palabras separadas por guiones. Se recomienda utilizar descripciones en inglés de forma consistente.
 
-| Rama o prefijo | Uso | Ejemplo |
-| --- | --- | --- |
-| `feature/` | Nueva funcionalidad. | `feature/sales` |
-| `fix/` | Corrección de un error no urgente. | `fix/product-stock-validation` |
-| `hotfix/` | Corrección urgente de un problema en producción. | `hotfix/login-failure` |
-| `refactor/` | Reorganización del código sin cambiar el comportamiento esperado. | `refactor/product-repository` |
-| `docs` | Cambios en la documentación. | `docs` |
-| `test/` | Adición o mejora de pruebas. | `test/sale-validation` |
-| `ci` | Cambios en los flujos de integración o despliegue. | `ci` |
-| `chore/` | Mantenimiento técnico que no encaja mejor en otro prefijo. | `chore/update-dependencies` |
+| Rama o prefijo | Uso                                                                 | Ejemplo                          |
+| -------------- | ------------------------------------------------------------------- | -------------------------------- |
+| `feature/`   | Nueva funcionalidad.                                                | `feature/sales`                |
+| `fix/`       | Corrección de un error no urgente.                                 | `fix/product-stock-validation` |
+| `hotfix/`    | Corrección urgente de un problema en producción.                  | `hotfix/login-failure`         |
+| `refactor/`  | Reorganización del código sin cambiar el comportamiento esperado. | `refactor/product-repository`  |
+| `docs`       | Cambios en la documentación.                                       | `docs`                         |
+| `test/`      | Adición o mejora de pruebas.                                       | `test/sale-validation`         |
+| `ci`         | Cambios en los flujos de integración o despliegue.                 | `ci`                           |
+| `chore/`     | Mantenimiento técnico que no encaja mejor en otro prefijo.         | `chore/update-dependencies`    |
 
 Para la implementación inicial de cada módulo, usa una rama como `feature/products` o `feature/cash-register`.
 
