@@ -2,7 +2,7 @@
 
 ## 1. Completar el esquema
 
-Comparar las migraciones existentes con el modelo de datos. Completar todas las tablas, relaciones, restricciones e índices previstos en una sola etapa, sin dividir el esquema por entregas. Para cerrar la etapa, verificar con Flyway la instalación limpia y la actualización desde el esquema anterior, y comprobar con PostgreSQL la estructura y los criterios de aceptación.
+Completado. Las migraciones crean todas las tablas, relaciones, restricciones e índices previstos en el [modelo de datos](project-documentation.md#8-modelo-de-datos). La instalación limpia y la actualización desde el esquema anterior se verificaron, y PostgreSQL rechaza los casos inválidos definidos en los criterios de aceptación.
 
 ## 2. Implementar los módulos de punta a punta
 
@@ -12,13 +12,16 @@ Para cada módulo, seguir esta secuencia:
 2. **Backend.** Implementar los casos de uso, el acceso a datos con Npgsql y los endpoints de la API. Probar validación, permisos y persistencia. Para ventas, comprobar que un fallo en cualquier paso revierta la operación completa.
 3. **Frontend.** Conectar las pantallas de React con la API y manejar los errores que puedan aparecer durante las consultas y el guardado. Verificar con los criterios de aceptación del requerimiento usando datos persistidos.
 
-| Orden propuesto | Módulo                   | Dependencia que se verifica                                                                                         |
-| --------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| 1               | Autenticación y usuarios | Identificar al usuario responsable y aplicar los permisos.                                                          |
-| 2               | Productos                 | Disponer de productos para inventario y ventas.                                                                     |
-| 3               | Inventario                | Registrar existencias y movimientos que participan en la venta.                                                     |
-| 4               | Caja                      | Abrir un turno para registrar ventas. El corte y cierre con ventas reales se verifican después de integrar Ventas. |
-| 5               | Ventas                    | Validar turno y existencias, guardar venta y partidas, y registrar movimientos en una transacción.                 |
-| 6               | Reportes                  | Consultar los datos persistidos por los módulos que alimentan cada reporte.                                        |
+La estructura de cada capa se construye con el primer módulo que la necesita, no por adelantado. La estructura base de la API se construye con la autenticación. La del frontend (cliente HTTP, manejo de sesión, protección de rutas y componentes reutilizables) se construye con el catálogo de productos.
 
-El orden puede ajustarse a las dependenciaso de cada caso de uso o prioridad después de completar el esquema.
+| Orden | Módulo | Alcance de la etapa | Dependencia que se verifica |
+| ----- | ------ | ------------------- | --------------------------- |
+| 1 | Autenticación | Solo backend, junto con la estructura base de la API. | Identificar al usuario responsable y aplicar los permisos. |
+| 2 | Productos | De punta a punta. El frontend empieza por la autenticación (inicio de sesión, renovación de tokens y rutas protegidas) y después el catálogo. | Disponer de productos para inventario y ventas, consumidos desde una sesión autenticada. |
+| 3 | Usuarios | De punta a punta. | Registrar a los encargados que operarán caja y ventas. |
+| 4 | Inventario | De punta a punta. | Registrar existencias y movimientos que participan en la venta. |
+| 5 | Caja | De punta a punta. | Abrir un turno para registrar ventas. El corte y cierre con ventas reales se verifican después de integrar Ventas. |
+| 6 | Ventas | De punta a punta. | Validar turno y existencias, guardar venta y partidas, y registrar movimientos en una transacción. |
+| 7 | Reportes | De punta a punta. | Consultar los datos persistidos por los módulos que alimentan cada reporte. |
+
+El orden puede ajustarse a las dependencias de cada caso de uso o a cambios de prioridad.
