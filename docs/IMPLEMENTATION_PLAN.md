@@ -25,3 +25,7 @@ La estructura de cada capa se construye con el primer módulo que la necesita, n
 | 7 | Reportes | De punta a punta. | Consultar los datos persistidos por los módulos que alimentan cada reporte. |
 
 El orden puede ajustarse a las dependencias de cada caso de uso o a cambios de prioridad.
+
+## 3. Checks obligatorios en GitHub (cuando se necesiten)
+
+Al exigir checks para el merge, ajustar antes los workflows que filtran por `paths`: si un workflow no se dispara, su check obligatorio queda en espera y bloquea el pull request. Quitar `paths`, dejar que el workflow corra siempre y omitir con `if:` los jobs que no apliquen, según un primer job que detecte los archivos cambiados.

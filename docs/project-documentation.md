@@ -2049,17 +2049,60 @@ una correspondencia específica para una excepción conocida.
 
 ## 14. Testing
 
+**Estado:** `Inventory.System.Tests` separa `Unit/` e `Integration/`. Hay unitarias de `AuthService` y pruebas de integración de autenticación (rotación, doble renovación, cierre de sesión, usuarios desactivados, sesión vencida, rechazos de login, CSRF y límites de peticiones). La respuesta `500` se comprueba a mano. Faltan las de los demás módulos y la ejecución de los casos funcionales. Esta sección describe lo que deben cubrir. Cada módulo agrega sus pruebas cuando se implementa.
+
 ### Unit Tests
 
-- \[Qué se probará\]
+Casos de uso y reglas de negocio con repositorios de prueba:
+
+- Autenticación: inicio de sesión (éxito, credenciales incorrectas, usuario desactivado), renovación (éxito, token rechazado) y cierre de sesión.
+- Ventas: subtotales, total y cambio (RN-006).
+- Caja: monto inicial de $0.00, vacío o negativo (RF-024), y cálculo del arqueo (RN-008).
+- Inventario: cantidades inválidas, motivo obligatorio del ajuste y existencias no negativas (RN-003).
 
 ### Integration Tests
 
-- \[Qué se probará\]
+A través de la API y contra PostgreSQL migrado con Flyway. Deben ser repetibles y sin cambios manuales al entorno (RNF-008).
+
+- Autenticación: `user_sessions` guarda solo hashes; la renovación rota el token y el anterior se rechaza, igual que los vencidos, revocados o de usuarios desactivados; de dos renovaciones simultáneas solo una tiene éxito; el cierre revoca solo la sesión actual.
+- Seguridad: validación CSRF de la renovación, `429` al superar los límites y `500` sin información interna (RNF-009).
+- Control de acceso: `401` sin un token válido y `403` sin permiso (RNF-002), a partir del primer endpoint protegido.
+- Ventas e inventario: descuento de existencias, existencias insuficientes, operaciones concurrentes y atomicidad de la venta con sus movimientos (RNF-004 y RNF-005).
+- Caja: bloqueo de ventas sin turno abierto y un solo cierre por turno.
 
 ### End-to-End Tests
 
-- \[Qué se probará\]
+Pruebas funcionales manuales de los casos de uso CU-001 a CU-007. No sustituyen a las pruebas automatizadas. El rendimiento (RNF-007) y el respaldo (RNF-006) requieren un plan aparte.
+
+**Preparación:** ambiente con versión identificable y base de datos aislada; un Administrador, un Encargado activo, un usuario desactivado y credenciales inválidas; productos activos y desactivados con existencias y precios conocidos.
+
+**Registro:** por cada caso anotar resultado real, estado (Aprobado o Fallido), fecha, responsable, incidencia y evidencia. Se aprueba solo si coincide por completo con el resultado esperado.
+
+| ID | Caso de uso | Escenario y datos | Resultado esperado |
+| --- | --- | --- | --- |
+| CP-001 | CU-001 | Usuario activo ingresa usuario y contraseña correctos. | Inicia sesión y accede a las funciones de su rol. |
+| CP-002 | CU-001 A1 | Usuario válido con contraseña incorrecta, o usuario inexistente. | Se rechaza sin indicar cuál dato es incorrecto y no queda autenticado. |
+| CP-003 | CU-001 A2 | Usuario desactivado con credenciales correctas. | Se rechaza con la misma respuesta que CP-002 y no queda autenticado. |
+| CP-004 | CU-002 | Usuario autorizado registra una entrada positiva (por ejemplo, 10) en un producto activo. | Aumentan las existencias; se registran valores anterior y posterior, usuario, fecha y hora. |
+| CP-005 | CU-002 A1 | Entrada con cantidad cero o negativa. | Se informa que no es válida; no se registra ni cambian las existencias. |
+| CP-006 | CU-002 A2 | Entrada para un producto inexistente o desactivado. | Se impide el registro y no cambian las existencias. |
+| CP-007 | CU-003 | Administrador captura la cantidad real y el motivo del ajuste. | Calcula la diferencia, actualiza existencias y registra valores anterior y posterior, motivo, usuario, fecha y hora, sin alterar el historial previo. |
+| CP-008 | CU-003 A1 | Ajuste con una cantidad negativa. | Se rechaza y las existencias no cambian. |
+| CP-009 | CU-003 A2 | Ajuste sin motivo. | Se solicita el motivo y no se realiza el ajuste. |
+| CP-010 | CU-004 | Con turno abierto, venta de dos o más productos con existencias suficientes e importe recibido igual o mayor que el total. | Registra la venta en el turno con precios, total, importe recibido, cambio, usuario, fecha y hora; descuenta existencias y registra los movimientos. |
+| CP-011 | CU-004 A1 | Con turno abierto, al menos un producto supera sus existencias. | Se informa; no se registra la venta ni hay cambios parciales de inventario. |
+| CP-012 | CU-004 A2 y A3 | Con turno abierto, producto desactivado, cantidad cero o negativa, o importe recibido menor que el total. | Se informa el problema; no se registra la venta ni cambian las existencias. |
+| CP-017 | CU-004 A4 | Venta sin turno abierto, o el turno se cierra antes de confirmarla. | Se bloquea, se indica que se requiere un turno abierto y no cambian las existencias. |
+| CP-013 | CU-005 | Administrador crea una programación con tipo, parámetros y periodicidad válidos. | Queda activa y el reporte se genera al cumplirse la periodicidad. |
+| CP-014 | CU-005 A1 | Configuración inválida o incompleta. | Se indican los datos por corregir y no se registra. |
+| CP-015 | CU-005 A2 | Modificar una programación existente con datos válidos. | Se validan y guardan los cambios. |
+| CP-016 | CU-005 A3 | Desactivar una programación existente. | Deja de generar el reporte automáticamente. |
+| CP-018 | CU-006 | Cerrar un turno abierto capturando efectivo igual, menor y mayor que el esperado (un turno por caso). | Muestra caja cuadrada, faltante o sobrante; registra usuario, fecha y hora y cierra el turno. |
+| CP-019 | CU-006 alternativo | Intentar cerrar un turno ya cerrado. | Se informa y no se registra otro cierre. |
+| CP-020 | CU-007 | Abrir turno con un monto válido, incluido $0.00. | Queda abierto con monto inicial, usuario, fecha y hora. |
+| CP-021 | CU-007 alternativo | Abrir turno con monto vacío, no numérico o negativo. | Se solicita corregirlo y no se abre el turno. |
+
+**Criterios de cierre:** todos los casos ejecutados con resultado y evidencia; ningún defecto abierto que impida un flujo principal; los defectos de flujos alternativos registrados con su decisión.
 
 ---
 
@@ -2083,6 +2126,10 @@ una correspondencia específica para una excepción conocida.
 
 ## 16. CI/CD
 
+### Backend
+
+El workflow [Backend CI](../.github/workflows/backend-build.yml) se ejecuta en los pull requests a `develop` y `main` que cambian el backend o la base de datos. Compila la solución, levanta un PostgreSQL temporal, aplica las migraciones con el entorno `test` de Flyway y ejecuta `dotnet test`. No despliega nada.
+
 ### Base de datos
 
 El workflow [Database CI](../.github/workflows/database-ci.yml) usa GitHub Actions y Flyway Community 13.12.1 para probar y desplegar los cambios de PostgreSQL. La configuración se encuentra en [flyway.toml](../Inventory.System.Database/flyway.toml), y el comando se ejecuta mediante `Inventory.System.Database/tools/flyway.sh`.
@@ -2091,13 +2138,12 @@ El workflow [Database CI](../.github/workflows/database-ci.yml) usa GitHub Actio
 
 #### Activación
 
-- Los `push` y los pull requests activan el workflow si cambian archivos de `migrations/`, `functions/`, `flyway.toml`, `tools/flyway.sh` o del propio workflow.
+- Los pull requests y los `push` a `main` activan el workflow si cambian archivos de `migrations/`, `functions/`, `flyway.toml`, `tools/flyway.sh` o del propio workflow.
 - `workflow_dispatch` permite iniciarlo manualmente para la rama seleccionada, sin depender del filtro de rutas.
-- Un push a una rama con un pull request abierto puede generar ejecuciones tanto por el push como por el pull request.
 
 #### Pruebas en PostgreSQL temporal
 
-Para pull requests y ejecuciones de ramas distintas de `main`, el job `migrations` inicia un contenedor PostgreSQL 18 en el runner de GitHub. Después de esperar a que el servicio esté disponible, instala Flyway y ejecuta:
+En todas las ejecuciones, el job `migrations` inicia un contenedor PostgreSQL 18 en el runner de GitHub. Después de esperar a que el servicio esté disponible, instala Flyway y ejecuta:
 
 ```bash
 bash Inventory.System.Database/tools/flyway.sh migrate --environment ci
@@ -2108,7 +2154,7 @@ El entorno `ci` usa la base temporal `inventory_system` y credenciales destinada
 
 #### Despliegue a Neon
 
-Para un `push` a `main` que coincida con las rutas configuradas, el job `deploy` instala Flyway y ejecuta:
+Para un `push` a `main` que coincida con las rutas configuradas, y solo si `migrations` termina bien, el job `deploy` instala Flyway y ejecuta:
 
 ```bash
 bash Inventory.System.Database/tools/flyway.sh migrate --environment production
@@ -2116,7 +2162,7 @@ bash Inventory.System.Database/tools/flyway.sh migrate --environment production
 
 El entorno `production` obtiene la conexión desde los repository secrets `PROD_DATABASE_URL`, `PROD_DATABASE_USER` y `PROD_DATABASE_PASSWORD`. La URL debe usar el formato JDBC de PostgreSQL; las credenciales no se guardan en el repositorio. La ejecución manual sobre `main` también ejecuta el despliegue. El grupo de concurrencia `database-production` evita despliegues simultáneos.
 
-El despliegue en `main` no depende de que el job de prueba se ejecute en esa misma ejecución. Para exigir una prueba previa es necesario configurar la protección de `main` y las comprobaciones requeridas en GitHub, teniendo en cuenta el filtro de rutas del workflow.
+El despliegue depende del job `migrations` (`needs`), que aplica las migraciones sobre una base vacía: si falla, no se despliega. Esto no detecta problemas con los datos de producción ni ejecuta las pruebas del backend.
 
 #### Migraciones y funciones
 
@@ -2139,7 +2185,7 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-005](adr/ADR-005-despliegue-bajo-un-origen.md)               | Frontend y API bajo un origen con enrutamiento por rutas                             | Accepted |
 | [ADR-006](adr/ADR-006-cors-y-origen-unico.md)                     | Sin CORS en producción de mismo origen; allowlist local en desarrollo               | Accepted |
 | [ADR-007](adr/ADR-007-samesite-strict.md)                         | Cookie de refresh con `SameSite=Strict`                                            | Accepted |
-| [ADR-008](adr/ADR-008-proteccion-csrf-refresh.md)                 | Protección CSRF del endpoint de renovación                                         | Proposed |
+| [ADR-008](adr/ADR-008-proteccion-csrf-refresh.md)                 | Protección CSRF del endpoint de renovación                                         | Accepted |
 
 ---
 

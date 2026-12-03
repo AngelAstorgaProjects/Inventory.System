@@ -1,6 +1,6 @@
 # ADR-008: Protección CSRF del endpoint de renovación
 
-* **Estado:** Proposed
+* **Estado:** Accepted
 * **Fecha:** 2026-10-29
 * **Autores:** Equipo del proyecto
 
@@ -11,20 +11,22 @@ ello, el endpoint de renovación requiere protección frente a solicitudes
 cross-site. `SameSite=Strict` reduce la superficie de ataque, pero debe tratarse
 como defensa adicional y no como única validación del endpoint.
 
-## Decisión propuesta
+## Decisión
 
-El endpoint de renovación validará que la solicitud provenga del origen esperado
-y requerirá una señal anti-CSRF explícita que no se envíe automáticamente como
-cookie. El mecanismo concreto y su integración con el cliente se definirán al
-implementar autenticación. El refresh token seguirá protegido en una cookie
-`HttpOnly`, `Secure` y `SameSite=Strict` conforme a ADR-001 y ADR-007.
+`POST /api/auth/refresh` exige dos comprobaciones antes de leer la cookie:
+
+* El encabezado `X-CSRF-Protection` debe estar presente. Su valor no se valida ni es secreto: un formulario de otro sitio no puede agregarlo, y una solicitud `fetch` de otro origen que lo incluya queda sujeta a CORS.
+* El encabezado `Origin` debe coincidir con uno de los orígenes de `Auth:AllowedOrigins`. Una solicitud sin `Origin` se rechaza.
+
+Si alguna falla, la API responde `403`, registra una advertencia y no rota el token. No se usa un token antiforgery. El refresh token sigue protegido en una cookie `HttpOnly`, `Secure` y `SameSite=Strict` conforme a ADR-001 y ADR-007.
+
+El cierre de sesión no aplica estas comprobaciones: depende de `SameSite=Strict`, y su peor efecto es cerrar la sesión.
 
 ## Consecuencias
 
-* Las solicitudes de renovación que no cumplan la validación anti-CSRF serán
-  rechazadas.
+* El cliente debe enviar `X-CSRF-Protection` al renovar; no necesita solicitar un token previo.
+* `Auth:AllowedOrigins` debe configurarse en cada ambiente, también en producción. Con la lista vacía se rechazan todas las renovaciones.
 * La configuración de orígenes deberá coincidir con ADR-005 y ADR-006.
-* Esta decisión seguirá propuesta hasta documentar y probar el mecanismo concreto.
 
 ## Referencias
 
