@@ -4,6 +4,7 @@ using Inventory.System.Api.Options;
 using Inventory.System.Application.Common.Errors;
 using Inventory.System.Application.Interfaces.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 
 namespace Inventory.System.Api.Controllers;
@@ -27,6 +28,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("login")]
+    [EnableRateLimiting("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest request)
     {
         var result = await _authService.LoginAsync(request.Username, request.Password);
@@ -44,6 +46,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("refresh")]
+    [EnableRateLimiting("refresh")]
     public async Task<IActionResult> Refresh()
     {
         var hasCsrfHeader = Request.Headers.ContainsKey(_cookie.CsrfHeaderName);
@@ -63,7 +66,7 @@ public class AuthController : ControllerBase
         var result = await _authService.RefreshTokenAsync(refreshToken);
         if (!result.IsSuccess)
         {
-            Response.Cookies.Delete(_cookie.Name, _cookie.Cookie);
+            // The cookie stays: another tab may have just rotated it.
             return result.Error!.ToProblem();
         }
 
