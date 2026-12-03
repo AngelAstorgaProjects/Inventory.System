@@ -11,7 +11,8 @@ namespace Inventory.System.Application.Services;
 public class AuthService : IAuthService
 {
     private readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
-    private const string DummyPasswordHash = "$2a$12$w3gDb...";    private readonly IUserRepository _userRepository;
+    private const string DummyPasswordHash = "$2a$12$X5VlB671Rvq76Ipvn5L0/.NUrRVhiDevaPafbtqVhZ.l.2v8LqauO";   
+    private readonly IUserRepository _userRepository;
     private readonly IUserSessionRepository _userSessionRepository;
     private readonly IHashService _hashService;
     private readonly ITokenService _tokenService;
