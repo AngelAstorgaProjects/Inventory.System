@@ -1,4 +1,4 @@
-namespace Inventory.System.Domain.Users;
+namespace Inventory.System.Domain.Enums;
 
 public enum UserRole : short
 {
