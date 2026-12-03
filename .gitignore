@@ -72,6 +72,8 @@ Logs/
 # Local application settings
 appsettings.Local.json
 appsettings.*.Local.json
+appsettings.Development.json
+appsettings.json
 
 # User secrets
 secrets.json
