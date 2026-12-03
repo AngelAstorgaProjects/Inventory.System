@@ -73,6 +73,7 @@ Logs/
 appsettings.Local.json
 appsettings.*.Local.json
 appsettings.Development.json
+appsettings.Test.json
 appsettings.json
 
 # User secrets
