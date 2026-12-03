@@ -9,6 +9,7 @@ on:
       - 'Inventory.System.Database/tools/flyway.sh'
       - '.github/workflows/database-ci.yml'
   push:
+    branches: [main]
     paths:
       - 'Inventory.System.Database/migrations/**'
       - 'Inventory.System.Database/functions/**'
@@ -22,7 +23,6 @@ permissions:
 
 jobs:
   migrations:
-    if: github.event_name == 'pull_request' || github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -51,6 +51,7 @@ jobs:
         run: bash Inventory.System.Database/tools/flyway.sh validate --environment ci
 
   deploy:
+    needs: migrations
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
