@@ -8,8 +8,8 @@ Quedan fuera conectar las demás pantallas a la API (siguen con datos ficticios)
 
 ## Punto de partida
 
-| Presente en el repositorio | Pendiente |
-| --- | --- |
+| Presente en el repositorio                                                                                                               | Pendiente                                                                                                                                              |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | API con `POST /api/auth/login`, `/refresh` y `/logout`, con pruebas. React 19 y Ant Design. Rutas manejadas con `location.hash`. | El acceso es un modal de demostración en `InventoryApp.tsx` que elige un usuario ficticio. No hay cliente HTTP, sesión, rutas protegidas ni proxy. |
 
 ## Decisiones de diseño para esta tarea

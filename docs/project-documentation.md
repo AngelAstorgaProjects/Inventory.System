@@ -2186,6 +2186,11 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-006](adr/ADR-006-cors-y-origen-unico.md)                     | Sin CORS en producción de mismo origen; allowlist local en desarrollo               | Accepted |
 | [ADR-007](adr/ADR-007-samesite-strict.md)                         | Cookie de refresh con `SameSite=Strict`                                            | Accepted |
 | [ADR-008](adr/ADR-008-proteccion-csrf-refresh.md)                 | Protección CSRF del endpoint de renovación                                         | Accepted |
+| [ADR-009](adr/ADR-009-hash-de-contrasenas-bcrypt.md) | Hash de contraseñas con BCrypt | Accepted |
+| [ADR-010](adr/ADR-010-sesion-en-el-frontend.md) | Access token en memoria y recuperación de la sesión | Accepted |
+| [ADR-011](adr/ADR-011-cliente-http-rutas-y-sesion-frontend.md) | `fetch`, `react-router` y Context en el frontend | Accepted |
+| [ADR-012](adr/ADR-012-pruebas-automatizadas-y-ci.md) | Pruebas unitarias e integración y su ejecución en CI | Accepted |
+| [ADR-013](adr/ADR-013-configuracion-local-y-secretos.md) | Archivos `appsettings` sin versionar, con ejemplos | Accepted |
 
 ---
 
