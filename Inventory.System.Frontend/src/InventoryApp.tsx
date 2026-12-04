@@ -9,7 +9,8 @@ import {
   useNavigate,
 } from "react-router";
 import { RequireAuth } from "./features/auth/session/RequireAuth";
-import { useSession } from "./features/auth/session/useSession";
+import { useIsAdmin, useSession } from "./features/auth/session/useSession";
+import { disablePushNotifications, enablePushNotifications, pushSupported } from "./features/notifications/pushNotifications";
 import {
   AppstoreOutlined,
   BarChartOutlined,
@@ -56,6 +57,7 @@ export function InventoryApp() {
 
 function Workspace() {
   const { user, logout } = useSession();
+  const isAdmin = useIsAdmin();
   // RequireAuth only renders this with a user.
   const store = useInventory(user!);
   const { message } = App.useApp();
@@ -133,13 +135,29 @@ function Workspace() {
             trigger={["click"]}
             menu={{
               items: [
+                // Only administrators get the sold-out notifications
+                ...(isAdmin && pushSupported()
+                  ? [
+                      {
+                        key: "notifications",
+                        label: "Activar notificaciones de agotados",
+                        onClick: () => {
+                          enablePushNotifications().then(
+                            () => void message.success("Recibirás un aviso cuando una venta agote un producto."),
+                            (error: Error) => void message.error(error.message),
+                          );
+                        },
+                      },
+                    ]
+                  : []),
                 {
                   key: "logout",
                   label: "Cerrar sesión",
                   onClick: () => {
-                    logout().catch(
-                      (error: Error) => void message.error(error.message),
-                    );
+                    // Before logout: removing the subscription needs the session
+                    disablePushNotifications()
+                      .then(logout)
+                      .catch((error: Error) => void message.error(error.message));
                   },
                 },
               ],
