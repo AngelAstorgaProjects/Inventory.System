@@ -826,8 +826,8 @@ Los roles iniciales serán:
 Cada producto deberá contar con el identificador definido por el negocio
 como único.
 
-No podrán existir dos productos activos con el mismo identificador
-cuando este deba ser único.
+No podrán existir dos productos con el mismo identificador cuando este
+deba ser único, estén activos o inactivos.
 
 ---
 
