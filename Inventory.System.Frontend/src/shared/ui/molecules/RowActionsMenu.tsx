@@ -4,6 +4,8 @@ export type RowAction<T> = {
   key: string;
   label: string | ((row: T) => string);
   danger?: boolean | ((row: T) => boolean);
+  // For actions that do not apply to some rows, e.g. deactivating your own user
+  hidden?: (row: T) => boolean;
   onClick: (row: T) => void;
 };
 
@@ -20,7 +22,7 @@ export function RowActionsMenu<T>({
     <Dropdown
       trigger={["click"]}
       menu={{
-        items: actions.map(({ key, label, danger, onClick }) => ({
+        items: actions.filter(({ hidden }) => !hidden?.(row)).map(({ key, label, danger, onClick }) => ({
           key,
           label: typeof label === "function" ? label(row) : label,
           danger: typeof danger === "function" ? danger(row) : danger,

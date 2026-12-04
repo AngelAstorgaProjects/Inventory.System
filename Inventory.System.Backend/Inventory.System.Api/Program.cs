@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization;
 using Inventory.System.Api.Middleware;
 using Inventory.System.Api.Options;
 using Inventory.System.Api.Extensions;
@@ -14,7 +15,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddControllers();
+// Enums travel by name (e.g. "Administrator"), as the frontend types expect; numbers are rejected.
+builder.Services.AddControllers().AddJsonOptions(options =>
+    options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 

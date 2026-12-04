@@ -31,7 +31,7 @@ import { CashPage } from "./features/cash/CashPage";
 import { MovementsPage } from "./features/movements/MovementsPage";
 import { DiscrepanciesPage } from "./features/discrepancies/DiscrepanciesPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
-import { UsersPage } from "./features/users/UsersPage";
+import { UsersPage } from "./features/users/list/UsersPage";
 
 const modules = [
   { key: "inicio", label: "Inicio", icon: <HomeOutlined /> },
@@ -186,7 +186,7 @@ function Workspace() {
               element={<DiscrepanciesPage store={store} />}
             />
             <Route path="reportes" element={<ReportsPage store={store} />} />
-            <Route path="usuarios" element={<UsersPage store={store} />} />
+            <Route path="usuarios" element={<UsersPage />} />
           </Routes>
           <footer className="page-footer">
             <span>
