@@ -18,12 +18,16 @@ public sealed class FakeInventoryRepository : IInventoryRepository
     public List<string> Writes { get; } = [];
     // Simulates a stock that changed without a lock: update_product_stock answers FALSE
     public bool StockChanged { get; set; }
+    // Optional log shared with other fakes, to check the order of calls across repositories
+    public List<string>? Log { get; init; }
 
-    public void AddProduct(int id, int stock, bool isActive = true) => Products[id] = new LockedProductStock(id, stock, isActive);
+    public void AddProduct(int id, int stock, bool isActive = true, decimal unitPrice = 10m) =>
+        Products[id] = new LockedProductStock(id, $"Producto {id}", unitPrice, stock, isActive);
 
     public Task<IReadOnlyList<LockedProductStock>> LockProductsStockAsync(IReadOnlyCollection<int> productIds)
     {
         Locked.Add(productIds);
+        Log?.Add("lock-products");
         IReadOnlyList<LockedProductStock> found = productIds.Where(Products.ContainsKey).Select(id => Products[id]).ToList();
         return Task.FromResult(found);
     }
@@ -31,12 +35,14 @@ public sealed class FakeInventoryRepository : IInventoryRepository
     public Task<bool> UpdateProductStockAsync(StockMovement movement)
     {
         Writes.Add($"stock:{movement.ProductId}");
+        Log?.Add($"stock:{movement.ProductId}");
         return Task.FromResult(!StockChanged);
     }
 
     public Task<Guid> CreateStockMovementAsync(StockMovement movement)
     {
         Writes.Add($"movement:{movement.ProductId}");
+        Log?.Add($"movement:{movement.ProductId}");
         Created.Add(movement);
         return Task.FromResult(Guid.NewGuid());
     }

@@ -1,0 +1,228 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { Alert, App, Button, InputNumber, Popconfirm, Spin, Tooltip } from "antd";
+import { DeleteOutlined, ShoppingCartOutlined } from "@ant-design/icons";
+import { ApiError } from "../../../shared/api/apiRequest";
+import { errorText, money } from "../../../shared/format";
+import type { ProductListItem } from "../../../shared/types/product.types";
+import type { RegisteredSale } from "../../../shared/types/sale.types";
+import { BarcodeScanButton } from "../../../shared/ui/molecules/BarcodeScanButton";
+import { getOpenCashShift } from "../../cash/cashApi";
+import { ProductPicker } from "../../movements/form/ProductPicker";
+import { getProduct, getProducts } from "../../products/productsApi";
+import { registerSale } from "../salesApi";
+import {
+  addSaleLine,
+  amountMax,
+  changeOf,
+  exceedsStock,
+  insufficientStockCode,
+  lineSubtotal,
+  quantityMax,
+  quantityMin,
+  refreshLines,
+  removeSaleLine,
+  saleError,
+  saleText,
+  saleTotal,
+  setLineQuantity,
+  toSaleRequest,
+  unitCount,
+  totalChangedCode,
+  type SaleLine,
+} from "./config";
+
+type ShiftState = "loading" | "open" | "none" | { error: string };
+
+// Builds a cash sale in the open shift. Any error keeps the lines, so the sale is not lost.
+export function SaleRegister({ onSaved }: { onSaved: () => void }) {
+  const { message } = App.useApp();
+  const [shift, setShift] = useState<ShiftState>("loading");
+  const [lines, setLines] = useState<SaleLine[]>([]);
+  const [amountReceived, setAmountReceived] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<RegisteredSale | null>(null);
+
+  useEffect(() => {
+    getOpenCashShift().then(
+      (open) => setShift(open ? "open" : "none"),
+      (failure) => setShift({ error: errorText(failure) }),
+    );
+  }, []);
+
+  const total = saleTotal(lines);
+  const change = amountReceived === null ? null : changeOf(total, amountReceived);
+
+  function edit(next: SaleLine[]) {
+    setLines(next);
+    setError(null);
+    setSaved(null);
+  }
+
+  async function scan(code: string) {
+    try {
+      const page = await getProducts({ page: 1, pageSize: 10, search: code, isActive: true });
+      const product = page.items.find((item) => item.barcode === code);
+      if (product) edit(addSaleLine(lines, product));
+      else void message.error(saleText.scanNotFound);
+    } catch (failure) {
+      void message.error(errorText(failure));
+    }
+  }
+
+  async function submit() {
+    const invalid = saleError(lines, amountReceived);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+
+    setSaving(true);
+    setError(null);
+    try {
+      const sale = await registerSale(toSaleRequest(lines, amountReceived!));
+      setSaved(sale);
+      setLines([]);
+      setAmountReceived(null);
+      void message.success(`Venta ${sale.saleNumber} registrada.`);
+      onSaved();
+    } catch (failure) {
+      setError(errorText(failure));
+      // The price or the stock changed since the products were added: show the current ones before confirming again
+      if (failure instanceof ApiError && (failure.code === totalChangedCode || failure.code === insufficientStockCode)) {
+        await refresh();
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function refresh() {
+    try {
+      const products: ProductListItem[] = await Promise.all(lines.map((line) => getProduct(line.productId)));
+      setLines((current) => refreshLines(current, products));
+      void message.info(saleText.refreshed);
+    } catch (failure) {
+      void message.error(errorText(failure));
+    }
+  }
+
+  if (shift === "loading") return <Spin className="full-width" />;
+  if (typeof shift === "object") return <Alert type="error" showIcon title={shift.error} />;
+  if (shift === "none") {
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        title="Abre un turno de caja para vender"
+        action={<Link to="/caja">Ir a Caja</Link>}
+      />
+    );
+  }
+
+  return (
+    <div className="sales-layout">
+      <section className="panel sales-catalog" aria-labelledby="sale-search-title">
+        <div className="panel-heading">
+          <h2 id="sale-search-title">Agregar productos</h2>
+        </div>
+        <div className="entry-picker">
+          {/* No value: after each pick the picker is ready for the next product */}
+          <ProductPicker value={null} onPick={(product) => edit(addSaleLine(lines, product))} placeholder={saleText.pickerPlaceholder} autoFocus />
+          <BarcodeScanButton label="Escanear" onScan={(code) => void scan(code)} />
+        </div>
+        {saved && (
+          <Alert
+            className="storage-alert"
+            type="success"
+            showIcon
+            title={`Venta ${saved.saleNumber} registrada`}
+            description={`Total ${money(saved.total)} · Recibido ${money(saved.amountReceived)} · Cambio a entregar ${money(saved.change)}`}
+            closable={{ onClose: () => setSaved(null) }}
+          />
+        )}
+      </section>
+      <aside className="cart-panel" aria-labelledby="sale-cart-title">
+        <div className="panel-heading">
+          <h2 id="sale-cart-title">
+            <ShoppingCartOutlined /> Venta actual
+          </h2>
+          <span>{unitCount(lines)} artículos</span>
+        </div>
+        {!lines.length && <p className="muted">{saleText.emptyLines}</p>}
+        {lines.map((line) => (
+          <div className="cart-line" key={line.productId}>
+            <div className="cart-line-title">
+              <strong>{line.productName}</strong>
+              <Tooltip title="Quitar producto">
+                <Button
+                  danger
+                  type="text"
+                  icon={<DeleteOutlined />}
+                  aria-label={`Quitar ${line.productName}`}
+                  onClick={() => edit(removeSaleLine(lines, line.productId))}
+                />
+              </Tooltip>
+            </div>
+            <div className="cart-line-bottom">
+              <InputNumber<number>
+                aria-label={`Cantidad de ${line.productName}`}
+                min={quantityMin}
+                max={quantityMax}
+                precision={0}
+                value={line.quantity}
+                status={exceedsStock(line) ? "warning" : undefined}
+                onChange={(quantity) => edit(setLineQuantity(lines, line.productId, quantity ?? quantityMin))}
+              />
+              <span>{money(line.unitPrice)} c/u</span>
+              <strong>{money(lineSubtotal(line))}</strong>
+            </div>
+            {exceedsStock(line) && <p className="out-of-stock small-copy">{saleText.overStock(line.stockQuantity)}</p>}
+          </div>
+        ))}
+        <div className="cart-total">
+          <span>Total MXN</span>
+          <strong>{money(total)}</strong>
+        </div>
+        <label htmlFor="sale-amount-received">Importe recibido</label>
+        <InputNumber<number>
+          id="sale-amount-received"
+          className="full-width"
+          min={0}
+          max={amountMax}
+          step={0.01}
+          prefix="$"
+          suffix="MXN"
+          value={amountReceived}
+          onChange={(amount) => {
+            setAmountReceived(amount);
+            setError(null);
+          }}
+          onPressEnter={() => void submit()}
+        />
+        <p aria-live="polite">
+          Cambio: <strong>{change === null ? "—" : money(change)}</strong>
+        </p>
+        {error && <Alert className="storage-alert" type="error" showIcon title={error} />}
+        <Button block type="primary" className="action-tone action-save" loading={saving} disabled={!lines.length} onClick={() => void submit()}>
+          Registrar venta
+        </Button>
+        {!!lines.length && (
+          <Popconfirm
+            title="¿Vaciar la venta actual?"
+            okText="Vaciar venta"
+            cancelText="Conservar"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => edit([])}
+          >
+            <Button block danger type="text">
+              Vaciar venta
+            </Button>
+          </Popconfirm>
+        )}
+        <p className="muted small-copy">{saleText.definitive}</p>
+      </aside>
+    </div>
+  );
+}
