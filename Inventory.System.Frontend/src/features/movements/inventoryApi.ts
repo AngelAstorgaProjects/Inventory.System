@@ -9,17 +9,12 @@ import type {
   StockMovementListItem,
 } from "../../shared/types/inventory.types";
 import type { PaginationResult } from "../../shared/types/pagination.types";
+import { toInstantRange } from "../../shared/utils/dateRange.ts";
 
 const inventory = "/api/inventory";
 
-function startOfDay(day: string, addDays = 0) {
-  const [year, month, date] = day.split("-").map(Number);
-  return new Date(year, month - 1, date + addDays).toISOString();
-}
-
-// The API takes "to" as exclusive, so the last day is sent as the start of the next one.
 export function toMovementQuery({ from, to, ...filters }: StockMovementFilters) {
-  return { ...filters, from: from && startOfDay(from), to: to && startOfDay(to, 1) };
+  return { ...filters, ...toInstantRange({ from, to }) };
 }
 
 export function getStockMovements(filters: StockMovementFilters, signal?: AbortSignal) {

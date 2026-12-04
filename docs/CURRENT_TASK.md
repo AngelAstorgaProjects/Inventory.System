@@ -1,86 +1,96 @@
-# Implementar inventario de punta a punta
+# Implementar ventas de punta a punta
 
 ## Objetivo y alcance
 
-Implementar la gestión de inventario de punta a punta ([RF-012](project-documentation.md#rf-012-----registrar-entrada-de-inventario), [RF-013](project-documentation.md#rf-013-----ajustar-existencias), [RF-015](project-documentation.md#rf-015-----consultar-historial-de-movimientos-de-inventario), [RF-016](project-documentation.md#rf-016-----consultar-detalle-de-movimiento) y [RN-003](project-documentation.md#rn-003-----existencias-no-negativas)): registrar entradas, ajustar existencias y consultar el historial y el detalle de movimientos. Incluye funciones de PostgreSQL, API y pantalla conectada a la API, con pruebas unitarias y de integración.
+Implementar las ventas de punta a punta ([RF-017](project-documentation.md#rf-017-----registrar-venta), [RF-018](project-documentation.md#rf-018-----consultar-historial-de-ventas), [RF-019](project-documentation.md#rf-019-----consultar-detalle-de-venta), [RN-004](project-documentation.md#rn-004-----disponibilidad-para-venta) a [RN-008](project-documentation.md#rn-008-----turno-de-caja-obligatorio-para-vender), [RNF-004](project-documentation.md#rnf-004-----atomicidad-de-operaciones-críticas) y [RNF-005](project-documentation.md#rnf-005-----consistencia-ante-concurrencia)): registrar una venta en efectivo en el turno abierto, descontar existencias con sus movimientos, y consultar el historial y el detalle de ventas. Incluye funciones de PostgreSQL, API y pantalla conectada a la API, con pruebas unitarias y de integración.
 
-Es el paso 4 del [plan de implementación](IMPLEMENTATION_PLAN.md) y va antes de Caja y Ventas, porque Ventas usará Inventario para descontar existencias.
+Es el paso 6 del [plan de implementación](IMPLEMENTATION_PLAN.md). Cierra lo que Inventario y Caja dejaron pendiente: los movimientos de tipo venta (`2`), el enlace del movimiento a su venta, y el corte y el cierre de caja verificados con ventas reales.
 
-Se siguen **estrictamente** los patrones que dejaron productos y usuarios, tanto en el código como en los ADR. Si algo no encaja en esos patrones, se discute antes de inventar uno nuevo.
+Se siguen **estrictamente** los patrones que dejaron productos, usuarios, inventario y caja, tanto en el código como en los ADR. Si algo no encaja en esos patrones, se discute antes de inventar uno nuevo.
 
 Quedan fuera:
 
-- Crear movimientos de tipo venta (`2`). Los registrará Ventas dentro de su propia transacción. El historial y el detalle sí los muestran si existen, pero el enlace a la venta de origen se agrega cuando exista el detalle de venta.
-- Consultar existencias ([RF-014](project-documentation.md#rf-014-----consultar-existencias)): ya lo cubren la lista y el detalle de productos.
-- Editar o eliminar movimientos. El historial es de solo lectura.
-- Conectar las demás pantallas a la API; siguen con datos ficticios.
+- Cancelar, editar o eliminar ventas ([RN-007](project-documentation.md#rn-007-----ventas-definitivas)). Una venta es definitiva.
+- Métodos de pago distintos de efectivo. La base solo admite `payment_method = 0`.
+- Descuentos, impuestos desglosados y precios distintos al precio del producto.
+- Imprimir tickets.
+- Conectar Inicio, Discrepancias y Reportes a la API; siguen con datos ficticios.
 
 ## Punto de partida
 
 | Presente en el repositorio | Pendiente |
 | --- | --- |
-| Tabla `stock_movements` con producto, usuario, venta opcional, tipo (`0` entrada, `1` ajuste, `2` venta), existencias anteriores y nuevas, motivo y fecha. Restricciones de existencias no negativas, de que las existencias cambien y de tipo válido, e índice por producto. `products.stock_quantity` se muestra en productos y no se edita ahí. `IUnitOfWork.ExecuteInTransactionAsync`, implementado en `DbSession` y aún sin uso. | No hay funciones SQL, endpoints ni pruebas de inventario. La pantalla de movimientos es de la demo (datos en `localStorage`) y usa `shared/ui.tsx`. |
+| Tabla `sales` con usuario, folio (`sale_number`, `UNIQUE`), método de pago, total, importe recibido y cambio (con `CHECK` de que el recibido cubre el total y de que el cambio es la resta), fecha y turno obligatorio. `sale_items` con producto, cantidad (`> 0`) y precio aplicado. `stock_movements.sale_id` y tipo `2`. `lock_products_stock`, `update_product_stock` y `create_stock_movement` ([ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md)). `get_open_cash_shift` y `lock_cash_shift` ([ADR-023](adr/ADR-023-turno-de-caja-unico-y-bloqueo-del-turno.md)). `ProductPicker` y `BarcodeScanner` en el frontend. | No hay generador de folios, funciones SQL de ventas, endpoints ni pruebas de ventas. `lock_products_stock` no devuelve el precio. `StockMovement` no tiene venta de origen y el repositorio envía `sale_id = NULL`. La pantalla de ventas es de la demo (datos en `localStorage`, caja ficticia) y usa `shared/ui.tsx`. |
 
 ## Patrones que se siguen
 
 | Tema | Referencia |
 | --- | --- |
 | Paginación, búsqueda, filtros y orden en una función SQL, con enum de orden en la API | [ADR-014](adr/ADR-014-paginacion-busqueda-y-orden-en-la-base.md) |
+| Unicidad detectada por `UNIQUE`; el repositorio atrapa solo `23505` | [ADR-015](adr/ADR-015-unicidad-con-restricciones-de-la-base.md) |
 | Entidad que protege sus reglas, comando de Application, contratos con las constantes de la entidad y `JsonRequired` | [ADR-017](adr/ADR-017-entidades-con-invariantes-y-contratos.md) |
 | `apiRequest`, `usePaginatedList`, `AppRecordViewer` con tarjetas, `AppFormModal`, `AppDetailModal` y un `config` por vista | [ADR-018](adr/ADR-018-llamadas-a-la-api-y-plantilla-de-listas.md) |
 | Pruebas del frontend con el runner de Node, en CI | [ADR-020](adr/ADR-020-pruebas-del-frontend-en-ci.md) |
-| Enums por nombre en el JSON (`Entry`, `Adjustment`, `Sale`) | [ADR-021](adr/ADR-021-enums-por-nombre-en-json.md) |
+| Enums por nombre en el JSON | [ADR-021](adr/ADR-021-enums-por-nombre-en-json.md) |
+| Cambios de existencias en una transacción con bloqueo de fila | [ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md) |
+| Turno único y bloqueo del turno; Ventas bloquea el turno antes de guardar | [ADR-023](adr/ADR-023-turno-de-caja-unico-y-bloqueo-del-turno.md) |
 | Autorización por rol en la API; el frontend solo oculta | [ADR-002](adr/ADR-002-autorizacion-mediante-claims.md) |
 | Validación por capas y restricciones en la base | [ADR-003](adr/ADR-003-validacion-por-capas-y-restricciones-bd.md) |
 
 ## Decisiones de diseño para esta tarea
 
 - **Capas:** se sigue la secuencia del [plan de implementación](IMPLEMENTATION_PLAN.md): PostgreSQL, backend y frontend.
-- **Permisos:** todo el módulo es solo para el administrador: registrar entradas, ajustar existencias y consultar el historial y el detalle. Un encargado recibe `403` en cualquier endpoint de inventario, y el menú le oculta la opción.
-- **Concurrencia con transacción en el backend:** registrar una entrada o un ajuste cambia `products.stock_quantity` y guarda su movimiento. Ambas escrituras se hacen dentro de `IUnitOfWork.ExecuteInTransactionAsync`: si una falla, no queda ninguna. Para que dos operaciones simultáneas sobre el mismo producto no calculen sobre el mismo valor anterior, la lectura de las existencias bloquea la fila del producto (`SELECT … FOR UPDATE`) dentro de esa transacción. Las existencias anteriores y nuevas del movimiento salen de esa lectura. Ventas reutilizará este mismo mecanismo. Se registra como ADR.
-- **Entrada de varios productos:** una entrada lleva una o varias líneas (producto y cantidad) y un motivo opcional común a todas. Cada producto debe existir y estar activo, y cada cantidad debe estar entre 1 y 9,999,999. Una entrada admite hasta 100 líneas, para que una petición no bloquee cientos de productos a la vez. Un producto no puede repetirse en la misma entrada (`400`). Todas las líneas se registran en una sola transacción: si una falla, no se guarda ninguna. Cada línea deja su propio movimiento. Las filas de los productos se bloquean en orden de id para que dos entradas simultáneas con los mismos productos no se bloqueen entre sí.
-- **Ajuste:** el administrador indica la cantidad real (mayor o igual a cero) y un motivo obligatorio. Si la cantidad real es igual a la registrada, no hay ajuste que hacer y la API lo rechaza con un error de negocio.
-- **Motivo:** hasta 500 caracteres, en la entidad, el contrato, el formulario y la columna `reason` (hoy `VARCHAR` sin límite; se limita con una migración).
-- **Producto inactivo:** no aparece en el selector de productos del formulario, que busca con `GET /api/products` e `isActive=true`. Si aun así se envía, la API rechaza la entrada o el ajuste con un error de negocio (`409`). Sus movimientos anteriores siguen apareciendo en el historial.
-- **Historial:** se filtra por tipo de movimiento y por rango de fechas, se pagina en la API y se ordena por defecto del más reciente al más antiguo.
-- **Pantalla:** los botones "Registrar entrada" y "Ajustar existencias" viven en el encabezado de movimientos.
-  - El formulario de entrada tiene un selector de producto (búsqueda en `GET /api/products` con `isActive=true`) que agrega una línea por producto, cada una con su cantidad. Cada lectura del código de barras agrega la línea del producto leído; si ese producto ya está en la entrada, le suma 1 a su cantidad en lugar de repetirlo. Las líneas se pueden quitar antes de guardar.
-  - El ajuste es de un solo producto, con la cantidad real y el motivo.
-  - En la fila de productos, "Registrar entrada" y "Ajustar existencias" abren los mismos formularios con el producto ya elegido.
-- **Lecturas:** el historial y el detalle usan modelos de lectura con el nombre del producto y del usuario responsable, la cantidad modificada (nuevas menos anteriores), el tipo, el motivo y la fecha.
-- **Endpoints:** `GET /api/inventory/movements`, `GET /api/inventory/movements/{id}`, `POST /api/inventory/entries` (`201` con un id por línea, en el mismo orden) y `POST /api/inventory/adjustments` (`201` con `Location` al detalle).
-- **Producto inexistente:** una entrada o un ajuste con un producto que no existe responde `404` (`product.not_found`) y no guarda nada.
-- **Rango de fechas:** la API recibe `from` (incluido) y `to` (excluido) como instantes. El frontend elige días locales y envía el inicio del primer día y el del día siguiente al último. El historial también busca por nombre o código de barras del producto y se puede ordenar por fecha o producto.
-- **Fecha del movimiento:** se toma después de obtener el bloqueo, para que el historial muestre los movimientos simultáneos en el orden en que se encadenan ([ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md)).
+- **Permisos:** registrar una venta lo hacen el administrador y el encargado, en el turno abierto aunque lo haya abierto otro usuario (la tienda tiene una caja). El historial y el detalle de ventas son solo para el administrador (`403` para el encargado).
+- **Turno:** el cliente no envía el turno. Dentro de la transacción, el servicio busca el turno abierto (`get_open_cash_shift`), lo bloquea (`lock_cash_shift`) y vuelve a comprobar que siga abierto, porque pudo cerrarse mientras esperaba el bloqueo. Sin turno abierto responde `409` con `cash.no_open_shift`. Así una venta nunca entra en un turno cerrado y el esperado del cierre incluye todas las ventas del turno ([ADR-023](adr/ADR-023-turno-de-caja-unico-y-bloqueo-del-turno.md)).
+- **Orden de los bloqueos:** primero el turno y después los productos en orden de `id`. El cierre solo bloquea el turno, y entradas y ajustes solo bloquean productos, así que ninguna combinación espera en ciclo. Se registra en el ADR nuevo.
+- **Una transacción:** con todo bloqueado, el servicio valida (productos existentes y activos, existencias suficientes) y construye las entidades antes de la primera escritura. Luego guarda la venta, sus partidas y, por cada producto, `update_product_stock` y `create_stock_movement` con el id de la venta y tipo `Sale`. Si cualquier paso falla, la excepción revierte todo ([RNF-004](project-documentation.md#rnf-004-----atomicidad-de-operaciones-críticas)). Se reutilizan las funciones de [ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md).
+- **Precio:** el precio aplicado es el `unit_price` del producto leído con su fila bloqueada, no un precio enviado por el cliente. `lock_products_stock` pasa a devolver también `unit_price`; como cambia su tipo de retorno, el script repetible hace `DROP FUNCTION` antes de crearla, e Inventario se ajusta al nuevo resultado.
+- **Total esperado:** el cliente envía el total que mostró al cobrar. Si el total calculado con los precios actuales es distinto (un precio cambió mientras se armaba la venta), la API responde `409` con un código propio y no guarda nada; la pantalla recarga los precios y pide confirmar de nuevo. Así no se cobra un importe distinto del que se le dijo al cliente.
+- **Partidas:** de 1 a 100 productos por venta (cada uno bloquea una fila, como una entrada), cantidad de 1 a 9,999,999, y sin productos repetidos (la API responde `400`; la pantalla suma una unidad a la partida existente). La tabla permite repetidos, pero una partida por producto encadena un solo movimiento por producto.
+- **Importes:** total, recibido y cambio como `decimal` en el backend y `NUMERIC(10, 2)` en la base. El total no puede pasar de $99,999,999.99. El importe recibido es obligatorio (`JsonRequired`), tiene dos decimales como máximo y debe cubrir el total; si no, la API responde `409` con un código propio. El cambio lo calcula la API (`recibido − total`). La pantalla calcula total y cambio en centavos.
+- **Existencias insuficientes:** si un producto no tiene suficientes unidades, la API responde `409` con un código propio y el producto afectado en el mensaje, y no guarda nada ([RN-004](project-documentation.md#rn-004-----disponibilidad-para-venta)). La restricción de existencias no negativas de la base queda como respaldo.
+- **Folio:** se genera en la base con una secuencia nueva (migración) y un formato fijo, por ejemplo `V-00000001`. Una venta revertida consume su número, así que puede haber saltos; no se reutilizan folios. Se registra en el ADR nuevo.
+- **Fechas:** la fecha de la venta y de sus movimientos es `clock_timestamp()`, tomada después de los bloqueos ([ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md)).
+- **Historial:** paginado en la API, con búsqueda por folio, filtro por usuario y por rango de fechas (`from` incluido y `to` excluido, como instantes), ordenado por defecto de la más reciente a la más antigua y ordenable por fecha y total. Cada fila muestra folio, fecha, usuario, número de artículos y total.
+- **Detalle:** folio, fecha, usuario, turno, partidas (producto, cantidad, precio aplicado y subtotal), total, recibido, cambio y los movimientos generados, con enlace a su detalle. El detalle de un movimiento de tipo venta enlaza a su venta, que Inventario dejó pendiente.
+- **Respuesta al registrar:** `201` con id, folio, total, recibido y cambio, para que la pantalla muestre el cambio a entregar.
+- **Pantalla:**
+  - Sin turno abierto, Ventas muestra un aviso con un enlace a Caja (`getOpenCashShift` devuelve `null`).
+  - Con turno abierto, la venta se arma buscando productos activos o leyendo su código de barras, ajustando cantidades y quitando partidas. Muestra subtotal por partida y total, avisa si una cantidad supera las existencias conocidas, y pide el importe recibido y muestra el cambio mientras se escribe. La API vuelve a validar todo al confirmar.
+  - Tras guardar, muestra folio, total y cambio, y deja la venta vacía para la siguiente.
+  - El administrador ve además el historial con tarjetas en pantallas angostas y el detalle de cada venta.
 
 ## Reglas y convenciones
 
-- Los límites salen de la tabla y se declaran como constantes en la entidad.
+- Los límites salen de las tablas y se declaran como constantes en las entidades (`Sale`, `SaleItem`, reutilizando los de `StockMovement` y `CashShift` donde coinciden).
 - El formulario valida lo mismo que la API, y la API lo mismo que la entidad y la base.
 - Los modelos y DTOs de la API se representan en `shared/types/` a medida que se usan.
-- Inventario importa cada componente desde su propio archivo, no desde `shared/ui.tsx`.
-- Se respetan las convenciones guardadas para el backend: modelos en `Common/Models/<Feature>Models/`, DTOs en `Api/Contracts/`, `CancellationToken` solo en lecturas pesadas, y nunca se registran entidades completas en los logs.
+- Ventas importa cada componente desde su propio archivo, no desde `shared/ui.tsx`.
+- Se respetan las convenciones guardadas para el backend: modelos en `Common/Models/<Feature>Models/`, DTOs en `Api/Contracts/`, `CancellationToken` solo en lecturas pesadas, el repositorio atrapa solo los `SqlState` de negocio, y nunca se registran entidades completas en los logs.
+- Las pruebas de integración que abren turnos van en una sola clase, como las de caja, y cada prueba borra sus ventas, turnos y movimientos al terminar.
 
 ## Criterios de aceptación
 
-- El administrador registra una entrada de uno o varios productos activos, eligiéndolos en el selector o leyendo su código de barras, y las existencias de cada uno aumentan en su cantidad.
-- Si una línea de la entrada falla (producto inactivo, inexistente o cantidad fuera de rango), no se guarda ninguna.
-- El administrador ajusta las existencias de un producto activo a la cantidad real indicando el motivo.
-- Cada entrada y ajuste deja un movimiento con el producto, el tipo, las existencias anteriores y nuevas, el usuario responsable y la fecha. Los movimientos anteriores no cambian.
-- Dos operaciones simultáneas sobre el mismo producto dejan las existencias correctas y movimientos encadenados (las existencias nuevas de uno son las anteriores del siguiente).
-- Si falla el registro del movimiento, las existencias no cambian.
-- No se puede dejar un producto con existencias negativas, registrar una entrada con cantidad cero o negativa, ni ajustar sin motivo.
-- El administrador consulta el historial de movimientos paginado y filtrado, y el detalle de un movimiento; si no existe, se le informa.
-- Un encargado no ve el módulo de inventario, y la API rechaza con `403` cualquier intento.
-- Los errores de validación, conflicto, permisos y servidor se informan sin perder lo escrito en el formulario.
-- Las pantallas de inventario funcionan en pantallas angostas con tarjetas, como productos.
+- Un administrador o un encargado registra una venta de uno o más productos en el turno abierto. La venta guarda folio, usuario, fecha, turno, método de pago efectivo, total, recibido y cambio, y cada partida guarda el precio aplicado.
+- Las existencias de cada producto bajan en la cantidad vendida y cada cambio queda como movimiento de tipo venta enlazado a la venta, encadenado con los movimientos anteriores.
+- Sin turno abierto no se puede vender, y una venta que llega mientras se cierra el turno se incluye en el cierre o se rechaza, nunca queda en un turno cerrado.
+- Una venta sin productos, con cantidades no válidas, con productos repetidos, con un importe recibido vacío, negativo o con más de dos decimales se rechaza con `400`.
+- Una venta con un producto inexistente (`404`), inactivo, sin existencias suficientes, con un importe recibido menor al total o con un total distinto del esperado (`409`) no guarda nada: ni venta, ni partidas, ni cambios de existencias, ni movimientos.
+- Si un paso falla después de empezar a escribir, no queda ningún cambio.
+- Dos ventas simultáneas del mismo producto no venden más unidades de las que hay, y sus movimientos quedan encadenados.
+- Cambiar el precio de un producto no cambia el importe de las ventas anteriores.
+- El administrador consulta el historial paginado, con búsqueda y filtros, y el detalle de una venta con sus partidas y movimientos; si no existe, se le informa.
+- Un encargado no ve el historial ni el detalle, y la API rechaza con `403` cualquier intento.
+- El corte y el cierre de caja incluyen las ventas registradas desde la pantalla, con sus precios aplicados.
+- Los errores de validación, conflicto, permisos y servidor se informan sin perder la venta armada.
+- Las pantallas de ventas funcionan en pantallas angostas, con tarjetas en el historial.
 
 ## Cómo comprobar que está listo
 
-1. Las funciones nuevas se aplican sobre una base vacía y sobre la actual.
-2. Hay pruebas unitarias de la entidad, del servicio y de los contratos, y pruebas de integración para registrar entradas de uno y de varios productos y ajustes, consultar el historial con sus filtros y el detalle, el `400` (incluido un producto repetido en la entrada), el `403`, el `404`, el producto inactivo, la reversión de toda la entrada cuando falla una línea y dos operaciones simultáneas sobre el mismo producto.
-3. Hay pruebas del frontend para la lógica pura y las llamadas a la API nuevas.
+1. La migración y las funciones nuevas se aplican sobre una base vacía y sobre la actual.
+2. Hay pruebas unitarias de las entidades, del servicio (orden de bloqueos, validaciones antes de escribir, orden de escrituras) y de los contratos, y pruebas de integración para: venta de uno y de varios productos, existencias y movimientos resultantes, precio histórico, folio único, sin turno abierto, turno cerrado mientras se vende, `400`, `403`, `404`, cada `409`, reversión completa cuando falla un paso intermedio, ventas simultáneas sobre el mismo producto, venta y cierre de caja simultáneos, historial con sus filtros y detalle, y corte y cierre de caja con ventas registradas por la API.
+3. Hay pruebas del frontend para la lógica pura (armado de la venta, total y cambio en centavos) y las llamadas a la API nuevas.
 4. `pnpm lint`, `pnpm test` y `pnpm build` terminan sin errores, y `dotnet test` pasa.
 5. Con la API y la base locales, se verifica a mano cada criterio de aceptación con un administrador y con un encargado.
-6. Las decisiones nuevas que valgan para otros módulos se registran como ADR, empezando por la transacción con bloqueo de fila.
-7. El trabajo se sube a la rama `feature/inventory`.
+6. Las decisiones nuevas que valgan para otros módulos se registran como ADR, empezando por la venta en una transacción con el orden de bloqueos (turno y después productos) y el folio con secuencia.
+7. El trabajo se sube a la rama `feature/sales`.

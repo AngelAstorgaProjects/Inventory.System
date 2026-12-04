@@ -1,3 +1,4 @@
 namespace Inventory.System.Application.Common.Models.InventoryModels;
 
-public record LockedProductStock(int Id, int StockQuantity, bool IsActive);
+// Name and UnitPrice are read with the row locked: a sale charges this price
+public record LockedProductStock(int Id, string Name, decimal UnitPrice, int StockQuantity, bool IsActive);

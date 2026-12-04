@@ -85,6 +85,18 @@ function Workspace() {
     />
   );
 
+  // Same content in the desktop sidebar and the mobile drawer
+  const sidebarBody = (
+    <>
+      <div className="sidebar-caption">MI NEGOCIO</div>
+      {menu}
+      <div className="sidebar-note">
+        <span className="demo-dot" /> Datos de demostración
+        <p>Tu inventario, siempre a mano.</p>
+      </div>
+    </>
+  );
+
   if (route !== activeRoute)
     return <Navigate to={route ? "/inicio" : "/productos"} replace />;
 
@@ -99,12 +111,7 @@ function Workspace() {
             Easy<span className="brand-light">Sell</span>
           </span>
         </Link>
-        <div className="sidebar-caption">MI NEGOCIO</div>
-        {menu}
-        <div className="sidebar-note">
-          <span className="demo-dot" /> Datos de demostración
-          <p>Tu inventario, siempre a mano.</p>
-        </div>
+        {sidebarBody}
       </aside>
       <div className="workspace">
         <header className="workspace-header">
@@ -167,16 +174,11 @@ function Workspace() {
               element={<DashboardPage store={store} navigate={navigate} />}
             />
             <Route path="productos" element={<ProductsPage />} />
-            <Route
-              path="ventas"
-              element={
-                <SalesPage store={store} onOpenCash={() => navigate("caja")} />
-              }
-            />
+            <Route path="ventas" element={<SalesPage />} />
             <Route
               path="caja"
               element={
-                <CashPage store={store} onSell={() => navigate("ventas")} />
+                <CashPage />
               }
             />
             <Route
@@ -199,12 +201,17 @@ function Workspace() {
         </main>
       </div>
       <Drawer
-        title="EasySell"
+        classNames={{ section: "navigation-drawer" }}
+        title={
+          <span>
+            Easy<span className="brand-light">Sell</span>
+          </span>
+        }
         placement="left"
         open={navigationOpen}
         onClose={() => setNavigationOpen(false)}
       >
-        {menu}
+        {sidebarBody}
       </Drawer>
       <nav className="mobile-bottom-nav" aria-label="Navegación principal">
         {available.slice(0, 3).map((module) => (

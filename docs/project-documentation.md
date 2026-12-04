@@ -2202,6 +2202,8 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-020](adr/ADR-020-pruebas-del-frontend-en-ci.md) | Pruebas del frontend con el runner de Node, ejecutadas en CI | Accepted |
 | [ADR-021](adr/ADR-021-enums-por-nombre-en-json.md) | Enums por nombre en el JSON de la API | Accepted |
 | [ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md) | Cambios de existencias en una transacción con bloqueo de fila | Accepted |
+| [ADR-023](adr/ADR-023-turno-de-caja-unico-y-bloqueo-del-turno.md) | Turno de caja único con bloqueo transaccional y bloqueo del turno al cerrar | Accepted |
+| [ADR-024](adr/ADR-024-venta-en-una-transaccion-y-folio-con-secuencia.md) | Venta en una transacción con bloqueo del turno y después de los productos; folio con secuencia | Accepted |
 
 ---
 

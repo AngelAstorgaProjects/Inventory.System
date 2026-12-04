@@ -48,6 +48,24 @@ public sealed class TestDatabase(NpgsqlDataSource dataSource, IHashService hashS
             name, unitPrice, stockQuantity, NewBarcode(), isActive))!;
     }
 
+    // Cash sale inserted directly, for dates and prices the API cannot set. The total is the sum of quantity × price of its items.
+    public async Task<Guid> CreateSaleAsync(Guid cashShiftId, int userId, DateTimeOffset? createdAt, params (int ProductId, int Quantity, decimal Price)[] items)
+    {
+        var total = items.Sum(item => item.Quantity * item.Price);
+        var saleId = (Guid)(await ScalarAsync(
+            "INSERT INTO sales (user_id, sale_number, payment_method, total_amount, amount_received, change_given, created_at, cash_shift_id) " +
+            "VALUES ($1, $2, 0, $3, $3, 0, $4, $5) RETURNING id",
+            userId, "t" + Guid.NewGuid().ToString("N")[..20], total, createdAt ?? DateTimeOffset.UtcNow, cashShiftId))!;
+
+        foreach (var item in items)
+        {
+            await ExecuteAsync("INSERT INTO sale_items (sale_id, product_id, quantity, price) VALUES ($1, $2, $3, $4)",
+                saleId, item.ProductId, item.Quantity, item.Price);
+        }
+
+        return saleId;
+    }
+
     public async Task<object?> ScalarAsync(string sql, params object[] args)
     {
         await using var command = Command(sql, args);
@@ -68,6 +86,17 @@ public sealed class TestDatabase(NpgsqlDataSource dataSource, IHashService hashS
             "DELETE FROM stock_movements WHERE product_id IN (SELECT id FROM products WHERE barcode = ANY($1)) " +
             "OR user_id IN (SELECT id FROM users WHERE username = ANY($2))",
             _barcodes.ToArray(), _usernames.ToArray());
+
+        // Sales and closings reference shifts, products and users; shifts reference users
+        const string testUsers = "SELECT id FROM users WHERE username = ANY($1)";
+        const string testShifts = $"SELECT id FROM cash_shifts WHERE opened_by_user_id IN ({testUsers})";
+        const string testSales = $"SELECT id FROM sales WHERE user_id IN ({testUsers}) OR cash_shift_id IN ({testShifts})";
+        // Typed as object so params takes the array as one parameter instead of spreading it
+        object usernames = _usernames.ToArray();
+        await ExecuteAsync($"DELETE FROM sale_items WHERE sale_id IN ({testSales})", usernames);
+        await ExecuteAsync($"DELETE FROM sales WHERE id IN ({testSales})", usernames);
+        await ExecuteAsync($"DELETE FROM cash_closings WHERE user_id IN ({testUsers}) OR cash_shift_id IN ({testShifts})", usernames);
+        await ExecuteAsync($"DELETE FROM cash_shifts WHERE id IN ({testShifts})", usernames);
 
         foreach (var username in _usernames)
         {

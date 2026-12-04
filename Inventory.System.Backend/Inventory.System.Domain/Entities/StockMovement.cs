@@ -16,8 +16,11 @@ public class StockMovement
     public int PreviousStock { get; }
     public int NewStock { get; }
     public string? Reason { get; }
+    // Set only on sale movements: the sale that took the stock out
+    public Guid? SaleId { get; }
 
-    private StockMovement(int productId, int userId, StockMovementType type, int previousStock, int newStock, string? reason)
+    private StockMovement(int productId, int userId, StockMovementType type, int previousStock, int newStock, string? reason,
+        Guid? saleId = null)
     {
         if (previousStock < 0)
             throw new ArgumentOutOfRangeException(nameof(previousStock), "Previous stock cannot be negative.");
@@ -37,6 +40,7 @@ public class StockMovement
         PreviousStock = previousStock;
         NewStock = newStock;
         Reason = reason;
+        SaleId = saleId;
     }
 
     public static StockMovement Entry(int productId, int userId, int previousStock, int quantity, string? reason)
@@ -54,5 +58,13 @@ public class StockMovement
             throw new ArgumentException("Reason is required for an adjustment.", nameof(reason));
 
         return new StockMovement(productId, userId, StockMovementType.Adjustment, previousStock, actualStock, reason.Trim());
+    }
+
+    public static StockMovement Sale(int productId, int userId, Guid saleId, int previousStock, int quantity)
+    {
+        if (quantity is < QuantityMin or > QuantityMax)
+            throw new ArgumentOutOfRangeException(nameof(quantity), $"Quantity must be between {QuantityMin} and {QuantityMax}.");
+
+        return new StockMovement(productId, userId, StockMovementType.Sale, previousStock, previousStock - quantity, null, saleId);
     }
 }
