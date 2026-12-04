@@ -1,6 +1,7 @@
 using System.Text;
 using Inventory.System.Application;
 using Inventory.System.Application.Interfaces.Authentication;
+using Inventory.System.Application.Interfaces.Notifications;
 using Inventory.System.Infrastructure.Options;
 using Inventory.System.Application.Interfaces.Persistence;
 using Inventory.System.Infrastructure.Persistence;
@@ -30,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IInventoryRepository, InventoryRepository>();
         services.AddScoped<ICashRepository, CashRepository>();
         services.AddScoped<ISaleRepository, SaleRepository>();
+        services.AddScoped<IPushSubscriptionRepository, PushSubscriptionRepository>();
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
@@ -38,6 +40,13 @@ public static class DependencyInjection
             .Validate(o => Encoding.UTF8.GetByteCount(o.SigningKey) >= 32, "Jwt:SigningKey must be at least 32 bytes.")
             .Validate(o => o.AccessTokenMinutes is >= 1 and <= 60, "Jwt:AccessTokenMinutes must be between 1 and 60.")
             .ValidateOnStart();
+
+        // Push is optional: with no keys the API works and sends no notifications
+        services.AddOptions<PushOptions>()
+            .Bind(configuration.GetSection(PushOptions.SectionName))
+            .Validate(o => o.IsConfigured || o.IsEmpty, "Push:Subject, Push:PublicKey and Push:PrivateKey must be all set or all empty.")
+            .ValidateOnStart();
+        services.AddHttpClient<IPushNotifier, WebPushNotifier>();
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IHashService, HashService>();
