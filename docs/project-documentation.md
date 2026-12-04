@@ -814,8 +814,8 @@ negocio.
 
 Los roles iniciales serán:
 
-- Administrador (`role = 1`).
-- Encargado (`role = 2`).
+- Administrador (`role = 0`).
+- Encargado (`role = 1`).
 
 ---
 
@@ -826,8 +826,8 @@ Los roles iniciales serán:
 Cada producto deberá contar con el identificador definido por el negocio
 como único.
 
-No podrán existir dos productos activos con el mismo identificador
-cuando este deba ser único.
+No podrán existir dos productos con el mismo identificador cuando este
+deba ser único, estén activos o inactivos.
 
 ---
 
@@ -870,7 +870,7 @@ En el alcance inicial, todas las ventas se pagarán en efectivo. El método
 de pago se representará con un código numérico pequeño para permitir
 incorporar otros métodos posteriormente.
 
-El código inicial será `payment_method = 1` para efectivo. La base de datos
+El código inicial será `payment_method = 0` para efectivo. La base de datos
 restringirá el campo a este valor hasta habilitar otros métodos.
 
 El cambio será:
@@ -1440,9 +1440,18 @@ más ventas y conserva su vínculo con ellas después del cierre.
 - Fecha de creación (`created_at`).
 - Motivo, cuando corresponda.
 
+**Tipos de movimiento:**
+
+| Código | Tipo | Origen |
+| --- | --- | --- |
+| `0` | Entrada | RF-012 — Registrar entrada de inventario. |
+| `1` | Ajuste | RF-013 — Ajustar existencias. |
+| `2` | Venta | RF-017 — Registrar venta. |
+
 **Reglas:**
 
 - Un movimiento debe representar un cambio válido en las existencias.
+- El tipo debe ser uno de los códigos definidos.
 - Las existencias posteriores no pueden ser inferiores a cero.
 - Un movimiento registrado no debe modificarse ni eliminarse.
 - Los movimientos originados por ajustes deben conservar el motivo del ajuste.
@@ -1567,11 +1576,9 @@ classDiagram
 
 ### 8.2 Diagrama ER
 
-`users`, `products`, `sales` y `sale_items` reflejan las migraciones existentes,
-excepto `sales.cash_shift_id`, que forma parte del diseño previsto. La existencia
-de una migración no implica que ya esté aplicada en cada ambiente. Las demás
-tablas todavía requieren sus migraciones. Los campos que referencian usuarios o
-productos usarán `int`, compatible con sus claves `serial`.
+El diagrama refleja el esquema que construyen las migraciones de
+`Inventory.System.Database/migrations`. Los campos que referencian usuarios o
+productos usan `int`, compatible con sus claves `serial`.
 
 Cada línea de `sale_items` tiene una clave primaria `id` de tipo UUID y
 referencias a `sales` y `products`. La migración exige `quantity > 0` y
@@ -1647,7 +1654,7 @@ erDiagram
         int product_id FK
         int user_id FK
         uuid sale_id FK
-        varchar movement_type
+        smallint movement_type
         int previous_stock
         int new_stock
         varchar reason
@@ -1705,9 +1712,7 @@ En el esquema previsto, el monto inicial será obligatorio y tendrá una
 restricción que permita cero y rechace montos negativos. La relación es de uno
 a muchos. Un turno puede tener cero o más ventas y cada venta pertenece a un
 solo turno mediante la clave foránea `sales.cash_shift_id → cash_shifts.id`.
-La columna será UUID y obligatoria en el esquema objetivo. Si existen ventas
-históricas, su tratamiento deberá definirse antes de exigir la columna en todas
-las filas.
+La columna es UUID y obligatoria.
 
 Al confirmar una venta, el sistema valida que su turno siga abierto. El corte
 y el cierre consultan las ventas por `cash_shift_id`; para calcular el efectivo
@@ -1746,6 +1751,19 @@ programaciones con `is_active = true` podrán ejecutarse automáticamente.
 Esta tabla guardará la configuración; no representa el historial de ejecuciones
 ni el contenido de los reportes generados.
 
+#### Códigos numéricos
+
+Los valores enumerados se guardan como `smallint` y una restricción `CHECK`
+limita cada columna a los códigos definidos. Los códigos empiezan en `0` y los
+enums del backend deben usar los mismos valores. Agregar un valor requiere una migración
+que actualice la restricción.
+
+| Columna | Códigos | Restricción |
+| --- | --- | --- |
+| `users.role` | `0` Administrador, `1` Encargado | `ck_users_role_valid` |
+| `sales.payment_method` | `0` Efectivo | `ck_sales_payment_method_valid` |
+| `stock_movements.movement_type` | `0` Entrada, `1` Ajuste, `2` Venta | `ck_stock_movements_movement_type_valid` |
+
 #### Marcas de tiempo y estado
 
 Las entidades persistentes usan `created_at` para registrar cuándo se creó
@@ -1766,6 +1784,7 @@ periodo local, convertirá la hora local a UTC en la aplicación.
 
 `is_active` se utilizará solo en entidades que puedan desactivarse sin
 borrar su historial, como usuarios, productos y programaciones de reportes.
+En las tres tablas es obligatorio y toma `true` por defecto.
 Ventas, detalles de venta, movimientos de inventario y cierres de caja son
 registros históricos y no tendrán `is_active` ni `updated_at`.
 
@@ -1782,7 +1801,18 @@ Las operaciones que modifican las existencias deben evitar que operaciones concu
 
 #### Índices
 
-Los índices serán definidos de acuerdo con el performance de consultas y filtros utilizados por el sistema.
+Además de los índices que PostgreSQL crea para las claves primarias y las
+restricciones `UNIQUE`, el esquema define índices para las consultas previstas:
+
+| Índice | Columna | Consulta que respalda |
+| --- | --- | --- |
+| `ix_sales_cash_shift_id` | `sales.cash_shift_id` | Corte y cierre de caja: ventas del turno. |
+| `ix_sales_created_at` | `sales.created_at` | Historial y reportes de ventas por periodo. |
+| `ix_sale_items_sale_id` | `sale_items.sale_id` | Detalle de venta: partidas de la venta. |
+| `ix_stock_movements_product_id` | `stock_movements.product_id` | Historial de movimientos de un producto. |
+
+Las demás claves foráneas no tienen índice. Se agregarán índices nuevos cuando
+una consulta o filtro del sistema lo requiera.
 
 ---
 
@@ -1891,7 +1921,7 @@ PostgreSQL está pendiente. Cada vista cuenta con una leyenda en
 | Desarrollo y build frontend | Vite                                                               | 8.3.8 (lockfile)                                                                 |
 | Componentes visuales        | Ant Design                                                         | 6.7.0                                                                            |
 | API                         | OpenAPI                                                            | `Microsoft.AspNetCore.OpenApi` 10.0.12                                         |
-| Pruebas frontend            | Node.js test runner                                                | Script configurado; cobertura pendiente                                          |
+| Pruebas frontend            | Node.js test runner                                                | `pnpm test` en `Frontend build` (ADR-020); sin cobertura de componentes          |
 | Pruebas backend             | —                                                                 | Proyecto de pruebas pendiente                                                    |
 
 ### 10.1 Justificación de las tecnologías
@@ -1915,7 +1945,7 @@ La API utilizará un JWT de acceso de corta duración y un refresh token de larg
 
 El refresh token será opaco, aleatorio y validado mediante comparación con un hash persistido en el servidor. Cada sesión tendrá una duración absoluta de 12 horas desde el inicio de sesión; la rotación no extenderá ese límite y en la versión inicial no habrá expiración por inactividad. La cookie tendrá una expiración alineada con el límite de la sesión. El refresh token se rotará en cada renovación exitosa del access token y el anterior se invalidará. La operación será atómica para que solo una de varias renovaciones simultáneas con el mismo token tenga éxito.
 
-El cliente agrupará las renovaciones concurrentes dentro de cada pestaña; no habrá coordinación entre pestañas. Si dos pestañas renuevan simultáneamente, una solicitud puede rechazarse; ese rechazo no borrará la cookie ni cerrará la sesión. Después de que el navegador reciba la cookie nueva de la renovación exitosa, la pestaña perdedora podrá reintentar la renovación; si la solicitud protegida que la originó también falló, deberá reintentarse. Si el servidor completa una rotación pero se pierde la respuesta con la cookie nueva, el token anterior será rechazado y el usuario tendrá que iniciar sesión nuevamente. La recuperación de esa respuesta perdida queda fuera del alcance inicial.
+El cliente agrupará las renovaciones concurrentes dentro de cada pestaña; las renovaciones no se coordinarán entre pestañas. El cierre de sesión se avisará a las demás pestañas del mismo navegador con `BroadcastChannel`. Si dos pestañas renuevan simultáneamente, una solicitud puede rechazarse; ese rechazo no borrará la cookie ni cerrará la sesión. Después de que el navegador reciba la cookie nueva de la renovación exitosa, la pestaña perdedora podrá reintentar la renovación; si la solicitud protegida que la originó también falló, deberá reintentarse. Si el servidor completa una rotación pero se pierde la respuesta con la cookie nueva, el token anterior será rechazado y el usuario tendrá que iniciar sesión nuevamente. La recuperación de esa respuesta perdida queda fuera del alcance inicial.
 
 La agrupación de tokens en familias y la detección/revocación coordinada por reutilización de un token antiguo quedan para una funcionalidad futura. El inicio de sesión crea una sesión; el cierre de sesión revoca el refresh token vigente de esa sesión.
 
@@ -2019,17 +2049,62 @@ una correspondencia específica para una excepción conocida.
 
 ## 14. Testing
 
+**Estado:** `Inventory.System.Tests` separa `Unit/` e `Integration/`. Hay unitarias de `AuthService` y de productos (entidad `Product`, `ProductService`, contratos de la API y escape de búsquedas), pruebas de integración de autenticación (rotación, doble renovación, cierre de sesión, usuarios desactivados, sesión vencida, rechazos de login, CSRF y límites de peticiones) y de productos (registro, edición, consulta, cambio de estado, validación, conflicto de código, `401`, `403` y `404`). La respuesta `500` se comprueba a mano. Faltan las de los demás módulos y la ejecución de los casos funcionales. Esta sección describe lo que deben cubrir. Cada módulo agrega sus pruebas cuando se implementa.
+
 ### Unit Tests
 
-- \[Qué se probará\]
+Casos de uso y reglas de negocio con repositorios de prueba:
+
+- Autenticación: inicio de sesión (éxito, credenciales incorrectas, usuario desactivado), renovación (éxito, token rechazado) y cierre de sesión.
+- Productos: reglas de la entidad (nombre y código obligatorios y con longitud máxima, precio entre 0 y el límite de la columna con dos decimales); el servicio traduce producto inexistente y código repetido a sus errores; los contratos rechazan precio o estado faltantes.
+- Ventas: subtotales, total y cambio (RN-006).
+- Caja: monto inicial de $0.00, vacío o negativo (RF-024), y cálculo del arqueo (RN-008).
+- Inventario: cantidades inválidas, motivo obligatorio del ajuste y existencias no negativas (RN-003).
 
 ### Integration Tests
 
-- \[Qué se probará\]
+A través de la API y contra PostgreSQL migrado con Flyway. Deben ser repetibles y sin cambios manuales al entorno (RNF-008).
+
+- Autenticación: `user_sessions` guarda solo hashes; la renovación rota el token y el anterior se rechaza, igual que los vencidos, revocados o de usuarios desactivados; de dos renovaciones simultáneas solo una tiene éxito; el cierre revoca solo la sesión actual.
+- Seguridad: validación CSRF de la renovación, `429` al superar los límites y `500` sin información interna (RNF-009).
+- Control de acceso: `401` sin un token válido y `403` sin permiso (RNF-002), a partir del primer endpoint protegido.
+- Productos: el registro deja las existencias en 0; la edición y el cambio de estado no alteran las existencias; el código de barras repetido responde `409` al registrar y al editar (RN-002); datos inválidos responden `400`; el vendedor consulta pero recibe `403` al registrar, editar o cambiar estado; la consulta busca por nombre o código, filtra por estado, ordena y pagina.
+- Ventas e inventario: descuento de existencias, existencias insuficientes, operaciones concurrentes y atomicidad de la venta con sus movimientos (RNF-004 y RNF-005).
+- Caja: bloqueo de ventas sin turno abierto y un solo cierre por turno.
 
 ### End-to-End Tests
 
-- \[Qué se probará\]
+Pruebas funcionales manuales de los casos de uso CU-001 a CU-007. No sustituyen a las pruebas automatizadas. El rendimiento (RNF-007) y el respaldo (RNF-006) requieren un plan aparte.
+
+**Preparación:** ambiente con versión identificable y base de datos aislada; un Administrador, un Encargado activo, un usuario desactivado y credenciales inválidas; productos activos y desactivados con existencias y precios conocidos.
+
+**Registro:** por cada caso anotar resultado real, estado (Aprobado o Fallido), fecha, responsable, incidencia y evidencia. Se aprueba solo si coincide por completo con el resultado esperado.
+
+| ID | Caso de uso | Escenario y datos | Resultado esperado |
+| --- | --- | --- | --- |
+| CP-001 | CU-001 | Usuario activo ingresa usuario y contraseña correctos. | Inicia sesión y accede a las funciones de su rol. |
+| CP-002 | CU-001 A1 | Usuario válido con contraseña incorrecta, o usuario inexistente. | Se rechaza sin indicar cuál dato es incorrecto y no queda autenticado. |
+| CP-003 | CU-001 A2 | Usuario desactivado con credenciales correctas. | Se rechaza con la misma respuesta que CP-002 y no queda autenticado. |
+| CP-004 | CU-002 | Usuario autorizado registra una entrada positiva (por ejemplo, 10) en un producto activo. | Aumentan las existencias; se registran valores anterior y posterior, usuario, fecha y hora. |
+| CP-005 | CU-002 A1 | Entrada con cantidad cero o negativa. | Se informa que no es válida; no se registra ni cambian las existencias. |
+| CP-006 | CU-002 A2 | Entrada para un producto inexistente o desactivado. | Se impide el registro y no cambian las existencias. |
+| CP-007 | CU-003 | Administrador captura la cantidad real y el motivo del ajuste. | Calcula la diferencia, actualiza existencias y registra valores anterior y posterior, motivo, usuario, fecha y hora, sin alterar el historial previo. |
+| CP-008 | CU-003 A1 | Ajuste con una cantidad negativa. | Se rechaza y las existencias no cambian. |
+| CP-009 | CU-003 A2 | Ajuste sin motivo. | Se solicita el motivo y no se realiza el ajuste. |
+| CP-010 | CU-004 | Con turno abierto, venta de dos o más productos con existencias suficientes e importe recibido igual o mayor que el total. | Registra la venta en el turno con precios, total, importe recibido, cambio, usuario, fecha y hora; descuenta existencias y registra los movimientos. |
+| CP-011 | CU-004 A1 | Con turno abierto, al menos un producto supera sus existencias. | Se informa; no se registra la venta ni hay cambios parciales de inventario. |
+| CP-012 | CU-004 A2 y A3 | Con turno abierto, producto desactivado, cantidad cero o negativa, o importe recibido menor que el total. | Se informa el problema; no se registra la venta ni cambian las existencias. |
+| CP-017 | CU-004 A4 | Venta sin turno abierto, o el turno se cierra antes de confirmarla. | Se bloquea, se indica que se requiere un turno abierto y no cambian las existencias. |
+| CP-013 | CU-005 | Administrador crea una programación con tipo, parámetros y periodicidad válidos. | Queda activa y el reporte se genera al cumplirse la periodicidad. |
+| CP-014 | CU-005 A1 | Configuración inválida o incompleta. | Se indican los datos por corregir y no se registra. |
+| CP-015 | CU-005 A2 | Modificar una programación existente con datos válidos. | Se validan y guardan los cambios. |
+| CP-016 | CU-005 A3 | Desactivar una programación existente. | Deja de generar el reporte automáticamente. |
+| CP-018 | CU-006 | Cerrar un turno abierto capturando efectivo igual, menor y mayor que el esperado (un turno por caso). | Muestra caja cuadrada, faltante o sobrante; registra usuario, fecha y hora y cierra el turno. |
+| CP-019 | CU-006 alternativo | Intentar cerrar un turno ya cerrado. | Se informa y no se registra otro cierre. |
+| CP-020 | CU-007 | Abrir turno con un monto válido, incluido $0.00. | Queda abierto con monto inicial, usuario, fecha y hora. |
+| CP-021 | CU-007 alternativo | Abrir turno con monto vacío, no numérico o negativo. | Se solicita corregirlo y no se abre el turno. |
+
+**Criterios de cierre:** todos los casos ejecutados con resultado y evidencia; ningún defecto abierto que impida un flujo principal; los defectos de flujos alternativos registrados con su decisión.
 
 ---
 
@@ -2053,6 +2128,10 @@ una correspondencia específica para una excepción conocida.
 
 ## 16. CI/CD
 
+### Backend
+
+El workflow [Backend CI](../.github/workflows/backend-build.yml) se ejecuta en los pull requests a `develop` y `main` que cambian el backend o la base de datos. Compila la solución, levanta un PostgreSQL temporal, aplica las migraciones con el entorno `test` de Flyway y ejecuta `dotnet test`. No despliega nada.
+
 ### Base de datos
 
 El workflow [Database CI](../.github/workflows/database-ci.yml) usa GitHub Actions y Flyway Community 13.12.1 para probar y desplegar los cambios de PostgreSQL. La configuración se encuentra en [flyway.toml](../Inventory.System.Database/flyway.toml), y el comando se ejecuta mediante `Inventory.System.Database/tools/flyway.sh`.
@@ -2061,13 +2140,12 @@ El workflow [Database CI](../.github/workflows/database-ci.yml) usa GitHub Actio
 
 #### Activación
 
-- Los `push` y los pull requests activan el workflow si cambian archivos de `migrations/`, `functions/`, `flyway.toml`, `tools/flyway.sh` o del propio workflow.
+- Los pull requests y los `push` a `main` activan el workflow si cambian archivos de `migrations/`, `functions/`, `flyway.toml`, `tools/flyway.sh` o del propio workflow.
 - `workflow_dispatch` permite iniciarlo manualmente para la rama seleccionada, sin depender del filtro de rutas.
-- Un push a una rama con un pull request abierto puede generar ejecuciones tanto por el push como por el pull request.
 
 #### Pruebas en PostgreSQL temporal
 
-Para pull requests y ejecuciones de ramas distintas de `main`, el job `migrations` inicia un contenedor PostgreSQL 18 en el runner de GitHub. Después de esperar a que el servicio esté disponible, instala Flyway y ejecuta:
+En todas las ejecuciones, el job `migrations` inicia un contenedor PostgreSQL 18 en el runner de GitHub. Después de esperar a que el servicio esté disponible, instala Flyway y ejecuta:
 
 ```bash
 bash Inventory.System.Database/tools/flyway.sh migrate --environment ci
@@ -2078,7 +2156,7 @@ El entorno `ci` usa la base temporal `inventory_system` y credenciales destinada
 
 #### Despliegue a Neon
 
-Para un `push` a `main` que coincida con las rutas configuradas, el job `deploy` instala Flyway y ejecuta:
+Para un `push` a `main` que coincida con las rutas configuradas, y solo si `migrations` termina bien, el job `deploy` instala Flyway y ejecuta:
 
 ```bash
 bash Inventory.System.Database/tools/flyway.sh migrate --environment production
@@ -2086,7 +2164,7 @@ bash Inventory.System.Database/tools/flyway.sh migrate --environment production
 
 El entorno `production` obtiene la conexión desde los repository secrets `PROD_DATABASE_URL`, `PROD_DATABASE_USER` y `PROD_DATABASE_PASSWORD`. La URL debe usar el formato JDBC de PostgreSQL; las credenciales no se guardan en el repositorio. La ejecución manual sobre `main` también ejecuta el despliegue. El grupo de concurrencia `database-production` evita despliegues simultáneos.
 
-El despliegue en `main` no depende de que el job de prueba se ejecute en esa misma ejecución. Para exigir una prueba previa es necesario configurar la protección de `main` y las comprobaciones requeridas en GitHub, teniendo en cuenta el filtro de rutas del workflow.
+El despliegue depende del job `migrations` (`needs`), que aplica las migraciones sobre una base vacía: si falla, no se despliega. Esto no detecta problemas con los datos de producción ni ejecuta las pruebas del backend.
 
 #### Migraciones y funciones
 
@@ -2109,7 +2187,19 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-005](adr/ADR-005-despliegue-bajo-un-origen.md)               | Frontend y API bajo un origen con enrutamiento por rutas                             | Accepted |
 | [ADR-006](adr/ADR-006-cors-y-origen-unico.md)                     | Sin CORS en producción de mismo origen; allowlist local en desarrollo               | Accepted |
 | [ADR-007](adr/ADR-007-samesite-strict.md)                         | Cookie de refresh con `SameSite=Strict`                                            | Accepted |
-| [ADR-008](adr/ADR-008-proteccion-csrf-refresh.md)                 | Protección CSRF del endpoint de renovación                                         | Proposed |
+| [ADR-008](adr/ADR-008-proteccion-csrf-refresh.md)                 | Protección CSRF del endpoint de renovación                                         | Accepted |
+| [ADR-009](adr/ADR-009-hash-de-contrasenas-bcrypt.md) | Hash de contraseñas con BCrypt | Accepted |
+| [ADR-010](adr/ADR-010-sesion-en-el-frontend.md) | Access token en memoria y recuperación de la sesión | Accepted |
+| [ADR-011](adr/ADR-011-cliente-http-rutas-y-sesion-frontend.md) | `fetch`, `react-router` y Context en el frontend | Accepted |
+| [ADR-012](adr/ADR-012-pruebas-automatizadas-y-ci.md) | Pruebas unitarias e integración y su ejecución en CI | Accepted |
+| [ADR-013](adr/ADR-013-configuracion-local-y-secretos.md) | Archivos `appsettings` sin versionar, con ejemplos | Accepted |
+| [ADR-014](adr/ADR-014-paginacion-busqueda-y-orden-en-la-base.md) | Paginación, búsqueda y orden en funciones SQL; orden con enums | Accepted |
+| [ADR-015](adr/ADR-015-unicidad-con-restricciones-de-la-base.md) | Unicidad detectada por `UNIQUE` y traducida a `409` en el repositorio | Accepted |
+| [ADR-016](adr/ADR-016-cambio-de-estado-con-valor-explicito.md) | Activar y desactivar con el valor final, no invirtiendo el estado | Accepted |
+| [ADR-017](adr/ADR-017-entidades-con-invariantes-y-contratos.md) | Entidades que protegen sus reglas y contratos que comparten sus límites | Accepted |
+| [ADR-018](adr/ADR-018-llamadas-a-la-api-y-plantilla-de-listas.md) | `apiRequest` con `ApiError` y componentes genéricos para las vistas de listas | Accepted |
+| [ADR-019](adr/ADR-019-app-instalable-y-lectura-con-camara.md) | App instalable solo con manifest y lectura de códigos con ZXing | Accepted |
+| [ADR-020](adr/ADR-020-pruebas-del-frontend-en-ci.md) | Pruebas del frontend con el runner de Node, ejecutadas en CI | Accepted |
 
 ---
 

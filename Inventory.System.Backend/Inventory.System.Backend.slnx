@@ -3,4 +3,5 @@
   <Project Path="Inventory.System.Application/Inventory.System.Application.csproj" />
   <Project Path="Inventory.System.Domain/Inventory.System.Domain.csproj" />
   <Project Path="Inventory.System.Infrastructure/Inventory.System.Infrastructure.csproj" />
+  <Project Path="Inventory.System.Tests/Inventory.System.Tests.csproj" />
 </Solution>

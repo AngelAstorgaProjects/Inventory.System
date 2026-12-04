@@ -1,0 +1,5 @@
+{
+  "ConnectionStrings": {
+    "TestDatabase": "Host=localhost;Port=5432;Database=inventory_system_test;Username=postgres;Password=<tu-contraseña>"
+  }
+}

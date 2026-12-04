@@ -4,7 +4,15 @@
   min-height: 100vh;
   background: #f8f9fb;
 }
-.sidebar, .navigation-drawer.ant-drawer-section, .mobile-bottom-nav {
+.login-page { min-height: 100vh; }
+/* shortcut: assumes a ~360px tall centered modal and a 64px logo; revisit if the form grows */
+.login-page .brand { justify-content: center; gap: 14px; font-size: 38px; padding-top: max(16px, calc((100vh - 360px) / 4 - 32px)); }
+.login-page .brand-icon { width: 60px; height: 64px; font-size: 38px; border-radius: 14px; }
+.login-modal .app-title { font-size: 24px; letter-spacing: -.5px; margin: 0; }
+.login-modal .app-subtitle { margin-bottom: 20px; }
+/* below this height a plain centered modal (taller with an error) would cover the logo */
+@media (max-height: 720px) { .ant-modal-wrap .login-modal.ant-modal { margin-top: 96px; } }
+.sidebar, .navigation-drawer.ant-drawer-section, .mobile-bottom-nav, .login-page {
   background: linear-gradient(160deg, rgb(217 235 255 / 10%), transparent 26%),
     linear-gradient(105deg, #10377f, #194ba5 47%, #123b80 66%, #0b2858);
   color: #fff;
@@ -14,7 +22,7 @@
 .sidebar .brand { padding: 0 8px; }
 .brand-icon { display: grid; place-items: center; width: 34px; height: 36px; color: #2452d6; background: linear-gradient(135deg, #e0e9ff 35%, #f3f6ff); border-radius: 9px; font-size: 21px; flex-shrink: 0; }
 .brand-light { font-weight: 400; color: #4b4d52; margin-left: 2px; }
-.sidebar .brand-light, .navigation-drawer .ant-drawer-title, .navigation-drawer .ant-drawer-close { color: #fff; }
+.sidebar .brand-light, .login-page .brand-light, .navigation-drawer .ant-drawer-title, .navigation-drawer .ant-drawer-close { color: #fff; }
 .sidebar-caption { margin: 38px 16px 10px; font-size: 12px; font-weight: 600; color: #edf2ff; letter-spacing: 1px; }
 .navigation-menu.ant-menu { border-inline-end: 0; background: transparent; }
 .navigation-menu.ant-menu .ant-menu-item { margin-block: 5px; height: 46px; color: #fff; }
@@ -34,8 +42,8 @@
 .mobile-menu-button.ant-btn, .mobile-bottom-nav { display: none; }
 .main-content { max-width: 1480px; padding: 32px 38px 30px; margin: auto; min-width: 0; }
 .page-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 28px; }
-.page-heading h1 { font-size: 32px; line-height: 1.25; margin: 0 0 8px; font-weight: 600; letter-spacing: -.9px; }
-.page-heading p { color: #555b65; font-size: 15px; margin: 0; line-height: 1.6; }
+.app-title { font-size: 32px; line-height: 1.25; margin: 0 0 8px; font-weight: 600; letter-spacing: -.9px; }
+.app-subtitle { color: #555b65; font-size: 15px; margin: 0; line-height: 1.6; }
 .heading-dot { color: #2452d6; }
 .eyebrow { color: #2452d6; font-size: 11px; font-weight: 700; letter-spacing: 1.7px; }
 .module-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
@@ -45,8 +53,7 @@
 .toolbar-end .ant-select { min-width: 176px; }
 .product-search .ant-input-prefix { color: #647fae; margin-right: 8px; }
 .table-container { background: #fff; border: 1px solid var(--surface-border); border-radius: 12px; box-shadow: var(--surface-shadow); overflow: hidden; min-width: 0; }
-.ant-table-wrapper .ant-table-thead > tr > th, .ant-table-column-title { font-family: Arial, sans-serif; }
-.ant-table-wrapper .ant-table-thead > tr > th { font-size: 12px; font-weight: 600; letter-spacing: .5px; }
+.ant-table-wrapper .ant-table-thead > tr > th { font-size: 14px; font-weight: 600; }
 .ant-table-wrapper .ant-table-tbody > tr:nth-child(even) > td:not(.ant-table-cell-row-hover) { background: #f5f8fd; }
 .ant-table-wrapper .ant-table-thead > tr > th::before { display: none; }
 .ant-table-wrapper .ant-table-cell { overflow-wrap: anywhere; }
@@ -55,7 +62,9 @@
 .product-cell strong { display: block; font-size: 16px; font-weight: 600; margin-bottom: 5px; }
 .product-description { display: block; font-size: 14px; color: #4b4d52; line-height: 1.5; }
 .product-id { font-size: 13px; color: #606672; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.price, .stock { font-size: 16px; font-variant-numeric: tabular-nums; }
+/* Prices and quantities line up in columns: tabular figures */
+.price, .stock, .price-tag { font-weight: 700; font-variant-numeric: tabular-nums; }
+.price, .stock { font-size: 16px; }
 .stock span { color: #5d6168; font-size: 13px; }
 .product-status, .out-of-stock, .movement-type {
   font-size: 14px;
@@ -91,7 +100,9 @@
   background: var(--action-tint);
   color: var(--action-hover);
 }
-.mobile-products { display: none; }
+.mobile-records { display: none; }
+.camera-reader video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: #1b2433; }
+.camera-reader p { margin: 12px 0 0; text-align: center; }
 .ant-form-item-label > label { font-size: 15px; }
 .full-width { width: 100%; }
 .status-field { display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 1px solid #ededee; border-radius: 8px; padding: 16px; }
@@ -176,7 +187,6 @@
 .ranking-row { display: grid; grid-template-columns: minmax(160px, 260px) 1fr 30px; gap: 20px; align-items: center; margin-top: 22px; font-size: 14px; }
 .ranking-track { height: 10px; background: #f6f8ff; border-radius: 5px; overflow: hidden; }
 .ranking-track > div { height: 100%; background: #adc2f5; border-radius: inherit; }
-.login-shell { min-height: 100vh; background: linear-gradient(135deg, #f7faff, #fff); }
 .ant-drawer-content-wrapper { max-width: 100vw; }
 @media (max-width: 1240px) {
   .sidebar { width: 218px; padding-inline: 10px; }
@@ -207,23 +217,26 @@
   .profile-copy { display: none; }
   .main-content { padding: 24px 16px 110px; }
   .page-heading { align-items: flex-start; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
-  .page-heading h1 { font-size: 28px; }
-  .page-heading p { font-size: 14px; }
+  .app-title { font-size: 28px; }
+  .app-subtitle { font-size: 14px; }
   .module-toolbar { gap: 10px; }
   .module-toolbar .product-search { max-width: none; flex-basis: 160px; }
   .module-toolbar > .ant-select { flex: 1; min-width: 140px; }
   .module-toolbar .ant-btn { font-size: 14px; }
   .toolbar-end { margin-left: 0; flex: 1; }
   .toolbar-end .ant-select { width: 100%; min-width: 140px; }
-  .desktop-products { display: none; }
-  .mobile-products { display: grid; gap: 12px; }
-  .list-count { color: #737b8c; font-size: 12px; margin-bottom: 2px; }
-  .mobile-product-card { padding: 18px 16px; border: 1px solid var(--surface-border); border-radius: 12px; background: white; box-shadow: var(--surface-shadow); }
-  .mobile-card-heading { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; }
-  .mobile-card-heading > strong { font-size: 15px; line-height: 1.5; text-align: center; }
-  .mobile-product-card p { font-size: 13px; color: #626873; line-height: 1.6; margin: 9px 0; }
-  .mobile-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid #f3f3f5; margin-top: 14px; padding-top: 10px; }
-  .mobile-card-bottom .stock, .mobile-card-bottom .out-of-stock { font-size: 13px; }
+  .desktop-records { display: none; }
+  .mobile-records { display: block; }
+  .card-list { display: grid; gap: 10px; }
+  .list-count { color: #5c6069; font-size: 13px; }
+  /* No shadow: the yellow price tag is what tells one card from the next */
+  .record-card.ant-card { border-color: var(--surface-border); }
+  .product-card-top { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; }
+  .product-card-top strong { display: block; font-size: 16px; line-height: 1.35; margin-bottom: 4px; }
+  .price-tag { flex-shrink: 0; padding: 2px 10px; border-radius: 4px; background: #ffe16a; color: #1b2433; font-size: 22px; line-height: 1.3; }
+  .product-card-bottom { display: flex; align-items: center; gap: 16px; border-top: 1px solid #eef1f6; margin-top: 12px; padding-top: 8px; }
+  .product-card-bottom .row-actions { margin-left: auto; }
+  .product-card-bottom .stock, .product-card-bottom .out-of-stock, .product-card-bottom .product-status { font-size: 15px; }
   .form-footer { align-items: flex-start; }
   .form-footer > span { max-width: 180px; font-size: 12px; }
   .panel { padding: 18px; }

@@ -1,0 +1,15 @@
+using Inventory.System.Application.Interfaces.Services;
+using Inventory.System.Application.Services;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Inventory.System.Application;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IProductService, ProductService>();
+        return services;
+    }
+}
