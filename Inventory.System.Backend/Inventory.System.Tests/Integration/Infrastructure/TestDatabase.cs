@@ -10,20 +10,27 @@ public sealed class TestDatabase(NpgsqlDataSource dataSource, IHashService hashS
 {
     private const string Password = "Prueba123!";
 
-    private readonly List<int> _userIds = [];
     private readonly List<string> _barcodes = [];
+    private readonly List<string> _usernames = [];
 
     public async Task<TestUser> CreateUserAsync(bool isActive = true, UserRole role = UserRole.Clerk)
     {
-        var username = "t" + Guid.NewGuid().ToString("N")[..20];
+        var username = NewUsername();
 
         var id = (int)(await ScalarAsync(
             "INSERT INTO users (username, name, last_name, role, email, password_hash, is_active) " +
             "VALUES ($1, 'Test', 'User', $2, $3, $4, $5) RETURNING id",
             username, (short)role, username + "@example.com", hashService.HashPassword(Password), isActive))!;
 
-        _userIds.Add(id);
         return new TestUser(id, username, Password);
+    }
+
+    // Unique per call and tracked, so CleanUpAsync removes the users created through the API too.
+    public string NewUsername()
+    {
+        var username = "t" + Guid.NewGuid().ToString("N")[..20];
+        _usernames.Add(username);
+        return username;
     }
 
     // Unique per call and tracked, so CleanUpAsync removes the products created through the API too.
@@ -56,10 +63,10 @@ public sealed class TestDatabase(NpgsqlDataSource dataSource, IHashService hashS
     // Removes only what this instance created.
     public async Task CleanUpAsync()
     {
-        foreach (var id in _userIds)
+        foreach (var username in _usernames)
         {
-            await ExecuteAsync("DELETE FROM user_sessions WHERE user_id = $1", id);
-            await ExecuteAsync("DELETE FROM users WHERE id = $1", id);
+            await ExecuteAsync("DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE username = $1)", username);
+            await ExecuteAsync("DELETE FROM users WHERE username = $1", username);
         }
 
         foreach (var barcode in _barcodes)
