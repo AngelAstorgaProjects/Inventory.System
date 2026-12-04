@@ -31,7 +31,18 @@ Se usarán políticas por categoría:
 * Endpoints protegidos generales: ventana deslizante con un límite amplio por usuario autenticado, como protección contra automatización, bucles de reintento y abuso de una cuenta.
 * Operaciones costosas: límite de concurrencia si el perfil de carga lo justifica.
 
-Los umbrales concretos quedan pendientes de definir con base en el uso esperado y métricas. Los rechazos responderán `429` y `Retry-After` cuando se pueda calcular.
+Límites iniciales por minuto, definidos el 2026-12-03 y sujetos a ajuste con métricas:
+
+| Categoría | Límite |
+| --- | --- |
+| Inicio de sesión, por IP | 5 |
+| Renovación, por IP | 10 |
+| Renovación, por refresh token | 5 |
+| Usuario autenticado | 300 |
+
+Los contadores están en memoria de la instancia. Como la ventana deslizante no calcula cuánto esperar, `Retry-After` envía la ventana completa.
+
+Los rechazos responderán `429` y `Retry-After` cuando se pueda calcular.
 
 ## Justificación
 

@@ -826,8 +826,8 @@ Los roles iniciales serán:
 Cada producto deberá contar con el identificador definido por el negocio
 como único.
 
-No podrán existir dos productos activos con el mismo identificador
-cuando este deba ser único.
+No podrán existir dos productos con el mismo identificador cuando este
+deba ser único, estén activos o inactivos.
 
 ---
 
@@ -1945,7 +1945,7 @@ La API utilizará un JWT de acceso de corta duración y un refresh token de larg
 
 El refresh token será opaco, aleatorio y validado mediante comparación con un hash persistido en el servidor. Cada sesión tendrá una duración absoluta de 12 horas desde el inicio de sesión; la rotación no extenderá ese límite y en la versión inicial no habrá expiración por inactividad. La cookie tendrá una expiración alineada con el límite de la sesión. El refresh token se rotará en cada renovación exitosa del access token y el anterior se invalidará. La operación será atómica para que solo una de varias renovaciones simultáneas con el mismo token tenga éxito.
 
-El cliente agrupará las renovaciones concurrentes dentro de cada pestaña; no habrá coordinación entre pestañas. Si dos pestañas renuevan simultáneamente, una solicitud puede rechazarse; ese rechazo no borrará la cookie ni cerrará la sesión. Después de que el navegador reciba la cookie nueva de la renovación exitosa, la pestaña perdedora podrá reintentar la renovación; si la solicitud protegida que la originó también falló, deberá reintentarse. Si el servidor completa una rotación pero se pierde la respuesta con la cookie nueva, el token anterior será rechazado y el usuario tendrá que iniciar sesión nuevamente. La recuperación de esa respuesta perdida queda fuera del alcance inicial.
+El cliente agrupará las renovaciones concurrentes dentro de cada pestaña; las renovaciones no se coordinarán entre pestañas. El cierre de sesión se avisará a las demás pestañas del mismo navegador con `BroadcastChannel`. Si dos pestañas renuevan simultáneamente, una solicitud puede rechazarse; ese rechazo no borrará la cookie ni cerrará la sesión. Después de que el navegador reciba la cookie nueva de la renovación exitosa, la pestaña perdedora podrá reintentar la renovación; si la solicitud protegida que la originó también falló, deberá reintentarse. Si el servidor completa una rotación pero se pierde la respuesta con la cookie nueva, el token anterior será rechazado y el usuario tendrá que iniciar sesión nuevamente. La recuperación de esa respuesta perdida queda fuera del alcance inicial.
 
 La agrupación de tokens en familias y la detección/revocación coordinada por reutilización de un token antiguo quedan para una funcionalidad futura. El inicio de sesión crea una sesión; el cierre de sesión revoca el refresh token vigente de esa sesión.
 
@@ -2186,6 +2186,11 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-006](adr/ADR-006-cors-y-origen-unico.md)                     | Sin CORS en producción de mismo origen; allowlist local en desarrollo               | Accepted |
 | [ADR-007](adr/ADR-007-samesite-strict.md)                         | Cookie de refresh con `SameSite=Strict`                                            | Accepted |
 | [ADR-008](adr/ADR-008-proteccion-csrf-refresh.md)                 | Protección CSRF del endpoint de renovación                                         | Accepted |
+| [ADR-009](adr/ADR-009-hash-de-contrasenas-bcrypt.md) | Hash de contraseñas con BCrypt | Accepted |
+| [ADR-010](adr/ADR-010-sesion-en-el-frontend.md) | Access token en memoria y recuperación de la sesión | Accepted |
+| [ADR-011](adr/ADR-011-cliente-http-rutas-y-sesion-frontend.md) | `fetch`, `react-router` y Context en el frontend | Accepted |
+| [ADR-012](adr/ADR-012-pruebas-automatizadas-y-ci.md) | Pruebas unitarias e integración y su ejecución en CI | Accepted |
+| [ADR-013](adr/ADR-013-configuracion-local-y-secretos.md) | Archivos `appsettings` sin versionar, con ejemplos | Accepted |
 
 ---
 

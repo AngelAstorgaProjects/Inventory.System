@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { createDemoState, executeCommand } from './inventory-model'
-import type { Command, InventoryState } from './inventory-model'
+import { createDemoState, executeCommandAs } from './inventory-model'
+import type { Command, InventoryState, User as DemoUser } from './inventory-model'
+import type { User } from '../shared/types/user.types'
+import { UserRole } from '../shared/types/user.types'
 
 const storageKey = 'inventory-system-demo-v1'
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object'
@@ -11,7 +13,7 @@ function validState(value: unknown): value is InventoryState {
   if (!record(value) || value.version !== 1) return false
   const { products, users, sales, movements, discrepancies, cashShifts } = value
   return Array.isArray(products) && products.every(p => record(p) && number(p.id) && text(p.name) && text(p.description) && number(p.price) && p.price >= 0 && number(p.stock) && Number.isInteger(p.stock) && p.stock >= 0 && typeof p.active === 'boolean' && (p.barcode === undefined || text(p.barcode))) &&
-    Array.isArray(users) && users.some(u => record(u) && u.role === 'Administrador' && u.active === true) && users.every(u => record(u) && number(u.id) && text(u.name) && text(u.email) && ['Administrador', 'Vendedor'].includes(String(u.role)) && typeof u.active === 'boolean') &&
+    Array.isArray(users) && users.every(u => record(u) && number(u.id) && text(u.name) && text(u.email) && ['Administrador', 'Vendedor'].includes(String(u.role)) && typeof u.active === 'boolean') &&
     Array.isArray(cashShifts) && cashShifts.every(s =>
       record(s) && text(s.id) && number(s.openedByUserId) && text(s.openedBy) &&
       text(s.openedAt) && !isNaN(Date.parse(s.openedAt)) && number(s.openingBalance) && s.openingBalance >= 0 &&
@@ -38,23 +40,27 @@ function loadState() {
   }
 }
 
-export function useInventory() {
+// The one place that maps the API user to a demo user. Negative id: it must not collide with demo ids.
+const toDemoUser = ({ id, name, lastName, role }: User): DemoUser => ({
+  id: -id, name: `${name} ${lastName}`, email: '', active: true,
+  role: role === UserRole.Administrator ? 'Administrador' : 'Vendedor',
+})
+
+export function useInventory(sessionUser: User) {
   const [loaded] = useState(loadState)
   const [state, setState] = useState(loaded.state)
   const [storageWarning, setStorageWarning] = useState(loaded.warning)
-  const [userId, setUserId] = useState<number | null>(1)
-  const user = state.users.find(item => item.id === userId && item.active)
+  const user = toDemoUser(sessionUser)
 
   function run(command: Command) {
-    if (!user) throw new Error('Selecciona un usuario activo para continuar.')
-    const next = executeCommand(state, command, user.id)
+    const next = executeCommandAs(state, command, user)
     try { localStorage.setItem(storageKey, JSON.stringify(next)) }
     catch { setStorageWarning('El navegador no permite guardar los datos. Los cambios se perderán al cerrar o recargar.') }
     setState(next)
     return next
   }
 
-  return { state, user, isAdmin: user?.role === 'Administrador', storageWarning, run, selectUser: setUserId }
+  return { state, user, isAdmin: user.role === 'Administrador', storageWarning, run }
 }
 
 export type InventoryController = ReturnType<typeof useInventory>

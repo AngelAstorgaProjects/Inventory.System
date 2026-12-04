@@ -74,6 +74,12 @@ export function cashCut(sales: Sale[]) {
   }
 }
 
+// The signed-in user is not one of the demo users: add it only while the command runs.
+export function executeCommandAs(state: InventoryState, command: Command, actor: User): InventoryState {
+  const next = executeCommand({ ...state, users: [...state.users, actor] }, command, actor.id)
+  return { ...next, users: next.users.filter(user => user.id !== actor.id) }
+}
+
 export function executeCommand(state: InventoryState, command: Command, userId: number, date = new Date().toISOString()): InventoryState {
   const user = state.users.find(item => item.id === userId)
   requireValue(user?.active, 'Este usuario está desactivado. Cambia de usuario para continuar.')

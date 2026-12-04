@@ -4,6 +4,8 @@ import type { ChangeEvent } from 'react'
 
 export { NoResults } from './ui/atoms/NoResults'
 export { PageHeading } from './ui/atoms/PageHeading'
+export { Title } from './ui/atoms/Title'
+export { Subtitle } from './ui/atoms/Subtitle'
 export { IsActiveStatusText as StatusText } from './ui/atoms/StatusText'
 
 export function SearchField({ value, onChange, onSubmit, placeholder = 'Buscar…' }: { value: string; onChange: (value: string) => void; onSubmit?: () => void; placeholder?: string }) {
