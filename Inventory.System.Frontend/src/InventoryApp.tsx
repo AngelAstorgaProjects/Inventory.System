@@ -13,7 +13,6 @@ import { useIsAdmin, useSession } from "./features/auth/session/useSession";
 import { disablePushNotifications, enablePushNotifications, pushSupported } from "./features/notifications/pushNotifications";
 import {
   AppstoreOutlined,
-  BarChartOutlined,
   BarcodeOutlined,
   HomeOutlined,
   MenuOutlined,
@@ -21,7 +20,6 @@ import {
   SwapOutlined,
   TeamOutlined,
   WalletOutlined,
-  WarningOutlined,
 } from "@ant-design/icons";
 import { useInventory } from "./data/useInventory";
 import { LoginPage } from "./features/auth/login/LoginPage";
@@ -30,8 +28,6 @@ import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { SalesPage } from "./features/sales/SalesPage";
 import { CashPage } from "./features/cash/CashPage";
 import { MovementsPage } from "./features/movements/list/MovementsPage";
-import { DiscrepanciesPage } from "./features/discrepancies/DiscrepanciesPage";
-import { ReportsPage } from "./features/reports/ReportsPage";
 import { UsersPage } from "./features/users/list/UsersPage";
 
 const modules = [
@@ -40,8 +36,7 @@ const modules = [
   { key: "ventas", label: "Ventas", icon: <ShoppingCartOutlined /> },
   { key: "caja", label: "Caja", icon: <WalletOutlined /> },
   { key: "movimientos", label: "Movimientos", icon: <SwapOutlined /> },
-  { key: "discrepancias", label: "Discrepancias", icon: <WarningOutlined /> },
-  { key: "reportes", label: "Reportes", icon: <BarChartOutlined /> },
+  // Discrepancias y Reportes stay hidden until they are built on the API
   { key: "usuarios", label: "Usuarios y roles", icon: <TeamOutlined /> },
 ];
 export function InventoryApp() {
@@ -203,11 +198,6 @@ function Workspace() {
               path="movimientos"
               element={<MovementsPage />}
             />
-            <Route
-              path="discrepancias"
-              element={<DiscrepanciesPage store={store} />}
-            />
-            <Route path="reportes" element={<ReportsPage store={store} />} />
             <Route path="usuarios" element={<UsersPage />} />
           </Routes>
           <footer className="page-footer">
