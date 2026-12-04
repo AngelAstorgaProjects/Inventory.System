@@ -5,16 +5,17 @@ import type { TableColumnsType } from 'antd'
 import type { User, UserValues } from '../../data/inventory-model'
 import type { InventoryController } from '../../data/useInventory'
 import { normalize } from '../../shared/format'
-import { NoResults, PageHeading, SearchField, StateFilter, StatusText } from '../../shared/ui'
+import { NoResults, PageHeading, SearchField, StatusText } from '../../shared/ui'
+import { IsActiveFilter } from '../../shared/ui/molecules/IsActiveFilter'
 
 export function UsersPage({ store }: { store: InventoryController }) {
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<User | null>(null)
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('all')
+  const [status, setStatus] = useState<boolean | null>(null)
   const feedback = useFeedback()
   function closeForm() { setCreating(false); setEditing(null) }
-  const rows = store.state.users.filter(user => normalize(`${user.name} ${user.email} ${user.role}`).includes(normalize(query)) && (status === 'all' || user.active === (status === 'active')))
+  const rows = store.state.users.filter(user => normalize(`${user.name} ${user.email} ${user.role}`).includes(normalize(query)) && (status === null || user.active === status))
   const columns: TableColumnsType<User> = [
     { title: 'NOMBRE', dataIndex: 'name', render: (name: string) => <strong>{name}</strong> }, { title: 'CORREO', dataIndex: 'email' },
     { title: 'ROL', dataIndex: 'role', render: (role: string) => <span className="soft-label">{role}</span> },
@@ -30,7 +31,7 @@ export function UsersPage({ store }: { store: InventoryController }) {
         <div className="form-footer modal-actions"><Button onClick={closeForm}>Cancelar</Button><Button type="primary" className="action-tone action-save" htmlType="submit">Guardar</Button></div>
       </Form>
     </Modal>
-    <div className="module-toolbar"><Button type="primary" disabled={creating} onClick={() => { setEditing(null); setCreating(true) }}>Agregar usuario</Button><SearchField value={query} onChange={setQuery} placeholder="Buscar nombre, correo o rol…" /><StateFilter value={status} onChange={setStatus} /></div>
+    <div className="module-toolbar"><Button type="primary" disabled={creating} onClick={() => { setEditing(null); setCreating(true) }}>Agregar usuario</Button><SearchField value={query} onChange={setQuery} placeholder="Buscar nombre, correo o rol…" /><IsActiveFilter value={status} onChange={setStatus} /></div>
     <div className="table-container"><Table<User> rowKey="id" dataSource={rows} columns={columns} scroll={{ x: 850 }} locale={{ emptyText: <NoResults /> }} pagination={{ pageSize: 8, showSizeChanger: false }} /></div>
     <div className="role-cards"><article className="panel"><h3>Administrador</h3><p>Gestiona productos, entradas, ajustes, discrepancias y usuarios. También registra y consulta ventas.</p></article><article className="panel"><h3>Vendedor</h3><p>Consulta productos, registra ventas y revisa movimientos, discrepancias y reportes. Las acciones de administración están restringidas.</p></article></div>
     <Alert type="info" title="Roles simulados en el navegador" description="El selector de la esquina superior derecha permite probar cada usuario activo. La autenticación y autorización del servidor se integrarán con la API." showIcon />
