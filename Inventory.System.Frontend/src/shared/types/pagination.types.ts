@@ -5,9 +5,13 @@ export type PaginationResult<T> = {
   total: number;
 };
 
-export type PaginationFilters<T> = {
+export type PaginationFilters = {
   page: number;
   pageSize: number;
   search?: string;
-  extraFilters?: T;
 };
+
+export enum SortDirection {
+  Ascending = "Ascending",
+  Descending = "Descending",
+}

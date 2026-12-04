@@ -16,6 +16,7 @@ RETURNS TABLE
     is_active BOOLEAN
 )
 LANGUAGE plpgsql
+STABLE
 AS $$
 BEGIN
     RETURN QUERY

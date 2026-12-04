@@ -30,7 +30,6 @@ export function AppTableHeader({
           {actions}
           {searchCallback && (
             <SearchField
-              useDebounce={searchValue === undefined}
               callback={searchCallback}
               value={searchValue}
               placeholder={searchPlaceholder}

@@ -24,7 +24,7 @@ import {
 } from "@ant-design/icons";
 import { useInventory } from "./data/useInventory";
 import { LoginPage } from "./features/auth/login/LoginPage";
-import { ProductsPage } from "./features/products/ProductsPage";
+import { ProductsPage } from "./features/products/list/ProductsPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { SalesPage } from "./features/sales/SalesPage";
 import { CashPage } from "./features/cash/CashPage";
@@ -164,7 +164,7 @@ function Workspace() {
               path="inicio"
               element={<DashboardPage store={store} navigate={navigate} />}
             />
-            <Route path="productos" element={<ProductsPage store={store} />} />
+            <Route path="productos" element={<ProductsPage />} />
             <Route
               path="ventas"
               element={

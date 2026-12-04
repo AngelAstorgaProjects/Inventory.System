@@ -53,8 +53,7 @@
 .toolbar-end .ant-select { min-width: 176px; }
 .product-search .ant-input-prefix { color: #647fae; margin-right: 8px; }
 .table-container { background: #fff; border: 1px solid var(--surface-border); border-radius: 12px; box-shadow: var(--surface-shadow); overflow: hidden; min-width: 0; }
-.ant-table-wrapper .ant-table-thead > tr > th, .ant-table-column-title { font-family: Arial, sans-serif; }
-.ant-table-wrapper .ant-table-thead > tr > th { font-size: 12px; font-weight: 600; letter-spacing: .5px; }
+.ant-table-wrapper .ant-table-thead > tr > th { font-size: 14px; font-weight: 600; }
 .ant-table-wrapper .ant-table-tbody > tr:nth-child(even) > td:not(.ant-table-cell-row-hover) { background: #f5f8fd; }
 .ant-table-wrapper .ant-table-thead > tr > th::before { display: none; }
 .ant-table-wrapper .ant-table-cell { overflow-wrap: anywhere; }
@@ -63,7 +62,9 @@
 .product-cell strong { display: block; font-size: 16px; font-weight: 600; margin-bottom: 5px; }
 .product-description { display: block; font-size: 14px; color: #4b4d52; line-height: 1.5; }
 .product-id { font-size: 13px; color: #606672; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.price, .stock { font-size: 16px; font-variant-numeric: tabular-nums; }
+/* Prices and quantities line up in columns: tabular figures */
+.price, .stock, .price-tag { font-weight: 700; font-variant-numeric: tabular-nums; }
+.price, .stock { font-size: 16px; }
 .stock span { color: #5d6168; font-size: 13px; }
 .product-status, .out-of-stock, .movement-type {
   font-size: 14px;
@@ -99,7 +100,9 @@
   background: var(--action-tint);
   color: var(--action-hover);
 }
-.mobile-products { display: none; }
+.mobile-records { display: none; }
+.camera-reader video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: #1b2433; }
+.camera-reader p { margin: 12px 0 0; text-align: center; }
 .ant-form-item-label > label { font-size: 15px; }
 .full-width { width: 100%; }
 .status-field { display: flex; justify-content: space-between; align-items: center; gap: 16px; border: 1px solid #ededee; border-radius: 8px; padding: 16px; }
@@ -222,15 +225,18 @@
   .module-toolbar .ant-btn { font-size: 14px; }
   .toolbar-end { margin-left: 0; flex: 1; }
   .toolbar-end .ant-select { width: 100%; min-width: 140px; }
-  .desktop-products { display: none; }
-  .mobile-products { display: grid; gap: 12px; }
-  .list-count { color: #737b8c; font-size: 12px; margin-bottom: 2px; }
-  .mobile-product-card { padding: 18px 16px; border: 1px solid var(--surface-border); border-radius: 12px; background: white; box-shadow: var(--surface-shadow); }
-  .mobile-card-heading { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; }
-  .mobile-card-heading > strong { font-size: 15px; line-height: 1.5; text-align: center; }
-  .mobile-product-card p { font-size: 13px; color: #626873; line-height: 1.6; margin: 9px 0; }
-  .mobile-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-top: 1px solid #f3f3f5; margin-top: 14px; padding-top: 10px; }
-  .mobile-card-bottom .stock, .mobile-card-bottom .out-of-stock { font-size: 13px; }
+  .desktop-records { display: none; }
+  .mobile-records { display: block; }
+  .card-list { display: grid; gap: 10px; }
+  .list-count { color: #5c6069; font-size: 13px; }
+  /* No shadow: the yellow price tag is what tells one card from the next */
+  .record-card.ant-card { border-color: var(--surface-border); }
+  .product-card-top { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; }
+  .product-card-top strong { display: block; font-size: 16px; line-height: 1.35; margin-bottom: 4px; }
+  .price-tag { flex-shrink: 0; padding: 2px 10px; border-radius: 4px; background: #ffe16a; color: #1b2433; font-size: 22px; line-height: 1.3; }
+  .product-card-bottom { display: flex; align-items: center; gap: 16px; border-top: 1px solid #eef1f6; margin-top: 12px; padding-top: 8px; }
+  .product-card-bottom .row-actions { margin-left: auto; }
+  .product-card-bottom .stock, .product-card-bottom .out-of-stock, .product-card-bottom .product-status { font-size: 15px; }
   .form-footer { align-items: flex-start; }
   .form-footer > span { max-width: 180px; font-size: 12px; }
   .panel { padding: 18px; }

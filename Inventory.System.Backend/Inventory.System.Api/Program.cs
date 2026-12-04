@@ -62,7 +62,7 @@ if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
         .WithOrigins(allowedOrigins)
-        .WithMethods("GET", "POST", "PUT", "DELETE")
+        .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
         .WithHeaders("Content-Type", "Authorization", "X-CSRF-Protection")
         .AllowCredentials()));
 }

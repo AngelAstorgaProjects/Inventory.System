@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 import type { LoginRequest } from "../../../shared/types/auth.types";
-import type { User } from "../../../shared/types/user.types";
+import { UserRole, type User } from "../../../shared/types/user.types";
 
 export type SessionValue = {
   user: User | null;
@@ -16,5 +16,10 @@ export function useSession() {
   const session = useContext(SessionContext);
   if (!session) throw new Error("useSession requires SessionProvider.");
   return session;
+}
+
+// Only hides actions; the API is what enforces the role (403).
+export function useIsAdmin() {
+  return useSession().user?.role === UserRole.Administrator;
 }
 

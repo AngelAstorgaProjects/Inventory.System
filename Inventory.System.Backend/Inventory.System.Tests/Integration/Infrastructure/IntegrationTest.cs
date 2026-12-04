@@ -1,4 +1,8 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Inventory.System.Application.Interfaces.Authentication;
+using Inventory.System.Domain.Enums;
 using Inventory.System.Tests.Integration.Auth;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +22,27 @@ public abstract class IntegrationTest : IAsyncLifetime
         Database = new TestDatabase(_factory.DataSource, _factory.Services.GetRequiredService<IHashService>());
         Auth = new AuthClient(_factory.CreateApiClient());
     }
+
+    protected async Task<HttpClient> AdminClientAsync() =>
+        await SignedInClientAsync(await Database.CreateUserAsync(role: UserRole.Administrator));
+
+    protected async Task<HttpClient> ClerkClientAsync() =>
+        await SignedInClientAsync(await Database.CreateUserAsync(role: UserRole.Clerk));
+
+    // A client that sends the user's access token, as the frontend does after login.
+    protected async Task<HttpClient> SignedInClientAsync(TestUser user)
+    {
+        var login = await Auth.LoginAsync(user.Username, user.Password);
+        login.EnsureSuccessStatusCode();
+        var body = await login.Content.ReadFromJsonAsync<JsonElement>();
+
+        var client = _factory.CreateApiClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", body.GetProperty("accessToken").GetString());
+        return client;
+    }
+
+    protected HttpClient AnonymousClient() => _factory.CreateApiClient();
 
     public Task InitializeAsync() => Task.CompletedTask;
 

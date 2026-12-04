@@ -7,6 +7,7 @@ type AppSelectProps<T extends string | number> = {
   error?: boolean
   errorMessage?: string
   placeholder?: string
+  ariaLabel?: string
   onChange: (value: T) => void
 }
 
@@ -17,6 +18,7 @@ export function AppSelect<T extends string | number>({
   error,
   errorMessage,
   placeholder = "Seleccionar...",
+  ariaLabel,
 }: AppSelectProps<T>) {
   
   if (error) {
@@ -29,5 +31,5 @@ export function AppSelect<T extends string | number>({
     );
   }
 
-  return <Select<T> placeholder={placeholder} options={options} value={value} onChange={onChange} />
+  return <Select<T> aria-label={ariaLabel} placeholder={placeholder} options={options} value={value} onChange={onChange} />
 }
