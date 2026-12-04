@@ -17,5 +17,10 @@
     "Audience": "Inventory.System.Frontend",
     "SigningKey": "",
     "AccessTokenMinutes": 15
+  },
+  "Push": {
+    "Subject": "",
+    "PublicKey": "",
+    "PrivateKey": ""
   }
 }

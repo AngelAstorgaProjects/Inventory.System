@@ -9,9 +9,16 @@
     "SigningKey": "secretsecretsecretsecretsecretsecret"
   },
   "Auth": {
-    "AllowedOrigins": [ "http://localhost:5173" ]
+    "AllowedOrigins": [
+      "http://localhost:5173"
+    ]
   },
   "ConnectionStrings": {
     "DefaultConnection": "Host=localhost;Port=5432;Database=inventory_system;Username=postgres;Password=<tu-contraseña>"
+  },
+  "Push": {
+    "Subject": "mailto:<tu-correo>",
+    "PublicKey": "<clave-publica-vapid>",
+    "PrivateKey": "<clave-privada-vapid>"
   }
 }
