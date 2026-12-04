@@ -12,12 +12,12 @@ Para cada módulo, seguir esta secuencia:
 2. **Backend.** Implementar los casos de uso, el acceso a datos con Npgsql y los endpoints de la API. Probar validación, permisos y persistencia. Para ventas, comprobar que un fallo en cualquier paso revierta la operación completa.
 3. **Frontend.** Conectar las pantallas de React con la API y manejar los errores que puedan aparecer durante las consultas y el guardado. Verificar con los criterios de aceptación del requerimiento usando datos persistidos.
 
-La estructura de cada capa se construye con el primer módulo que la necesita, no por adelantado. La estructura base de la API se construye con la autenticación. La del frontend (cliente HTTP, manejo de sesión, protección de rutas y componentes reutilizables) se construye con el catálogo de productos.
+La estructura de cada capa se construye con el primer módulo que la necesita, no por adelantado. La estructura base de la API se construye con la autenticación. La del frontend empieza con la autenticación (cliente HTTP, manejo de sesión y protección de rutas); los componentes reutilizables se extraen cuando una segunda pantalla los necesita.
 
 | Orden | Módulo | Alcance de la etapa | Dependencia que se verifica |
 | ----- | ------ | ------------------- | --------------------------- |
-| 1 | Autenticación | Solo backend, junto con la estructura base de la API. | Identificar al usuario responsable y aplicar los permisos. |
-| 2 | Productos | De punta a punta. El frontend empieza por la autenticación (inicio de sesión, renovación de tokens y rutas protegidas) y después el catálogo. | Disponer de productos para inventario y ventas, consumidos desde una sesión autenticada. |
+| 1 | Autenticación | De punta a punta. Primero el backend, junto con la estructura base de la API, y después el frontend: inicio de sesión, renovación de tokens y rutas protegidas. | Identificar al usuario responsable y aplicar los permisos. |
+| 2 | Productos | De punta a punta. | Disponer de productos para inventario y ventas, consumidos desde una sesión autenticada. |
 | 3 | Usuarios | De punta a punta. | Registrar a los encargados que operarán caja y ventas. |
 | 4 | Inventario | De punta a punta. | Registrar existencias y movimientos que participan en la venta. |
 | 5 | Caja | De punta a punta. | Abrir un turno para registrar ventas. El corte y cierre con ventas reales se verifican después de integrar Ventas. |
