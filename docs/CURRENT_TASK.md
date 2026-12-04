@@ -48,6 +48,10 @@ Quedan fuera:
   - El ajuste es de un solo producto, con la cantidad real y el motivo.
   - En la fila de productos, "Registrar entrada" y "Ajustar existencias" abren los mismos formularios con el producto ya elegido.
 - **Lecturas:** el historial y el detalle usan modelos de lectura con el nombre del producto y del usuario responsable, la cantidad modificada (nuevas menos anteriores), el tipo, el motivo y la fecha.
+- **Endpoints:** `GET /api/inventory/movements`, `GET /api/inventory/movements/{id}`, `POST /api/inventory/entries` (`201` con un id por línea, en el mismo orden) y `POST /api/inventory/adjustments` (`201` con `Location` al detalle).
+- **Producto inexistente:** una entrada o un ajuste con un producto que no existe responde `404` (`product.not_found`) y no guarda nada.
+- **Rango de fechas:** la API recibe `from` (incluido) y `to` (excluido) como instantes. El frontend elige días locales y envía el inicio del primer día y el del día siguiente al último. El historial también busca por nombre o código de barras del producto y se puede ordenar por fecha o producto.
+- **Fecha del movimiento:** se toma después de obtener el bloqueo, para que el historial muestre los movimientos simultáneos en el orden en que se encadenan ([ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md)).
 
 ## Reglas y convenciones
 
