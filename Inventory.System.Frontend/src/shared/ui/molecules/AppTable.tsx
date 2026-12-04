@@ -30,7 +30,7 @@ export function AppTable<T extends object>({
   const tableColumns = [...(columns ?? [])];
   if (rowActions?.length) {
     tableColumns.push({
-      title: "ACCIONES",
+      title: "Acciones",
       key: "app-table-actions",
       align: "center",
       width: 120,
