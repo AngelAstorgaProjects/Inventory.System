@@ -1,8 +1,10 @@
 using Inventory.System.Application.Common.Errors;
 using Inventory.System.Application.Common.Models.InventoryModels;
+using Inventory.System.Application.Common.Models.NotificationModels;
 using Inventory.System.Application.Common.Models.PaginationModels;
 using Inventory.System.Application.Common.Models.SaleModels;
 using Inventory.System.Application.Common.Results;
+using Inventory.System.Application.Interfaces.Notifications;
 using Inventory.System.Application.Interfaces.Persistence;
 using Inventory.System.Application.Interfaces.Services;
 using Inventory.System.Domain.Entities;
@@ -16,6 +18,7 @@ public class SaleService : ISaleService
     private readonly ICashRepository _cashRepository;
     private readonly IInventoryRepository _inventoryRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IPushNotifier _pushNotifier;
     private readonly ILogger<SaleService> _logger;
 
     public SaleService(
@@ -23,18 +26,21 @@ public class SaleService : ISaleService
         ICashRepository cashRepository,
         IInventoryRepository inventoryRepository,
         IUnitOfWork unitOfWork,
+        IPushNotifier pushNotifier,
         ILogger<SaleService> logger)
     {
         _saleRepository = saleRepository;
         _cashRepository = cashRepository;
         _inventoryRepository = inventoryRepository;
         _unitOfWork = unitOfWork;
+        _pushNotifier = pushNotifier;
         _logger = logger;
     }
 
     public async Task<Result<RegisteredSale>> RegisterSaleAsync(RegisterSaleCommand command, int currentUserId)
     {
         Result<RegisteredSale> result = null!;
+        var soldOut = new List<string>();
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             // Lock order (ADR-024): the shift first, then the products in id order
@@ -94,6 +100,10 @@ public class SaleService : ISaleService
                 }
 
                 await _inventoryRepository.CreateStockMovementAsync(movement);
+                if (movement.NewStock == 0)
+                {
+                    soldOut.Add(products[item.ProductId].Name);
+                }
             }
 
             result = Result<RegisteredSale>.Success(new RegisteredSale(created.Id, created.SaleNumber, sale.Total, sale.AmountReceived, sale.Change));
@@ -103,6 +113,12 @@ public class SaleService : ISaleService
         {
             _logger.LogInformation("Sale {SaleId} of {LineCount} products registered by user {UserId}",
                 result.Value!.Id, command.Lines.Count, currentUserId);
+
+            // After the commit: the notification never holds the locks, and a failed one never undoes the sale
+            if (soldOut.Count > 0)
+            {
+                await _pushNotifier.NotifyAdministratorsAsync(SoldOutNotification(soldOut, result.Value.SaleNumber));
+            }
         }
 
         return result;
@@ -123,6 +139,12 @@ public class SaleService : ISaleService
 
     public Task<PaginationResult<SaleListItem>> GetPaginatedSalesAsync(SalePaginationFilters filters, CancellationToken ct) =>
         _saleRepository.GetPaginatedSalesAsync(filters, ct);
+
+    private static PushNotification SoldOutNotification(IReadOnlyList<string> productNames, string saleNumber) =>
+        productNames.Count == 1
+            ? new PushNotification("Producto agotado", $"{productNames[0]} se quedó sin existencias con la venta {saleNumber}.", "/productos")
+            : new PushNotification("Productos agotados",
+                $"{string.Join(", ", productNames)} se quedaron sin existencias con la venta {saleNumber}.", "/productos");
 
     // The id of the open shift, locked until the transaction ends; null when there is none
     private async Task<Guid?> LockOpenShiftAsync()
