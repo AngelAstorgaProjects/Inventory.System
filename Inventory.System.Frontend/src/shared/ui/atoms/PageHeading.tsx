@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Subtitle } from "./Subtitle";
+import { Title } from "./Title";
 
 export function PageHeading({
   title,
@@ -12,11 +14,11 @@ export function PageHeading({
   return (
     <div className="page-heading">
       <div>
-        <h1>
+        <Title>
           {title}
           <span className="heading-dot">.</span>
-        </h1>
-        {subtitle && <p>{subtitle}</p>}
+        </Title>
+        {subtitle && <Subtitle>{subtitle}</Subtitle>}
       </div>
       {extra}
     </div>
