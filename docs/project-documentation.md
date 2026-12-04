@@ -2201,6 +2201,7 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-019](adr/ADR-019-app-instalable-y-lectura-con-camara.md) | App instalable solo con manifest y lectura de códigos con ZXing | Accepted |
 | [ADR-020](adr/ADR-020-pruebas-del-frontend-en-ci.md) | Pruebas del frontend con el runner de Node, ejecutadas en CI | Accepted |
 | [ADR-021](adr/ADR-021-enums-por-nombre-en-json.md) | Enums por nombre en el JSON de la API | Accepted |
+| [ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md) | Cambios de existencias en una transacción con bloqueo de fila | Accepted |
 
 ---
 

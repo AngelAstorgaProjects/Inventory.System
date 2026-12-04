@@ -1,0 +1,49 @@
+using Inventory.System.Application.Common.Models.InventoryModels;
+using Inventory.System.Application.Common.Models.PaginationModels;
+using Inventory.System.Application.Interfaces.Persistence;
+using Inventory.System.Domain.Entities;
+
+namespace Inventory.System.Tests.Unit.Fakes;
+
+// Stands in for the database: tests add the products that exist, and the fake answers
+// what the inventory SQL functions would answer.
+public sealed class FakeInventoryRepository : IInventoryRepository
+{
+    public Dictionary<int, LockedProductStock> Products { get; } = [];
+    public StockMovementDetail? StoredMovement { get; set; }
+
+    public List<IReadOnlyCollection<int>> Locked { get; } = [];
+    public List<StockMovement> Created { get; } = [];
+    // Every write in order: "stock:<productId>" or "movement:<productId>"
+    public List<string> Writes { get; } = [];
+    // Simulates a stock that changed without a lock: update_product_stock answers FALSE
+    public bool StockChanged { get; set; }
+
+    public void AddProduct(int id, int stock, bool isActive = true) => Products[id] = new LockedProductStock(id, stock, isActive);
+
+    public Task<IReadOnlyList<LockedProductStock>> LockProductsStockAsync(IReadOnlyCollection<int> productIds)
+    {
+        Locked.Add(productIds);
+        IReadOnlyList<LockedProductStock> found = productIds.Where(Products.ContainsKey).Select(id => Products[id]).ToList();
+        return Task.FromResult(found);
+    }
+
+    public Task<bool> UpdateProductStockAsync(StockMovement movement)
+    {
+        Writes.Add($"stock:{movement.ProductId}");
+        return Task.FromResult(!StockChanged);
+    }
+
+    public Task<Guid> CreateStockMovementAsync(StockMovement movement)
+    {
+        Writes.Add($"movement:{movement.ProductId}");
+        Created.Add(movement);
+        return Task.FromResult(Guid.NewGuid());
+    }
+
+    public Task<StockMovementDetail?> GetStockMovementByIdAsync(Guid id) => Task.FromResult(StoredMovement);
+
+    // Listing has no logic in the service; the integration tests cover it
+    public Task<PaginationResult<StockMovementListItem>> GetPaginatedStockMovementsAsync(StockMovementPaginationFilters filters, CancellationToken ct) =>
+        throw new NotSupportedException();
+}
