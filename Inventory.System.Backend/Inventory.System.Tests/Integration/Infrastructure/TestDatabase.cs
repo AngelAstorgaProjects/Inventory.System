@@ -48,7 +48,7 @@ public sealed class TestDatabase(NpgsqlDataSource dataSource, IHashService hashS
             name, unitPrice, stockQuantity, NewBarcode(), isActive))!;
     }
 
-    // Cash sale inserted directly until Sales exists. The total is the sum of quantity × price of its items.
+    // Cash sale inserted directly, for dates and prices the API cannot set. The total is the sum of quantity × price of its items.
     public async Task<Guid> CreateSaleAsync(Guid cashShiftId, int userId, DateTimeOffset? createdAt, params (int ProductId, int Quantity, decimal Price)[] items)
     {
         var total = items.Sum(item => item.Quantity * item.Price);
