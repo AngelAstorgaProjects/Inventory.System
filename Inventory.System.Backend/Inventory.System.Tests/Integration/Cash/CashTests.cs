@@ -7,10 +7,13 @@ using Inventory.System.Tests.Integration.Infrastructure;
 
 namespace Inventory.System.Tests.Integration.Cash;
 
-// Only one shift can be open in the whole database, so every cash test lives in this class:
-// xUnit runs the tests of one class one after the other, and each test removes its shifts when it ends.
+// Only one shift can be open in the whole database, so every cash test lives in this class, and SalesTests
+// joins its collection: xUnit runs the tests of one collection one after the other, and each test removes its shifts when it ends.
+[Collection(Collection)]
 public sealed class CashTests : IntegrationTest
 {
+    public const string Collection = "Cash shifts";
+
     private static async Task<string?> CodeOf(HttpResponseMessage response) =>
         (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString();
 
