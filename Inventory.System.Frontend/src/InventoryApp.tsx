@@ -28,7 +28,7 @@ import { ProductsPage } from "./features/products/list/ProductsPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { SalesPage } from "./features/sales/SalesPage";
 import { CashPage } from "./features/cash/CashPage";
-import { MovementsPage } from "./features/movements/MovementsPage";
+import { MovementsPage } from "./features/movements/list/MovementsPage";
 import { DiscrepanciesPage } from "./features/discrepancies/DiscrepanciesPage";
 import { ReportsPage } from "./features/reports/ReportsPage";
 import { UsersPage } from "./features/users/list/UsersPage";
@@ -67,8 +67,10 @@ function Workspace() {
     setNavigationOpen(false);
     window.scrollTo({ top: 0 });
   }
+  // Only hides the modules; the API answers 403 to a clerk
+  const adminOnly = ["usuarios", "movimientos"];
   const available = modules.filter(
-    (module) => module.key !== "usuarios" || store.isAdmin,
+    (module) => !adminOnly.includes(module.key) || store.isAdmin,
   );
   const activeRoute = available.some((module) => module.key === route)
     ? route
@@ -179,7 +181,7 @@ function Workspace() {
             />
             <Route
               path="movimientos"
-              element={<MovementsPage store={store} />}
+              element={<MovementsPage />}
             />
             <Route
               path="discrepancias"

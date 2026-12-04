@@ -63,6 +63,12 @@ public sealed class TestDatabase(NpgsqlDataSource dataSource, IHashService hashS
     // Removes only what this instance created.
     public async Task CleanUpAsync()
     {
+        // Movements reference products and users, so they go first
+        await ExecuteAsync(
+            "DELETE FROM stock_movements WHERE product_id IN (SELECT id FROM products WHERE barcode = ANY($1)) " +
+            "OR user_id IN (SELECT id FROM users WHERE username = ANY($2))",
+            _barcodes.ToArray(), _usernames.ToArray());
+
         foreach (var username in _usernames)
         {
             await ExecuteAsync("DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE username = $1)", username);

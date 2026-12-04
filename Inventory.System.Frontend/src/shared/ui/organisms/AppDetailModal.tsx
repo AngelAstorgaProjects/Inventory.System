@@ -2,23 +2,23 @@ import { useEffect, useState } from "react";
 import { Alert, Descriptions, Modal, Spin, type DescriptionsProps } from "antd";
 import { errorText } from "../../format";
 
-type AppDetailModalProps<T> = {
+type AppDetailModalProps<T, TId extends number | string> = {
   title: string;
-  id: number;
+  id: TId;
   // Must be stable (a module function): it runs again whenever it changes.
-  load: (id: number) => Promise<T>;
+  load: (id: TId) => Promise<T>;
   items: (record: T) => DescriptionsProps["items"];
   onClose: () => void;
 };
 
 // Asks the API for the record instead of reusing the list row, so the data is current.
-export function AppDetailModal<T>({
+export function AppDetailModal<T, TId extends number | string = number>({
   title,
   id,
   load,
   items,
   onClose,
-}: AppDetailModalProps<T>) {
+}: AppDetailModalProps<T, TId>) {
   const [record, setRecord] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
 
