@@ -43,6 +43,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:Audience", "tests");
         builder.UseSetting("Jwt:SigningKey", "test-only-signing-key-with-32-bytes");
         builder.UseSetting("Auth:AllowedOrigins:0", AllowedOrigin);
+        // Never send real notifications from tests, whatever the local settings hold
+        builder.UseSetting("Push:Subject", "");
+        builder.UseSetting("Push:PublicKey", "");
+        builder.UseSetting("Push:PrivateKey", "");
     }
 
     private static string ReadConnectionString()
