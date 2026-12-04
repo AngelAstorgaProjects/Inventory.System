@@ -2200,6 +2200,7 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-018](adr/ADR-018-llamadas-a-la-api-y-plantilla-de-listas.md) | `apiRequest` con `ApiError` y componentes genéricos para las vistas de listas | Accepted |
 | [ADR-019](adr/ADR-019-app-instalable-y-lectura-con-camara.md) | App instalable solo con manifest y lectura de códigos con ZXing | Accepted |
 | [ADR-020](adr/ADR-020-pruebas-del-frontend-en-ci.md) | Pruebas del frontend con el runner de Node, ejecutadas en CI | Accepted |
+| [ADR-021](adr/ADR-021-enums-por-nombre-en-json.md) | Enums por nombre en el JSON de la API | Accepted |
 
 ---
 
