@@ -87,10 +87,10 @@ public sealed class AuthServiceTests
         Assert.Equal(_tokens.HashRefreshToken("current-token"), Assert.Single(_sessions.Revoked));
     }
 
-    private static User User(bool isActive = true) =>
+    private static UserCredentials User(bool isActive = true) =>
         new(7, "ana", "Ana", "Lopez", PasswordHash, UserRole.Clerk, isActive);
 
-    private AuthService Service(params User[] users) => new(
+    private AuthService Service(params UserCredentials[] users) => new(
         new FakeUserRepository(users), 
         _sessions, 
         Hashes, 
