@@ -1921,7 +1921,7 @@ PostgreSQL está pendiente. Cada vista cuenta con una leyenda en
 | Desarrollo y build frontend | Vite                                                               | 8.3.8 (lockfile)                                                                 |
 | Componentes visuales        | Ant Design                                                         | 6.7.0                                                                            |
 | API                         | OpenAPI                                                            | `Microsoft.AspNetCore.OpenApi` 10.0.12                                         |
-| Pruebas frontend            | Node.js test runner                                                | Script configurado; cobertura pendiente                                          |
+| Pruebas frontend            | Node.js test runner                                                | `pnpm test` en `Frontend build` (ADR-020); sin cobertura de componentes          |
 | Pruebas backend             | —                                                                 | Proyecto de pruebas pendiente                                                    |
 
 ### 10.1 Justificación de las tecnologías
@@ -2197,6 +2197,9 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-015](adr/ADR-015-unicidad-con-restricciones-de-la-base.md) | Unicidad detectada por `UNIQUE` y traducida a `409` en el repositorio | Accepted |
 | [ADR-016](adr/ADR-016-cambio-de-estado-con-valor-explicito.md) | Activar y desactivar con el valor final, no invirtiendo el estado | Accepted |
 | [ADR-017](adr/ADR-017-entidades-con-invariantes-y-contratos.md) | Entidades que protegen sus reglas y contratos que comparten sus límites | Accepted |
+| [ADR-018](adr/ADR-018-llamadas-a-la-api-y-plantilla-de-listas.md) | `apiRequest` con `ApiError` y componentes genéricos para las vistas de listas | Accepted |
+| [ADR-019](adr/ADR-019-app-instalable-y-lectura-con-camara.md) | App instalable solo con manifest y lectura de códigos con ZXing | Accepted |
+| [ADR-020](adr/ADR-020-pruebas-del-frontend-en-ci.md) | Pruebas del frontend con el runner de Node, ejecutadas en CI | Accepted |
 
 ---
 

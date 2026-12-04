@@ -32,5 +32,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Lint frontend
         run: pnpm lint
+      - name: Test frontend
+        run: pnpm test
       - name: Build frontend
         run: pnpm build
