@@ -17,6 +17,7 @@ public sealed class SaleServiceTests
     private readonly FakeInventoryRepository _inventory;
     private readonly FakeSaleRepository _sales;
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly FakePushNotifier _notifier = new();
     private readonly SaleService _service;
     private readonly Guid _shiftId = Guid.NewGuid();
 
@@ -25,7 +26,7 @@ public sealed class SaleServiceTests
         // One log for every repository, to check the order of locks and writes
         _inventory = new FakeInventoryRepository { Log = _cash.Calls };
         _sales = new FakeSaleRepository(_cash.Calls);
-        _service = new SaleService(_sales, _cash, _inventory, _unitOfWork, NullLogger<SaleService>.Instance);
+        _service = new SaleService(_sales, _cash, _inventory, _unitOfWork, _notifier, NullLogger<SaleService>.Instance);
 
         _cash.OpenShift = FakeCashRepository.Detail(_shiftId);
         _cash.Shifts[_shiftId] = new LockedCashShift(9, 100m, false, 0m);
@@ -136,6 +137,42 @@ public sealed class SaleServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(0, Assert.Single(_inventory.Created).NewStock);
+    }
+
+    [Fact]
+    public async Task Register_ThatLeavesProductsAtZero_NotifiesTheAdministratorsOnce()
+    {
+        _inventory.AddProduct(1, 2);
+        _inventory.AddProduct(2, 5);
+        _inventory.AddProduct(3, 1);
+
+        await RegisterAsync(40m, 40m, (1, 2), (2, 1), (3, 1));
+
+        var notification = Assert.Single(_notifier.Sent);
+        Assert.Equal(("Productos agotados", "/productos"), (notification.Title, notification.Url));
+        Assert.Equal("Producto 1, Producto 3 se quedaron sin existencias con la venta V-00000001.", notification.Body);
+    }
+
+    [Fact]
+    public async Task Register_ThatLeavesOneProductAtZero_NamesIt()
+    {
+        _inventory.AddProduct(1, 1);
+
+        await RegisterAsync(10m, 10m, (1, 1));
+
+        Assert.Equal(("Producto agotado", "Producto 1 se quedó sin existencias con la venta V-00000001."),
+            (Assert.Single(_notifier.Sent).Title, _notifier.Sent[0].Body));
+    }
+
+    [Fact]
+    public async Task Register_ThatLeavesStock_OrThatFails_NotifiesNobody()
+    {
+        _inventory.AddProduct(1, 2);
+
+        await RegisterAsync(10m, 10m, (1, 1));
+        await RegisterAsync(20m, 19m, (1, 2));
+
+        Assert.Empty(_notifier.Sent);
     }
 
     [Fact]
