@@ -30,6 +30,8 @@ public class InventoryRepository : IInventoryRepository
         {
             products.Add(new LockedProductStock(
                 reader.GetInt32(reader.GetOrdinal("id")),
+                reader.GetString(reader.GetOrdinal("name")),
+                reader.GetDecimal(reader.GetOrdinal("unit_price")),
                 reader.GetInt32(reader.GetOrdinal("stock_quantity")),
                 reader.GetBoolean(reader.GetOrdinal("is_active"))
             ));
@@ -57,7 +59,7 @@ public class InventoryRepository : IInventoryRepository
             connection, _dbSession.Transaction);
         command.Parameters.AddWithValue("product_id", movement.ProductId);
         command.Parameters.AddWithValue("user_id", movement.UserId);
-        command.Parameters.Add(new NpgsqlParameter<Guid?>("sale_id", null));
+        command.Parameters.Add(new NpgsqlParameter<Guid?>("sale_id", movement.SaleId));
         command.Parameters.AddWithValue("movement_type", (short)movement.Type);
         command.Parameters.AddWithValue("previous_stock", movement.PreviousStock);
         command.Parameters.AddWithValue("new_stock", movement.NewStock);
