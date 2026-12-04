@@ -174,12 +174,7 @@ function Workspace() {
               element={<DashboardPage store={store} navigate={navigate} />}
             />
             <Route path="productos" element={<ProductsPage />} />
-            <Route
-              path="ventas"
-              element={
-                <SalesPage store={store} onOpenCash={() => navigate("caja")} />
-              }
-            />
+            <Route path="ventas" element={<SalesPage />} />
             <Route
               path="caja"
               element={
