@@ -41,10 +41,9 @@ Quedan fuera conectar las demás pantallas a la API (siguen con datos ficticios)
 - Al cerrar sesión no se puede regresar a las pantallas protegidas sin iniciar sesión de nuevo.
 - Ningún token queda en `localStorage` ni `sessionStorage`.
 
-## Por decidir
+## Decidido
 
-- Coordinar la renovación entre pestañas con `navigator.locks`. La sección 11 dice hoy que no habrá coordinación; adoptarlo requiere cambiarla.
-- Avisar el cierre de sesión a las demás pestañas con `BroadcastChannel`.
+- No se coordinará la renovación entre pestañas con `navigator.locks`; basta con el reintento.
 
 ## Cómo comprobar que está listo
 

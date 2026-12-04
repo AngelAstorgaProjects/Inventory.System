@@ -25,11 +25,12 @@ La API entrega un access token JWT y un refresh token en una cookie `HttpOnly` (
 * Cada pestaña y cada recarga hacen una renovación.
 * Una cookie inválida permanece hasta vencer, reemplazarse o cerrar sesión; la API siempre la rechaza.
 * La memoria no elimina el riesgo de XSS: un script activo puede hacer peticiones como el usuario.
-* La API ya cumple esta decisión; el frontend está pendiente de implementar.
+* El cierre de sesión se avisa a las demás pestañas con `BroadcastChannel`.
+* La API y el frontend cumplen esta decisión.
 
 ## Pendiente de decidir
 
-Coordinar las pestañas con `navigator.locks` o avisar el cierre de sesión con `BroadcastChannel`. La [sección 11](../project-documentation.md#11-seguridad) establece hoy que no hay coordinación entre pestañas.
+Coordinar las renovaciones entre pestañas con `navigator.locks`. La [sección 11](../project-documentation.md#11-seguridad) establece hoy que no se coordinan.
 
 ## Criterios para reconsiderar la decisión
 
