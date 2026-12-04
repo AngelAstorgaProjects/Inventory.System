@@ -2,3 +2,7 @@
 [environments.local]
 user = "postgres"
 password = "REPLACE_WITH_YOUR_PASSWORD"
+
+[environments.test]
+user = "postgres"
+password = "<your-password>"

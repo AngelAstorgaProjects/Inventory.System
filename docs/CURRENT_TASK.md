@@ -1,41 +1,53 @@
-# Completar el esquema de tablas de PostgreSQL
+# Implementar el inicio de sesión en el frontend, conectado a la API
 
 ## Objetivo y alcance
 
-Completar en una sola etapa el esquema relacional de todos los módulos de EasySell definidos en el [modelo de datos](project-documentation.md#8-modelo-de-datos). El alcance incluye tablas, columnas, tipos, relaciones, restricciones e índices que respalden las consultas previstas. Las funciones SQL y la integración con la API y React se realizan en las etapas siguientes.
+Reemplazar el acceso de demostración por un inicio de sesión real contra la API ([RF-001](project-documentation.md#rf-001-----inicio-de-sesión), [RF-002](project-documentation.md#rf-002-----cierre-de-sesión) y [CU-001](project-documentation.md#cu-001--iniciar-sesión)): pantalla de login, cliente HTTP con renovación de tokens, sesión, rutas protegidas y cierre de sesión.
+
+Quedan fuera conectar las demás pantallas a la API (siguen con datos ficticios), la gestión de usuarios (RF-003 a RF-006) y cambios al backend de autenticación.
 
 ## Punto de partida
 
-| Migraciones presentes en el repositorio | Diseño pendiente de reflejar en las migraciones |
+| Presente en el repositorio | Pendiente |
 | --- | --- |
-| `users`, `products`, `sales`, `sale_items` y `stock_movements`. | `user_sessions`, `cash_shifts`, `cash_closings`, `report_schedules` y la clave foránea `sales.cash_shift_id → cash_shifts.id`. |
+| API con `POST /api/auth/login`, `/refresh` y `/logout`, con pruebas. React 19 y Ant Design. Rutas manejadas con `location.hash`. | El acceso es un modal de demostración en `InventoryApp.tsx` que elige un usuario ficticio. No hay cliente HTTP, sesión, rutas protegidas ni proxy. |
 
-Revisar también las tablas existentes contra el modelo documentado. Para modificar una migración ya aplicada, agregar una nueva migración versionada de acuerdo con la [guía de Flyway](../Inventory.System.Database/README.md).
+## Decisiones de diseño para esta tarea
+
+- **Dependencias:** solo se agrega `react-router`. El cliente HTTP es `fetch` con un wrapper propio (`apiFetch`), la sesión usa Context de React y el formulario usa `Form` de Ant Design.
+- **Access token en memoria.** No se guarda en `localStorage` ni `sessionStorage`. El refresh token viaja en la cookie `HttpOnly` que pone la API.
+- **`apiFetch`** agrega `Authorization: Bearer`. Ante un `401` (excepto en el login) renueva una vez y reintenta la petición. Las renovaciones simultáneas de una misma pestaña comparten una sola llamada.
+- **Renovación:** envía el encabezado `X-CSRF-Protection` ([ADR-008](adr/ADR-008-proteccion-csrf-refresh.md)). Si responde `401`, se reintenta una vez tras una espera breve, porque otra pestaña pudo rotar el token ([sección 11](project-documentation.md#11-seguridad)). Si vuelve a fallar, se limpia la sesión y se muestra el login. Un `429` o un `500` no cierran la sesión.
+- **Al cargar o recargar** se llama a `/refresh`, que devuelve el access token, el identificador, el nombre, el apellido y el rol.
+- **Rutas:** `RequireAuth` muestra un indicador de carga mientras se recupera la sesión y envía al login si no la hay. El rol puede ocultar menús y bloquear rutas; la autorización real la hace la API. Las vistas actuales son un prototipo y su uso del rol puede cambiar.
+- **Cierre de sesión:** llama a `/logout` y descarta el access token local.
+- **Desarrollo:** proxy de Vite para `/api` hacia `https://localhost:7224`, de modo que la cookie `SameSite=Strict` viaje en el mismo origen.
 
 ## Reglas y convenciones
 
-Usar como referencia las [reglas de negocio](project-documentation.md#5-reglas-de-negocio) y el [modelo de datos completo](project-documentation.md#8-modelo-de-datos). Aplicar en el esquema las reglas que PostgreSQL puede garantizar con claves y restricciones. Las reglas que dependen de ejecutar un caso de uso se comprueban al implementar ese flujo.
-
-- Generar los archivos con `tools/new-sql.sh` desde `Inventory.System.Database`. Por ejemplo, `bash tools/new-sql.sh migration cash_shifts --operation create`.
-- Guardar las migraciones en `migrations/V<timestamp_UTC>__<operation>_<name>.sql`. Usar nombres descriptivos en minúsculas con guiones bajos y la operación correspondiente (`create`, `alter`, `delete` para `DROP`, o `insert`).
-- Conservar el encabezado generado en inglés con `Path`, `Author` y `Created at`. Los cambios a migraciones ya aplicadas se registran en un archivo nuevo.
+- Organización por funcionalidad y acción: `features/auth/login/` (`LoginPage`, `LoginForm`). Un componente pasa a `shared` cuando una segunda pantalla lo usa.
+- El formulario valida usuario (obligatorio, máximo 50 caracteres) y contraseña (obligatoria, máximo 128), igual que la API.
+- La API usa los roles `Administrator` y `Clerk`; la demo usa `Administrador` y `Vendedor`. Mientras las demás pantallas sigan con datos ficticios, se convierte entre ambos en un solo lugar.
 
 ## Criterios de aceptación
 
-- Flyway crea el esquema completo en una base vacía y aplica las migraciones pendientes sobre una base con el esquema anterior. La actualización conserva los datos existentes.
-- Todas las tablas del modelo están representadas y sus claves, tipos y relaciones coinciden con el diseño acordado. Si existen ventas previas a la relación con caja, el tratamiento de esas filas queda definido y probado.
-- Se puede abrir un turno sin ventas y asociarle varias ventas. Cada venta nueva requiere el identificador de un turno existente y el corte recupera las ventas del turno seleccionado.
-- PostgreSQL rechaza referencias inexistentes, folios duplicados, existencias negativas, cantidades de venta menores o iguales a cero y más de un cierre para el mismo turno. La apertura con monto inicial cero es válida.
-- La estructura resultante y el diagrama ER coinciden. Las reglas transaccionales de los casos de uso, como validar que el turno siga abierto al registrar una venta, se verifican al implementar los módulos.
+- Con credenciales válidas de un usuario activo se entra a la aplicación y se muestran su nombre y su rol.
+- Con credenciales incorrectas o un usuario desactivado se muestra el mismo mensaje, sin indicar cuál dato falló.
+- Mientras se envía el formulario, el botón muestra carga y no permite enviar dos veces. Un `429` o un error del servidor se informan sin perder lo escrito en el usuario.
+- Sin sesión, cualquier ruta lleva al login.
+- Al recargar la página con una sesión vigente, se sigue dentro.
+- Cuando el access token vence, la petición se renueva y se completa sin que el usuario lo note.
+- Cuando la sesión vence o se revoca, se vuelve al login.
+- Al cerrar sesión no se puede regresar a las pantallas protegidas sin iniciar sesión de nuevo.
+- Ningún token queda en `localStorage` ni `sessionStorage`.
 
-El [plan de implementación](IMPLEMENTATION_PLAN.md) define el orden de trabajo.
+## Por decidir
 
-## Ventas previas a la relación con caja
-
-Cuando se aplicó `V20261125030439587557__alter_sales_table_add_relation_with_cash_shifts.sql`, ningún ambiente tenía ventas registradas. Por eso la migración agrega `sales.cash_shift_id` como columna obligatoria sin asignar un turno a ventas anteriores. Se probó sobre una base con el esquema anterior: sin ventas, la actualización termina y conserva los datos existentes; con ventas, la migración falla y Flyway revierte el cambio sin perder datos.
+- Coordinar la renovación entre pestañas con `navigator.locks`. La sección 11 dice hoy que no habrá coordinación; adoptarlo requiere cambiarla.
+- Avisar el cierre de sesión a las demás pestañas con `BroadcastChannel`.
 
 ## Cómo comprobar que está listo
 
-1. En una base de prueba vacía, ejecutar `migrate`, `validate` e `info` con el wrapper de Flyway. Confirmar que los comandos terminan correctamente y que `info` no muestra migraciones pendientes.
-2. Comparar el catálogo de PostgreSQL con el modelo de datos. Revisar cada tabla, sus columnas y tipos, claves, restricciones e índices previstos.
-3. Ejecutar operaciones SQL válidas e inválidas para comprobar los criterios de aceptación. Repetir la migración sobre una base de prueba con el esquema anterior y datos representativos para verificar su conservación.
+1. `pnpm lint`, `pnpm build` y `pnpm test` terminan sin errores.
+2. Hay pruebas de `apiFetch`: renovación única ante varios `401`, reintento de la petición y cierre de sesión cuando la renovación falla.
+3. Con la API y la base locales, se verifica a mano cada criterio de aceptación.

@@ -12,6 +12,13 @@ url = "jdbc:postgresql://localhost:5432/inventory_system"
 user = "postgres"
 password = "postgres"
 
+# Database used by the backend tests, in GitHub Actions and locally.
+# Locally, override user and password in flyway.user.toml.
+[environments.test]
+url = "jdbc:postgresql://localhost:5432/inventory_system_test"
+user = "postgres"
+password = "postgres"
+
 [environments.production]
 url = "${env.PROD_DATABASE_URL}"
 user = "${env.PROD_DATABASE_USER}"
