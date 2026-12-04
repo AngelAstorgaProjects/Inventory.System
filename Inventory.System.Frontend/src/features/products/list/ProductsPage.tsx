@@ -22,8 +22,11 @@ import {
 } from "./config";
 import { ProductCard } from "./ProductCard";
 import { BarcodeScanButton } from "../../../shared/ui/molecules/BarcodeScanButton";
+import { AdjustmentFormModal } from "../../movements/form/AdjustmentFormModal";
+import { EntryFormModal } from "../../movements/form/EntryFormModal";
 
 type FormState = { product?: ProductListItem } | null;
+type StockFormState = { kind: "entry" | "adjustment"; product: ProductListItem } | null;
 
 export function ProductsPage() {
   const isAdmin = useIsAdmin();
@@ -34,6 +37,7 @@ export function ProductsPage() {
   const [form, setForm] = useState<FormState>(null);
   const [detailId, setDetailId] = useState<number | null>(null);
   const [scannedCode, setScannedCode] = useState<string>();
+  const [stockForm, setStockForm] = useState<StockFormState>(null);
 
   function changeStatus(product: ProductListItem) {
     const run = () =>
@@ -67,7 +71,14 @@ export function ProductsPage() {
     onDetail: (product) => setDetailId(product.id),
     onEdit: (product) => setForm({ product }),
     onChangeStatus: changeStatus,
+    onEntry: (product) => setStockForm({ kind: "entry", product }),
+    onAdjust: (product) => setStockForm({ kind: "adjustment", product }),
   });
+
+  function stockSaved() {
+    reload();
+    setStockForm(null);
+  }
 
   return (
     <>
@@ -102,6 +113,7 @@ export function ProductsPage() {
               onChange={(isActive) => updateFilters({ isActive })}
             />
           ),
+          onClearFilters: () => updateFilters({ isActive: initialProductFilters.isActive }),
         }}
         table={{
           data,
@@ -138,6 +150,12 @@ export function ProductsPage() {
           onSaved={saved}
           onClose={() => setForm(null)}
         />
+      )}
+      {stockForm?.kind === "entry" && (
+        <EntryFormModal product={stockForm.product} onSaved={stockSaved} onClose={() => setStockForm(null)} />
+      )}
+      {stockForm?.kind === "adjustment" && (
+        <AdjustmentFormModal product={stockForm.product} onSaved={stockSaved} onClose={() => setStockForm(null)} />
       )}
       {detailId !== null && (
         <ProductDetailModal

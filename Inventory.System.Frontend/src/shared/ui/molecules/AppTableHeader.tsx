@@ -9,6 +9,8 @@ export type AppTableHeaderProps = {
   searchValue?: string;
   searchPlaceholder?: string;
   filters?: ReactNode;
+  // Shows "Limpiar filtros" under the filters; search and order are kept
+  onClearFilters?: () => void;
   actions?: ReactNode;
   searchActions?: ReactNode;
 };
@@ -19,6 +21,7 @@ export function AppTableHeader({
   searchValue,
   searchPlaceholder,
   filters,
+  onClearFilters,
   actions,
   searchActions,
 }: AppTableHeaderProps) {
@@ -38,7 +41,22 @@ export function AppTableHeader({
           {searchActions}
           {filters && (
             <div className="toolbar-end">
-              <Popover title="Filtros" trigger="click" content={filters}>
+              <Popover
+                title="Filtros"
+                trigger="click"
+                content={
+                  <>
+                    {filters}
+                    {onClearFilters && (
+                      <div className="filters-clear">
+                        <Button type="link" onClick={onClearFilters}>
+                          Limpiar filtros
+                        </Button>
+                      </div>
+                    )}
+                  </>
+                }
+              >
                 <Button>Filtros</Button>
               </Popover>
             </div>

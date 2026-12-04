@@ -31,6 +31,8 @@ type ProductRowHandlers = {
   onDetail: (product: ProductListItem) => void;
   onEdit: (product: ProductListItem) => void;
   onChangeStatus: (product: ProductListItem) => void;
+  onEntry: (product: ProductListItem) => void;
+  onAdjust: (product: ProductListItem) => void;
 };
 
 export function productRowActions({
@@ -38,6 +40,8 @@ export function productRowActions({
   onDetail,
   onEdit,
   onChangeStatus,
+  onEntry,
+  onAdjust,
 }: ProductRowHandlers): RowAction<ProductListItem>[] {
   const detail: RowAction<ProductListItem> = {
     key: "detail",
@@ -53,6 +57,9 @@ export function productRowActions({
       label: "Editar", 
       onClick: onEdit 
     },
+    // The API rejects stock changes of inactive products
+    { key: "entry", label: "Registrar entrada", hidden: (product) => !product.isActive, onClick: onEntry },
+    { key: "adjust", label: "Ajustar existencias", hidden: (product) => !product.isActive, onClick: onAdjust },
     {
       key: "status",
       label: productsList.statusAction,

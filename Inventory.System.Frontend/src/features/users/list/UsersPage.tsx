@@ -74,6 +74,7 @@ export function UsersPage() {
               <IsActiveFilter value={filters.isActive} onChange={(isActive) => updateFilters({ isActive })} />
             </>
           ),
+          onClearFilters: () => updateFilters({ role: initialUserFilters.role, isActive: initialUserFilters.isActive }),
         }}
         table={{
           data,
