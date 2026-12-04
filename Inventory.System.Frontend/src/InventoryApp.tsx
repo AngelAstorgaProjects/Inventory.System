@@ -176,7 +176,7 @@ function Workspace() {
             <Route
               path="caja"
               element={
-                <CashPage store={store} onSell={() => navigate("ventas")} />
+                <CashPage />
               }
             />
             <Route
