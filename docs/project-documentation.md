@@ -2204,6 +2204,7 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md) | Cambios de existencias en una transacción con bloqueo de fila | Accepted |
 | [ADR-023](adr/ADR-023-turno-de-caja-unico-y-bloqueo-del-turno.md) | Turno de caja único con bloqueo transaccional y bloqueo del turno al cerrar | Accepted |
 | [ADR-024](adr/ADR-024-venta-en-una-transaccion-y-folio-con-secuencia.md) | Venta en una transacción con bloqueo del turno y después de los productos; folio con secuencia | Accepted |
+| [ADR-025](adr/ADR-025-notificaciones-push-de-productos-agotados.md) | Notificaciones push de productos agotados a administradores, con un service worker solo para push | Accepted |
 
 ---
 
