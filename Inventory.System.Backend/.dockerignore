@@ -1,0 +1,10 @@
+# Build output and IDE files
+**/bin/
+**/obj/
+.vs/
+# Local settings can hold secrets: never copy them into the image
+**/appsettings*.json
+# Not needed to run the API
+Inventory.System.Tests/
+tools/
+*.md
