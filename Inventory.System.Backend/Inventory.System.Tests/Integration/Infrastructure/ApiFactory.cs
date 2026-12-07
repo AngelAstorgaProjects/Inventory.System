@@ -47,6 +47,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Push:Subject", "");
         builder.UseSetting("Push:PublicKey", "");
         builder.UseSetting("Push:PrivateKey", "");
+        // Never send telemetry from tests, whatever the local settings hold
+        builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
     }
 
     private static string ReadConnectionString()
