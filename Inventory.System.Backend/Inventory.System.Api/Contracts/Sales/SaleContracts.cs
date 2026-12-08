@@ -54,21 +54,8 @@ public record RegisterSaleRequest(
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (Id == Guid.Empty)
-        {
-            yield return new ValidationResult("La venta necesita un id.", [nameof(Id)]);
-        }
-
-        if (Items.Any(item => item is null))
-        {
-            yield return new ValidationResult("Cada producto necesita id y cantidad.", [nameof(Items)]);
-        }
-        else if (Items.Select(item => item.ProductId).Distinct().Count() != Items.Count)
-        {
-            yield return new ValidationResult("Un producto no puede repetirse en la misma venta.", [nameof(Items)]);
-        }
-
-        foreach (var error in CashAmount.Validate(ExpectedTotal, nameof(ExpectedTotal), "El total")
+        foreach (var error in SaleRules.Validate(Id, Items.Select(item => item?.ProductId))
+            .Concat(CashAmount.Validate(ExpectedTotal, nameof(ExpectedTotal), "El total"))
             .Concat(CashAmount.Validate(AmountReceived, nameof(AmountReceived), "El importe recibido")))
         {
             yield return error;
@@ -77,4 +64,61 @@ public record RegisterSaleRequest(
 
     public RegisterSaleCommand ToCommand() =>
         new(Id, Items.Select(item => new SaleLine(item.ProductId, item.Quantity)).ToList(), ExpectedTotal, AmountReceived);
+}
+
+public record OfflineSaleItemRequest(
+    [property: JsonRequired] int ProductId,
+    [property: JsonRequired][Range(StockMovement.QuantityMin, StockMovement.QuantityMax)] int Quantity,
+    [property: JsonRequired] decimal UnitPrice);
+
+// A sale charged without a connection. Devices keep these requests until they can send them, maybe after an update:
+// a change here must still accept the ones already saved.
+public record RegisterOfflineSaleRequest(
+    [property: JsonRequired] Guid Id,
+    [property: JsonRequired] Guid CashShiftId,
+    [property: JsonRequired] int SellerUserId,
+    [property: JsonRequired] DateTimeOffset SoldAt,
+    [Required, MinLength(1), MaxLength(Sale.MaxItems)] IReadOnlyList<OfflineSaleItemRequest> Items,
+    [property: JsonRequired] decimal AmountReceived) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        var lines = Items.Where(item => item is not null).ToList();
+        var prices = lines.SelectMany(line => CashAmount.Validate(line.UnitPrice, nameof(Items), "El precio")).ToList();
+        // An unlimited price could overflow the total
+        if (prices.Count > 0)
+        {
+            return prices;
+        }
+
+        return SaleRules.Validate(Id, Items.Select(item => item?.ProductId))
+            .Concat(CashAmount.Validate(lines.Sum(line => line.Quantity * line.UnitPrice), nameof(Items), "El total"))
+            .Concat(CashAmount.Validate(AmountReceived, nameof(AmountReceived), "El importe recibido"));
+    }
+
+    public RegisterOfflineSaleCommand ToCommand() =>
+        new(Id, CashShiftId, SellerUserId, SoldAt,
+            Items.Select(item => new OfflineSaleLine(item.ProductId, item.Quantity, item.UnitPrice)).ToList(), AmountReceived);
+}
+
+// Rules shared by the online and offline requests. A null product id is an item sent as null
+internal static class SaleRules
+{
+    public static IEnumerable<ValidationResult> Validate(Guid id, IEnumerable<int?> productIds)
+    {
+        if (id == Guid.Empty)
+        {
+            yield return new ValidationResult("La venta necesita un id.", ["Id"]);
+        }
+
+        var ids = productIds.ToList();
+        if (ids.Contains(null))
+        {
+            yield return new ValidationResult("Cada producto necesita id y cantidad.", ["Items"]);
+        }
+        else if (ids.Distinct().Count() != ids.Count)
+        {
+            yield return new ValidationResult("Un producto no puede repetirse en la misma venta.", ["Items"]);
+        }
+    }
 }

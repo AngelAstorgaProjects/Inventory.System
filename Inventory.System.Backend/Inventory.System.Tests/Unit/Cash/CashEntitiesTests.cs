@@ -65,7 +65,7 @@ public sealed class CashEntitiesTests
     [Fact]
     public void OpenShiftDetail_HasExpectedCash_ButNoDifferenceOrResult()
     {
-        var shift = new CashShiftDetail(Guid.NewGuid(), 1, "Ana", 100m, DateTimeOffset.UtcNow, 2, 50m, null, null, null);
+        var shift = new CashShiftDetail(Guid.NewGuid(), 1, "Ana", 100m, DateTimeOffset.UtcNow, 2, 50m, null, null, null, 0, 0m);
 
         Assert.Equal(150m, shift.ExpectedCash);
         Assert.Null(shift.Difference);
@@ -75,7 +75,7 @@ public sealed class CashEntitiesTests
     [Fact]
     public void ClosedShiftDetail_DerivesDifferenceAndResult()
     {
-        var shift = new CashShiftDetail(Guid.NewGuid(), 1, "Ana", 100m, DateTimeOffset.UtcNow, 2, 50m, 140m, "Ana", DateTimeOffset.UtcNow);
+        var shift = new CashShiftDetail(Guid.NewGuid(), 1, "Ana", 100m, DateTimeOffset.UtcNow, 2, 50m, 140m, "Ana", DateTimeOffset.UtcNow, 0, 0m);
 
         Assert.Equal((-10m, CashClosingResult.Shortage), (shift.Difference, shift.Result));
     }

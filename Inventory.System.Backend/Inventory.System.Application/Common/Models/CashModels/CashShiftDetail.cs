@@ -16,7 +16,10 @@ public record CashShiftDetail(
     decimal CashSalesTotal,
     decimal? CountedCash,
     string? ClosedByFullName,
-    DateTimeOffset? ClosedAt)
+    DateTimeOffset? ClosedAt,
+    // Sales made offline that arrived after the closing. They are also in SalesCount and CashSalesTotal
+    int LateSalesCount,
+    decimal LateSalesTotal)
 {
     public CashShiftStatus Status => ClosedAt is null ? CashShiftStatus.Open : CashShiftStatus.Closed;
 

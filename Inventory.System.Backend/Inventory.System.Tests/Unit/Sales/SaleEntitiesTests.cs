@@ -95,4 +95,22 @@ public sealed class SaleEntitiesTests
     {
         Assert.Throws<ArgumentException>(() => new Sale(Guid.Empty, 1, ShiftId, [new SaleItem(1, 1, 10m)], 10m));
     }
+
+    // Shift from 08:00 to 16:00; hours of the same day
+    [Theory]
+    [InlineData(10, 16, 10, false)]
+    [InlineData(8, 16, 8, false)]
+    [InlineData(16, 16, 16, false)]
+    [InlineData(7, 16, 8, true)]
+    [InlineData(17, 16, 16, true)]
+    // Still open, and now is 20:00
+    [InlineData(17, null, 17, false)]
+    [InlineData(21, null, 20, true)]
+    public void FitToShift_MovesAnImpossibleTimeToTheClosestLimit(int soldAt, int? closedAt, int expected, bool adjusted)
+    {
+        static DateTimeOffset At(int hour) => new(2026, 12, 8, hour, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal((At(expected), adjusted),
+            OfflineSaleInfo.FitToShift(At(soldAt), At(8), closedAt is { } hour ? At(hour) : null, At(20)));
+    }
 }

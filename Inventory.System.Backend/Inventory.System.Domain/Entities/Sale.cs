@@ -17,9 +17,12 @@ public class Sale
     public IReadOnlyList<SaleItem> Items { get; }
     public decimal Total { get; }
     public decimal AmountReceived { get; }
+    // Null when the sale was registered while charging
+    public OfflineSaleInfo? Offline { get; }
     public decimal Change => AmountReceived - Total;
 
-    public Sale(Guid id, int userId, Guid cashShiftId, IReadOnlyList<SaleItem> items, decimal amountReceived)
+    public Sale(Guid id, int userId, Guid cashShiftId, IReadOnlyList<SaleItem> items, decimal amountReceived,
+        OfflineSaleInfo? offline = null)
     {
         if (id == Guid.Empty)
             throw new ArgumentException("A sale needs an id.", nameof(id));
@@ -44,6 +47,7 @@ public class Sale
         Items = items;
         Total = total;
         AmountReceived = amountReceived;
+        Offline = offline;
     }
 
     // RN-006: total = sum of quantity × price of each item

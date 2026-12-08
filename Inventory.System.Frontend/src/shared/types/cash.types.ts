@@ -29,6 +29,7 @@ export type CashShiftFilters = PaginationFilters & {
 
 // The open shift, the detail and each history row share this shape.
 // difference and result are null while the shift is open.
+// Late sales were made offline and arrived after the closing; they are also in salesCount and cashSalesTotal.
 export type CashShift = {
   id: string;
   openedByUserId: number;
@@ -40,6 +41,8 @@ export type CashShift = {
   countedCash: number | null;
   closedByFullName: string | null;
   closedAt: string | null;
+  lateSalesCount: number;
+  lateSalesTotal: number;
   status: CashShiftStatus;
   expectedCash: number;
   difference: number | null;

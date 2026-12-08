@@ -2,7 +2,10 @@
 -- Author: AngelAstorga08
 -- Created at: 2026-12-04T19:05:59Z
 
-CREATE OR REPLACE FUNCTION get_paginated_sales(
+-- The return type changed (marks of the sales made offline); CREATE OR REPLACE cannot change it
+DROP FUNCTION IF EXISTS get_paginated_sales(INT, INT, TEXT, INT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT);
+
+CREATE FUNCTION get_paginated_sales(
     p_page INT,
     p_page_size INT,
     p_search TEXT,
@@ -21,6 +24,11 @@ RETURNS TABLE
     item_count BIGINT,
     total_amount NUMERIC(10, 2),
     created_at TIMESTAMP WITH TIME ZONE,
+    synced_at TIMESTAMP WITH TIME ZONE,
+    is_late BOOLEAN,
+    has_price_change BOOLEAN,
+    has_inactive_product BOOLEAN,
+    sold_at_adjusted BOOLEAN,
     total_count BIGINT
 )
 LANGUAGE plpgsql
@@ -37,9 +45,15 @@ BEGIN
         (SELECT COALESCE(SUM(si.quantity), 0) FROM sale_items si WHERE si.sale_id = s.id)::BIGINT AS item_count,
         s.total_amount,
         s.created_at,
+        s.synced_at,
+        COALESCE(s.synced_at > c.closed_at, FALSE) AS is_late,
+        EXISTS (SELECT 1 FROM sale_items si WHERE si.sale_id = s.id AND si.catalog_price <> si.price) AS has_price_change,
+        s.has_inactive_product,
+        s.sold_at_adjusted,
         COUNT(*) OVER() AS total_count
     FROM sales s
     JOIN users u ON u.id = s.user_id
+    LEFT JOIN cash_closings c ON c.cash_shift_id = s.cash_shift_id
     WHERE (p_search IS NULL OR s.sale_number ILIKE '%' || p_search || '%')
         AND (p_user_id IS NULL OR s.user_id = p_user_id)
         AND (p_from IS NULL OR s.created_at >= p_from)

@@ -1,6 +1,7 @@
 import type { TableColumnsType } from "antd";
 import { dateTime, money } from "../../../shared/format";
 import { SaleOrderBy, type SaleFilters, type SaleListItem } from "../../../shared/types/sale.types";
+import { SaleMarks } from "../SaleMarks";
 import type { RowAction } from "../../../shared/ui/molecules/RowActionsMenu";
 
 export const salesList = {
@@ -23,7 +24,17 @@ export const initialSaleFilters: SaleFilters = {
 };
 
 export const saleColumns: TableColumnsType<SaleListItem> = [
-  { title: "Folio", dataIndex: "saleNumber", width: 140, render: (saleNumber: string) => <strong>{saleNumber}</strong> },
+  {
+    title: "Folio",
+    dataIndex: "saleNumber",
+    width: 180,
+    render: (saleNumber: string, sale) => (
+      <>
+        <strong>{saleNumber}</strong>
+        <SaleMarks sale={sale} />
+      </>
+    ),
+  },
   { title: "Fecha", key: SaleOrderBy.CreatedAt, dataIndex: "createdAt", width: 180, sorter: true, render: dateTime },
   { title: "Registró", dataIndex: "userFullName" },
   { title: "Artículos", dataIndex: "itemCount", align: "center", width: 110 },

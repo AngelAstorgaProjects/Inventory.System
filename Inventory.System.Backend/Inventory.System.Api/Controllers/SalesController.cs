@@ -34,6 +34,18 @@ public class SalesController : ControllerBase
         return CreatedAtAction(nameof(GetSaleById), new { id = result.Value!.Id }, result.Value);
     }
 
+    [HttpPost("offline")]
+    public async Task<IActionResult> RegisterOfflineSale([FromBody] RegisterOfflineSaleRequest request)
+    {
+        var result = await _saleService.RegisterOfflineSaleAsync(request.ToCommand(), CurrentUserId, User.IsInRole(nameof(UserRole.Administrator)));
+        if (!result.IsSuccess)
+        {
+            return result.Error!.ToProblem();
+        }
+
+        return CreatedAtAction(nameof(GetSaleById), new { id = result.Value!.Id }, result.Value);
+    }
+
     [HttpGet]
     [Authorize(Roles = nameof(UserRole.Administrator))]
     public async Task<IActionResult> GetSales([FromQuery] GetSalesQuery query, CancellationToken ct)
