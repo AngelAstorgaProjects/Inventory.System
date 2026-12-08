@@ -2,7 +2,6 @@ import { Input } from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
 import type { ChangeEvent } from 'react'
 
-export { NoResults } from './ui/atoms/NoResults'
 export { PageHeading } from './ui/atoms/PageHeading'
 export { Title } from './ui/atoms/Title'
 export { Subtitle } from './ui/atoms/Subtitle'

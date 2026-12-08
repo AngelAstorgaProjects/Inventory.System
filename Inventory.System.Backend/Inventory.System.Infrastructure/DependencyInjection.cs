@@ -34,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<ICashRepository, CashRepository>();
         services.AddScoped<ISaleRepository, SaleRepository>();
         services.AddScoped<IPushSubscriptionRepository, PushSubscriptionRepository>();
+        services.AddScoped<IDashboardRepository, DashboardRepository>();
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))

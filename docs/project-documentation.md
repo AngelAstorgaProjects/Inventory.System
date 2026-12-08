@@ -58,6 +58,8 @@ El sistema contemplará:
 - Registro de conteos físicos para detectar discrepancias entre las
   existencias reales y las registradas, y consulta de los movimientos de
   los productos que no coincidan.
+- Resumen de ventas, existencias bajas y estado de la caja en la pantalla
+  de inicio.
 - Generación manual y programada de reportes básicos de ventas e
   inventario.
 - Consulta de cortes de caja con el resumen del dinero total vendido y
@@ -756,6 +758,37 @@ Usuario administrador.
   pendientes.
 - Guardar un conteo no deberá modificar las existencias. Un conteo guardado
   no podrá editarse ni eliminarse.
+
+---
+
+### RF-026 --- Consultar el resumen del negocio
+
+**Descripción:**
+
+El sistema deberá mostrar al administrador, en la pantalla de inicio, un
+resumen de las ventas recientes, los productos con existencias bajas y el
+estado de la caja.
+
+**Actor:**
+
+Usuario administrador.
+
+**Criterios de aceptación:**
+
+- El sistema deberá mostrar el importe y el número de ventas de hoy, y el
+  importe vendido ayer.
+- El sistema deberá mostrar el importe vendido en cada uno de los últimos
+  7 días, incluido hoy, y su total. Un día sin ventas deberá aparecer con
+  $0.00.
+- Cada día deberá comenzar y terminar según la hora local del usuario.
+- El sistema deberá mostrar cuántos productos hay en el catálogo, cuántos
+  están activos y cuántos activos tienen 5 unidades o menos.
+- El sistema deberá listar hasta 8 productos con existencias bajas, primero
+  los que tengan menos, e indicar cuántos más hay. La lista es solo
+  informativa.
+- El sistema deberá mostrar si hay un turno de caja abierto, quién lo abrió
+  y cuándo.
+- Un encargado no deberá tener acceso al resumen.
 
 ---
 
@@ -2025,9 +2058,7 @@ Las decisiones que requieran justificar alternativas y consecuencias se document
 
 ### 9.5 Diagrama de arquitectura
 
-Los diagramas C4 representan la arquitectura propuesta. El prototipo del
-frontend guarda los datos en `localStorage` y la integración con la API y
-PostgreSQL está pendiente. Cada vista cuenta con una leyenda en
+Los diagramas C4 representan la arquitectura propuesta. Cada vista cuenta con una leyenda en
 [`docs/architecture/`](architecture/).
 
 #### Contexto del sistema
