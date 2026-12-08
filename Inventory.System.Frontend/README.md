@@ -28,6 +28,6 @@ Data is simulated in React state and resets on page reload. There is no API inte
 
 ## Visual style
 
-The shared Ant Design theme is configured in `src/App.tsx`: royal blue (`#2452d6`), white surfaces, subtle blue-to-white gradients, soft borders, and 8 px control radii. Page styles are in `src/App.css`; base styles are in `src/index.css`.
+Every color is defined in `src/theme.ts`: royal blue (`#244bc3`), white surfaces, soft borders, and 8 px control radii. The Ant Design theme and the stylesheets both take their colors from it, the stylesheets as variables such as `var(--color-primary)`. `index.html` and `public/manifest.webmanifest` repeat the primary and background colors, and a test checks that they match. Page styles are in `src/App.css`; base styles are in `src/index.css`.
 
 Product components and mock data are in `src/features/products/`.

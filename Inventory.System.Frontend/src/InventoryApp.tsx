@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, App, Avatar, Button, Drawer, Dropdown, Menu } from "antd";
+import { App, Avatar, Button, Drawer, Dropdown, Menu } from "antd";
 import {
   Link,
   Navigate,
@@ -23,6 +23,7 @@ import {
   WalletOutlined,
 } from "@ant-design/icons";
 import { useInventory } from "./data/useInventory";
+import { colors } from "./theme";
 import { LoginPage } from "./features/auth/login/LoginPage";
 import { ProductsPage } from "./features/products/list/ProductsPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
@@ -91,7 +92,6 @@ function Workspace() {
       <div className="sidebar-caption">MI NEGOCIO</div>
       {menu}
       <div className="sidebar-note">
-        <span className="demo-dot" /> Datos de demostración
         <p>Tu inventario, siempre a mano.</p>
       </div>
     </>
@@ -164,7 +164,7 @@ function Workspace() {
             <Button type="text" className="profile-button">
               <Avatar
                 size={32}
-                style={{ background: "#edf2ff", color: "#2452d6" }}
+                style={{ background: colors.primarySoft, color: colors.primary }}
               >
                 {store.user.name.charAt(0)}
               </Avatar>
@@ -176,14 +176,6 @@ function Workspace() {
           </Dropdown>
         </header>
         <main className="main-content">
-          {store.storageWarning && (
-            <Alert
-              className="storage-alert"
-              type="warning"
-              title={store.storageWarning}
-              showIcon
-            />
-          )}
           <Routes>
             <Route
               path="inicio"
@@ -205,12 +197,6 @@ function Workspace() {
             <Route path="discrepancias" element={<DiscrepanciesPage key={location.key} />} />
             <Route path="usuarios" element={<UsersPage />} />
           </Routes>
-          <footer className="page-footer">
-            <span>
-              <span className="demo-dot" /> Demostración interactiva
-            </span>
-            <span>Datos guardados en este navegador</span>
-          </footer>
         </main>
       </div>
       <Drawer
