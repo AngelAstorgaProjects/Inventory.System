@@ -40,12 +40,13 @@ public sealed class ReportCalendarTests
     public void PendingPeriod_CoversEveryCompletePeriodNotSent(ReportFrequency frequency, string nextRunAt, string now, string from, string to) =>
         Assert.Equal((Local(from), Local(to)), ReportCalendar.PendingPeriod(frequency, Mexico, Local(nextRunAt), Local(now)));
 
-    // Havana changes the clock at midnight: one day starts at 01:00 and another has 00:00 twice
+    // Havana changes the clock at midnight: one day starts at 01:00 and another has 00:00 twice.
+    // A past year, because governments change future rules and each system updates its time zone data at its own pace.
     [Fact]
     public void Daily_WhenMidnightIsSkippedOrRepeated_LeavesNoGaps()
     {
         var havana = TimeZoneInfo.FindSystemTimeZoneById("America/Havana");
-        var run = ReportCalendar.NextRun(ReportFrequency.Daily, havana, DateTimeOffset.Parse("2026-01-01T12:00Z"));
+        var run = ReportCalendar.NextRun(ReportFrequency.Daily, havana, DateTimeOffset.Parse("2025-01-01T12:00Z"));
         var lengths = new HashSet<double>();
 
         for (var i = 0; i < 400; i++)
