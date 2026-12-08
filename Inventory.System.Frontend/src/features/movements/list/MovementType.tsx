@@ -5,6 +5,7 @@ const typeTones: Record<StockMovementType, string> = {
   Entry: "positive",
   Adjustment: "adjustment",
   Sale: "",
+  Resolution: "adjustment",
 } as Record<StockMovementType, string>;
 
 export function MovementType({ type }: { type: StockMovementType }) {

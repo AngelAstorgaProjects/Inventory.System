@@ -1,7 +1,6 @@
 import { apiRequest, jsonBody, toQueryString } from "../../shared/api/apiRequest.ts";
 import type {
   AdjustStockRequest,
-  CreatedStockMovementResponse,
   CreatedStockMovementsResponse,
   RegisterEntryRequest,
   StockMovementDetail,
@@ -33,5 +32,5 @@ export function registerEntry(entry: RegisterEntryRequest) {
 }
 
 export function adjustStock(adjustment: AdjustStockRequest) {
-  return apiRequest<CreatedStockMovementResponse>(`${inventory}/adjustments`, jsonBody("POST", adjustment));
+  return apiRequest<CreatedStockMovementsResponse>(`${inventory}/adjustments`, jsonBody("POST", adjustment));
 }

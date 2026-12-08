@@ -1,20 +1,19 @@
 import type { Rule } from "antd/es/form";
-import type { RegisterEntryRequest } from "../../../shared/types/inventory.types";
+import type { AdjustStockRequest, RegisterEntryRequest } from "../../../shared/types/inventory.types";
 import type { ProductListItem } from "../../../shared/types/product.types";
 
 // Same limits as the StockMovement entity in the API.
 export const quantityMin = 1;
 export const quantityMax = 9_999_999;
 export const reasonMaxLength = 500;
-export const entryMaxLines = 100;
-
-export const productInactiveCode = "inventory.product_inactive";
-export const adjustmentWithoutChangeCode = "inventory.adjustment_without_change";
+export const maxLines = 100;
 
 // productName is only shown in the form; it is not sent.
 export type EntryFormLine = { productId: number; productName: string; quantity: number };
 export type EntryFormValues = { lines: EntryFormLine[]; reason?: string };
-export type AdjustmentFormValues = { productId: number; actualStock: number; reason: string };
+// recordedStock is only shown and compared in the form; actualStock is empty until it is typed.
+export type AdjustmentFormLine = { productId: number; productName: string; recordedStock: number; actualStock?: number };
+export type AdjustmentFormValues = { lines: AdjustmentFormLine[]; reason: string };
 
 // A product already in the entry gets one more unit instead of a second line.
 export function addEntryLine(lines: EntryFormLine[] = [], product: Pick<ProductListItem, "id" | "name">): EntryFormLine[] {
@@ -29,19 +28,33 @@ export function toEntryRequest({ lines, reason }: EntryFormValues): RegisterEntr
   return request;
 }
 
+// A product already in the adjustment keeps its line and what was typed in it.
+export function addAdjustmentLine(
+  lines: AdjustmentFormLine[] = [],
+  product: Pick<ProductListItem, "id" | "name" | "stockQuantity">,
+): AdjustmentFormLine[] {
+  if (lines.some((line) => line.productId === product.id)) return lines;
+  return [...lines, { productId: product.id, productName: product.name, recordedStock: product.stockQuantity }];
+}
+
+// The form rules require every actualStock before this runs
+export function toAdjustmentRequest({ lines, reason }: AdjustmentFormValues): AdjustStockRequest {
+  return { lines: lines.map(({ productId, actualStock }) => ({ productId, actualStock: actualStock! })), reason };
+}
+
 const reasonLength: Rule = { max: reasonMaxLength, message: `El motivo admite máximo ${reasonMaxLength} caracteres.` };
 
 // Form.List takes only validator rules
-export const entryLinesRules = [
+export const linesRules = [
   {
-    validator: async (_: unknown, lines?: EntryFormLine[]) => {
+    validator: async (_: unknown, lines?: unknown[]) => {
       if (!lines?.length) throw new Error("Agrega al menos un producto.");
-      if (lines.length > entryMaxLines) throw new Error(`Una entrada admite máximo ${entryMaxLines} productos.`);
+      if (lines.length > maxLines) throw new Error(`Se admiten máximo ${maxLines} productos a la vez.`);
     },
   },
 ];
 
-export const movementFormRules: Record<"quantity" | "entryReason" | "productId" | "actualStock" | "adjustmentReason", Rule[]> = {
+export const movementFormRules: Record<"quantity" | "entryReason" | "actualStock" | "adjustmentReason", Rule[]> = {
   quantity: [
     { required: true, message: "Escribe la cantidad." },
     {
@@ -52,7 +65,6 @@ export const movementFormRules: Record<"quantity" | "entryReason" | "productId" 
     },
   ],
   entryReason: [reasonLength],
-  productId: [{ required: true, message: "Elige un producto." }],
   actualStock: [
     { required: true, message: "Escribe la cantidad real." },
     { type: "integer", min: 0, message: "La cantidad real debe ser un entero mayor o igual a cero." },

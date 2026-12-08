@@ -1,17 +1,17 @@
-import { useState } from "react";
 import { App, Form, Input, InputNumber } from "antd";
 import type { ProductListItem } from "../../../shared/types/product.types";
 import { AppFormModal } from "../../../shared/ui/organisms/AppFormModal";
 import { adjustStock } from "../inventoryApi";
 import {
-  adjustmentWithoutChangeCode,
+  addAdjustmentLine,
   movementFormRules,
   movementFormText,
-  productInactiveCode,
   reasonMaxLength,
+  toAdjustmentRequest,
+  type AdjustmentFormLine,
   type AdjustmentFormValues,
 } from "./config";
-import { ProductPicker } from "./ProductPicker";
+import { ProductLines } from "./ProductLines";
 
 type AdjustmentFormModalProps = {
   // Set when the adjustment starts from a row of the products list
@@ -22,11 +22,9 @@ type AdjustmentFormModalProps = {
 
 export function AdjustmentFormModal({ product, onSaved, onClose }: AdjustmentFormModalProps) {
   const { message } = App.useApp();
-  // The picked product, to show its recorded stock and check the actual one differs
-  const [picked, setPicked] = useState(product);
 
   async function save(values: AdjustmentFormValues) {
-    await adjustStock(values);
+    await adjustStock(toAdjustmentRequest(values));
     void message.success(movementFormText.adjusted);
     onSaved();
   }
@@ -35,34 +33,31 @@ export function AdjustmentFormModal({ product, onSaved, onClose }: AdjustmentFor
     <AppFormModal<AdjustmentFormValues>
       title={movementFormText.adjustmentTitle}
       submitText={movementFormText.adjustmentButton}
-      initialValues={product && { productId: product.id }}
-      fieldErrors={{ [productInactiveCode]: "productId", [adjustmentWithoutChangeCode]: "actualStock" }}
+      initialValues={{ lines: product ? addAdjustmentLine([], product) : [] }}
       onSubmit={save}
       onClose={onClose}
     >
-      <Form.Item
-        name="productId"
-        label="Producto"
-        rules={movementFormRules.productId}
-        extra={picked && movementFormText.recordedStock(picked.stockQuantity)}
+      <ProductLines<AdjustmentFormLine>
+        addLine={addAdjustmentLine}
+        note={(line) => movementFormText.recordedStock(line.recordedStock)}
       >
-        <ProductPicker initialProduct={product} onPick={setPicked} placeholder={movementFormText.pickerPlaceholder} />
-      </Form.Item>
-      <Form.Item
-        name="actualStock"
-        label="Cantidad real"
-        dependencies={["productId"]}
-        rules={[
-          ...movementFormRules.actualStock,
-          {
-            validator: async (_, actualStock?: number) => {
-              if (picked && actualStock === picked.stockQuantity) throw new Error(movementFormText.sameStock);
-            },
-          },
-        ]}
-      >
-        <InputNumber<number> min={0} precision={0} suffix="uds." className="full-width" autoFocus={!!product} />
-      </Form.Item>
+        {(name) => (
+          <Form.Item
+            name={[name, "actualStock"]}
+            className="entry-line-quantity"
+            rules={[
+              ...movementFormRules.actualStock,
+              ({ getFieldValue }) => ({
+                validator: async (_, actualStock?: number) => {
+                  if (actualStock === getFieldValue(["lines", name, "recordedStock"])) throw new Error(movementFormText.sameStock);
+                },
+              }),
+            ]}
+          >
+            <InputNumber<number> min={0} precision={0} placeholder="Real" aria-label="Cantidad real" className="full-width" />
+          </Form.Item>
+        )}
+      </ProductLines>
       <Form.Item name="reason" label="Motivo" rules={movementFormRules.adjustmentReason}>
         <Input.TextArea rows={2} maxLength={reasonMaxLength} placeholder="Ej. Merma, producto caducado o corrección de conteo" />
       </Form.Item>
