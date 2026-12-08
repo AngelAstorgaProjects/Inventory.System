@@ -7,6 +7,8 @@ namespace Inventory.System.Application.Common.Models.InventoryModels;
 
 public class StockMovementPaginationFilters : PaginationFilters
 {
+    public int? ProductId { get; init; }
+
     public StockMovementType? Type { get; init; }
 
     public DateTimeOffset? From { get; init; }

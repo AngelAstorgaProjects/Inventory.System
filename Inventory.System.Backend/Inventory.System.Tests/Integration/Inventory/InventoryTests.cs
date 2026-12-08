@@ -21,6 +21,9 @@ public sealed class InventoryTests : IntegrationTest
     private static object EntryOf(params (int ProductId, int Quantity)[] lines) =>
         new { lines = lines.Select(line => new { productId = line.ProductId, quantity = line.Quantity }), reason = "Compra" };
 
+    private static object AdjustmentOf(string reason, params (int ProductId, int ActualStock)[] lines) =>
+        new { lines = lines.Select(line => new { productId = line.ProductId, actualStock = line.ActualStock }), reason };
+
     // --- Entry ---
 
     [Fact]
@@ -110,7 +113,7 @@ public sealed class InventoryTests : IntegrationTest
         """{"lines":[null]}""",
         """{"lines":[{"productId":1,"quantity":1},{"productId":1,"quantity":2}]}""",
         $$"""{"lines":[{"productId":1,"quantity":1}],"reason":"{{new string('a', StockMovement.ReasonMaxLength + 1)}}"}""",
-        $$"""{"lines":[{{string.Join(",", Enumerable.Range(1, StockMovement.EntryMaxLines + 1).Select(id => $$"""{"productId":{{id}},"quantity":1}"""))}}]}"""
+        $$"""{"lines":[{{string.Join(",", Enumerable.Range(1, StockMovement.MaxLines + 1).Select(id => $$"""{"productId":{{id}},"quantity":1}"""))}}]}"""
     };
 
     [Theory]
@@ -147,7 +150,7 @@ public sealed class InventoryTests : IntegrationTest
 
         var responses = await Task.WhenAll(
             admin.PostAsJsonAsync("/api/inventory/entries", EntryOf((productId, 5))),
-            admin.PostAsJsonAsync("/api/inventory/adjustments", new { productId, actualStock = 3, reason = "Conteo" }));
+            admin.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf("Conteo", (productId, 3))));
 
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
         // Whichever ran first, the other one started from its result
@@ -179,14 +182,43 @@ public sealed class InventoryTests : IntegrationTest
         var productId = await Database.CreateProductAsync(stockQuantity: 10);
         var admin = await AdminClientAsync();
 
-        var response = await admin.PostAsJsonAsync("/api/inventory/adjustments", new { productId, actualStock = 7, reason = " Merma " });
+        var response = await admin.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf(" Merma ", (productId, 7)));
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal(7, await StockOf(productId));
-        var detail = await admin.GetFromJsonAsync<JsonElement>(response.Headers.Location!.AbsolutePath);
+        var id = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("ids").EnumerateArray().Single().GetString();
+        var detail = await admin.GetFromJsonAsync<JsonElement>($"/api/inventory/movements/{id}");
         Assert.Equal("Adjustment", detail.GetProperty("type").GetString());
         Assert.Equal((10, 7, -3), (detail.GetProperty("previousStock").GetInt32(), detail.GetProperty("newStock").GetInt32(), detail.GetProperty("quantity").GetInt32()));
         Assert.Equal("Merma", detail.GetProperty("reason").GetString());
+    }
+
+    [Fact]
+    public async Task Adjust_SeveralProducts_SetsEachActualStock()
+    {
+        var first = await Database.CreateProductAsync(stockQuantity: 10);
+        var second = await Database.CreateProductAsync();
+        var admin = await AdminClientAsync();
+
+        var response = await admin.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf("Conteo", (second, 3), (first, 7)));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(2, (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("ids").GetArrayLength());
+        Assert.Equal((7, 3), (await StockOf(first), await StockOf(second)));
+    }
+
+    [Fact]
+    public async Task Adjust_WithOneLineWithoutChange_Returns409_AndSavesNoLine()
+    {
+        var changed = await Database.CreateProductAsync(stockQuantity: 10);
+        var unchanged = await Database.CreateProductAsync(stockQuantity: 4);
+        var admin = await AdminClientAsync();
+
+        var response = await admin.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf("Conteo", (changed, 7), (unchanged, 4)));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(10, await StockOf(changed));
+        Assert.Equal(0, await MovementCountOf(changed));
     }
 
     [Fact]
@@ -197,7 +229,7 @@ public sealed class InventoryTests : IntegrationTest
         await admin.PostAsJsonAsync("/api/inventory/entries", EntryOf((productId, 5)));
         var before = await Database.ScalarAsync("SELECT new_stock FROM stock_movements WHERE product_id = $1", productId);
 
-        await admin.PostAsJsonAsync("/api/inventory/adjustments", new { productId, actualStock = 0, reason = "Caducado" });
+        await admin.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf("Caducado", (productId, 0)));
 
         Assert.Equal(2, await MovementCountOf(productId));
         Assert.Equal(before, await Database.ScalarAsync(
@@ -210,7 +242,7 @@ public sealed class InventoryTests : IntegrationTest
         var productId = await Database.CreateProductAsync(stockQuantity: 4);
         var admin = await AdminClientAsync();
 
-        var response = await admin.PostAsJsonAsync("/api/inventory/adjustments", new { productId, actualStock = 4, reason = "Conteo" });
+        var response = await admin.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf("Conteo", (productId, 4)));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("inventory.adjustment_without_change", await CodeOf(response));
@@ -223,7 +255,7 @@ public sealed class InventoryTests : IntegrationTest
         var productId = await Database.CreateProductAsync(stockQuantity: 4, isActive: false);
         var admin = await AdminClientAsync();
 
-        var response = await admin.PostAsJsonAsync("/api/inventory/adjustments", new { productId, actualStock = 1, reason = "Conteo" });
+        var response = await admin.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf("Conteo", (productId, 1)));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal("inventory.product_inactive", await CodeOf(response));
@@ -235,29 +267,34 @@ public sealed class InventoryTests : IntegrationTest
     {
         var admin = await AdminClientAsync();
 
-        var response = await admin.PostAsJsonAsync("/api/inventory/adjustments", new { productId = 0, actualStock = 1, reason = "Conteo" });
+        var response = await admin.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf("Conteo", (0, 1)));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
-    public static TheoryData<object> InvalidAdjustments => new()
+    public static TheoryData<string> InvalidAdjustments => new()
     {
-        new { productId = 1, actualStock = -1, reason = "Merma" },
-        new { productId = 1, actualStock = 1, reason = "" },
-        new { productId = 1, actualStock = 1, reason = "   " },
-        new { productId = 1, actualStock = 1 },
-        new { productId = 1, actualStock = 1, reason = new string('a', StockMovement.ReasonMaxLength + 1) },
-        new { productId = 1, reason = "Merma" },
-        new { actualStock = 1, reason = "Merma" }
+        """{"lines":[],"reason":"Merma"}""",
+        """{"reason":"Merma"}""",
+        """{"lines":[{"productId":1,"actualStock":-1}],"reason":"Merma"}""",
+        """{"lines":[{"productId":1}],"reason":"Merma"}""",
+        """{"lines":[{"actualStock":1}],"reason":"Merma"}""",
+        """{"lines":[null],"reason":"Merma"}""",
+        """{"lines":[{"productId":1,"actualStock":1},{"productId":1,"actualStock":2}],"reason":"Merma"}""",
+        """{"lines":[{"productId":1,"actualStock":1}]}""",
+        """{"lines":[{"productId":1,"actualStock":1}],"reason":""}""",
+        """{"lines":[{"productId":1,"actualStock":1}],"reason":"   "}""",
+        $$"""{"lines":[{"productId":1,"actualStock":1}],"reason":"{{new string('a', StockMovement.ReasonMaxLength + 1)}}"}""",
+        $$"""{"lines":[{{string.Join(",", Enumerable.Range(1, StockMovement.MaxLines + 1).Select(id => $$"""{"productId":{{id}},"actualStock":1}"""))}}],"reason":"Merma"}"""
     };
 
     [Theory]
     [MemberData(nameof(InvalidAdjustments))]
-    public async Task Adjust_WithInvalidData_Returns400(object body)
+    public async Task Adjust_WithInvalidData_Returns400(string body)
     {
         var admin = await AdminClientAsync();
 
-        var response = await admin.PostAsJsonAsync("/api/inventory/adjustments", body);
+        var response = await admin.PostAsync("/api/inventory/adjustments", new StringContent(body, Encoding.UTF8, "application/json"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -303,7 +340,7 @@ public sealed class InventoryTests : IntegrationTest
         var otherId = await Database.CreateProductAsync(name: "otro-" + Guid.NewGuid().ToString("N")[..8]);
         var admin = await AdminClientAsync();
         await admin.PostAsJsonAsync("/api/inventory/entries", EntryOf((productId, 5), (otherId, 1)));
-        await admin.PostAsJsonAsync("/api/inventory/adjustments", new { productId, actualStock = 2, reason = "Merma" });
+        await admin.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf("Merma", (productId, 2)));
         await admin.PostAsJsonAsync("/api/inventory/entries", EntryOf((productId, 1)));
         var from = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddHours(-1).ToString("O"));
         var to = Uri.EscapeDataString(DateTimeOffset.UtcNow.AddHours(1).ToString("O"));
@@ -318,6 +355,21 @@ public sealed class InventoryTests : IntegrationTest
         Assert.Equal(2, entries.GetProperty("total").GetInt32());
         Assert.All(entries.GetProperty("items").EnumerateArray(), m => Assert.Equal("Entry", m.GetProperty("type").GetString()));
         Assert.Equal(0, past.GetProperty("total").GetInt32());
+    }
+
+    [Fact]
+    public async Task List_FiltersByProductId_WhenAnotherNameContainsTheSameText()
+    {
+        var name = "exacto-" + Guid.NewGuid().ToString("N")[..8];
+        var productId = await Database.CreateProductAsync(name: name);
+        var otherId = await Database.CreateProductAsync(name: name + " grande");
+        var admin = await AdminClientAsync();
+        await admin.PostAsJsonAsync("/api/inventory/entries", EntryOf((productId, 5), (otherId, 1)));
+
+        var page = await admin.GetFromJsonAsync<JsonElement>($"/api/inventory/movements?productId={productId}");
+
+        Assert.Equal(productId, page.GetProperty("items").EnumerateArray().Single().GetProperty("productId").GetInt32());
+        Assert.Equal(1, page.GetProperty("total").GetInt32());
     }
 
     [Fact]
@@ -373,7 +425,7 @@ public sealed class InventoryTests : IntegrationTest
             await clerk.GetAsync("/api/inventory/movements"),
             await clerk.GetAsync($"/api/inventory/movements/{Guid.NewGuid()}"),
             await clerk.PostAsJsonAsync("/api/inventory/entries", EntryOf((productId, 1))),
-            await clerk.PostAsJsonAsync("/api/inventory/adjustments", new { productId, actualStock = 1, reason = "Conteo" })
+            await clerk.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf("Conteo", (productId, 1)))
         };
 
         Assert.All(responses, response => Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode));

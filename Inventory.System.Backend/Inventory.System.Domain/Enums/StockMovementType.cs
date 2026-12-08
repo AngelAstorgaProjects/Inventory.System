@@ -5,5 +5,7 @@ public enum StockMovementType : short
 {
     Entry = 0,
     Adjustment = 1,
-    Sale = 2
+    Sale = 2,
+    // The adjustment that resolved a difference of a stock count
+    Resolution = 3
 }

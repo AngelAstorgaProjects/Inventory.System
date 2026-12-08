@@ -7,8 +7,8 @@ public class StockMovement
     public const int QuantityMin = 1;
     public const int QuantityMax = 9_999_999;
     public const int ReasonMaxLength = 500;
-    // Lines of one entry: each line locks a product row until the entry is saved
-    public const int EntryMaxLines = 100;
+    // Lines of one entry or adjustment: each line locks a product row until all are saved
+    public const int MaxLines = 100;
 
     public int ProductId { get; }
     public int UserId { get; }
@@ -52,12 +52,14 @@ public class StockMovement
         return new StockMovement(productId, userId, StockMovementType.Entry, previousStock, checked(previousStock + quantity), trimmed);
     }
 
-    public static StockMovement Adjustment(int productId, int userId, int previousStock, int actualStock, string reason)
+    public static StockMovement Adjustment(int productId, int userId, int previousStock, int actualStock, string reason,
+        bool isResolution = false)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("Reason is required for an adjustment.", nameof(reason));
 
-        return new StockMovement(productId, userId, StockMovementType.Adjustment, previousStock, actualStock, reason.Trim());
+        var type = isResolution ? StockMovementType.Resolution : StockMovementType.Adjustment;
+        return new StockMovement(productId, userId, type, previousStock, actualStock, reason.Trim());
     }
 
     public static StockMovement Sale(int productId, int userId, Guid saleId, int previousStock, int quantity)

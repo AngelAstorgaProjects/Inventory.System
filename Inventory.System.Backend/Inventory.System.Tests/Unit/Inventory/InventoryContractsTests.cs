@@ -28,11 +28,11 @@ public sealed class InventoryContractsTests
     }
 
     [Theory]
-    [InlineData("""{"actualStock":1,"reason":"x"}""")]
-    [InlineData("""{"productId":1,"reason":"x"}""")]
-    public void AdjustStockRequest_WithoutAField_FailsToDeserialize(string json)
+    [InlineData("""{"actualStock":1}""")]
+    [InlineData("""{"productId":1}""")]
+    public void AdjustmentLineRequest_WithoutAField_FailsToDeserialize(string json)
     {
-        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AdjustStockRequest>(json, Web));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<AdjustmentLineRequest>(json, Web));
     }
 
     [Fact]
@@ -67,11 +67,20 @@ public sealed class InventoryContractsTests
     }
 
     [Fact]
-    public void AdjustStockRequest_ToCommand_CopiesEveryField()
+    public void AdjustStockRequest_WithARepeatedProductOrANullLine_ReturnsAnError()
     {
-        var command = new AdjustStockRequest(4, 0, "Merma").ToCommand();
+        Assert.NotEmpty(Errors(new AdjustStockRequest([new AdjustmentLineRequest(1, 2), new AdjustmentLineRequest(1, 3)], "Conteo")));
+        Assert.NotEmpty(Errors(new AdjustStockRequest([new AdjustmentLineRequest(1, 2), null!], "Conteo")));
+        Assert.Empty(Errors(new AdjustStockRequest([new AdjustmentLineRequest(1, 2), new AdjustmentLineRequest(2, 2)], "Conteo")));
+    }
 
-        Assert.Equal((4, 0, "Merma"), (command.ProductId, command.ActualStock, command.Reason));
+    [Fact]
+    public void AdjustStockRequest_ToCommand_CopiesEveryLineInOrder()
+    {
+        var command = new AdjustStockRequest([new AdjustmentLineRequest(4, 0), new AdjustmentLineRequest(1, 5)], "Merma").ToCommand();
+
+        Assert.Equal([(4, 0), (1, 5)], command.Lines.Select(line => (line.ProductId, line.ActualStock)));
+        Assert.Equal("Merma", command.Reason);
     }
 
     [Fact]
@@ -88,13 +97,14 @@ public sealed class InventoryContractsTests
         var from = DateTimeOffset.UnixEpoch;
         var to = from.AddDays(1);
         var filters = new GetStockMovementsQuery(2, 20, "agua", StockMovementType.Adjustment, from, to,
-            StockMovementOrderBy.ProductName, ListSortDirection.Descending).ToFilters();
+            StockMovementOrderBy.ProductName, ListSortDirection.Descending, 7).ToFilters();
 
         Assert.Equal((2, 20, "agua"), (filters.Page, filters.PageSize, filters.Search));
         Assert.Equal(StockMovementType.Adjustment, filters.Type);
         Assert.Equal((from, to), (filters.From, filters.To));
         Assert.Equal(StockMovementOrderBy.ProductName, filters.OrderBy);
         Assert.Equal(ListSortDirection.Descending, filters.OrderDirection);
+        Assert.Equal(7, filters.ProductId);
         Assert.Empty(Errors(new GetStockMovementsQuery(From: from, To: to)));
     }
 }

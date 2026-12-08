@@ -24,6 +24,9 @@ public sealed class InventoryServiceTests
     private static RegisterEntryCommand Entry(params (int ProductId, int Quantity)[] lines) =>
         new(lines.Select(line => new EntryLine(line.ProductId, line.Quantity)).ToList(), "Compra");
 
+    private static AdjustStockCommand Adjustment(params (int ProductId, int ActualStock)[] lines) =>
+        new(lines.Select(line => new AdjustmentLine(line.ProductId, line.ActualStock)).ToList(), "Conteo");
+
     // --- Entry ---
 
     [Fact]
@@ -84,7 +87,7 @@ public sealed class InventoryServiceTests
 
         var result = await _service.RegisterEntryAsync(Entry((1, 5), (2, 3)), UserId);
 
-        Assert.Equal(InventoryErrors.ProductInactive, result.Error);
+        Assert.Equal(InventoryErrors.ProductInactive("Producto 2"), result.Error);
         Assert.Empty(_inventory.Created);
     }
 
@@ -106,7 +109,7 @@ public sealed class InventoryServiceTests
     {
         _inventory.AddProduct(1, stock: 10);
 
-        var result = await _service.AdjustStockAsync(new AdjustStockCommand(1, 7, "Merma"), UserId);
+        var result = await _service.AdjustStockAsync(Adjustment((1, 7)), UserId);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(1, _unitOfWork.Transactions);
@@ -116,20 +119,35 @@ public sealed class InventoryServiceTests
     }
 
     [Fact]
-    public async Task Adjust_ToTheRecordedStock_ReturnsAdjustmentWithoutChange()
+    public async Task Adjust_SeveralProducts_SavesOneMovementPerLine_InOneTransaction()
     {
         _inventory.AddProduct(1, stock: 10);
+        _inventory.AddProduct(2, stock: 0);
 
-        var result = await _service.AdjustStockAsync(new AdjustStockCommand(1, 10, "Conteo"), UserId);
+        var result = await _service.AdjustStockAsync(Adjustment((1, 7), (2, 3)), UserId);
 
-        Assert.Equal(InventoryErrors.AdjustmentWithoutChange, result.Error);
+        Assert.Equal(2, result.Value!.Count);
+        Assert.Equal(1, _unitOfWork.Transactions);
+        Assert.Equal([1, 2], Assert.Single(_inventory.Locked));
+        Assert.Equal([(1, 10, 7), (2, 0, 3)], _inventory.Created.Select(m => (m.ProductId, m.PreviousStock, m.NewStock)));
+    }
+
+    [Fact]
+    public async Task Adjust_WithALineAtTheRecordedStock_ReturnsAdjustmentWithoutChange_AndSavesNothing()
+    {
+        _inventory.AddProduct(1, stock: 10);
+        _inventory.AddProduct(2, stock: 4);
+
+        var result = await _service.AdjustStockAsync(Adjustment((1, 7), (2, 4)), UserId);
+
+        Assert.Equal(InventoryErrors.AdjustmentWithoutChange("Producto 2"), result.Error);
         Assert.Empty(_inventory.Created);
     }
 
     [Fact]
     public async Task Adjust_WhenProductMissing_ReturnsNotFound()
     {
-        var result = await _service.AdjustStockAsync(new AdjustStockCommand(1, 3, "Conteo"), UserId);
+        var result = await _service.AdjustStockAsync(Adjustment((1, 3)), UserId);
 
         Assert.Equal(ProductErrors.ProductNotFound, result.Error);
     }
@@ -139,9 +157,9 @@ public sealed class InventoryServiceTests
     {
         _inventory.AddProduct(1, stock: 10, isActive: false);
 
-        var result = await _service.AdjustStockAsync(new AdjustStockCommand(1, 3, "Conteo"), UserId);
+        var result = await _service.AdjustStockAsync(Adjustment((1, 3)), UserId);
 
-        Assert.Equal(InventoryErrors.ProductInactive, result.Error);
+        Assert.Equal(InventoryErrors.ProductInactive("Producto 1"), result.Error);
         Assert.Empty(_inventory.Created);
     }
 
