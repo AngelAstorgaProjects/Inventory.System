@@ -1,6 +1,6 @@
 # Pruebas unitarias
 
-Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 184 pruebas que generan 236 casos, y el frontend tiene 95 pruebas. En la ejecución del 2026-12-08 se aprobaron todas.
+Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 202 pruebas que generan 265 casos, y el frontend tiene 100 pruebas. En la ejecución del 2026-12-08 se aprobaron todas.
 
 Las pruebas de la API con PostgreSQL están en [Pruebas de integración](integration-tests.md).
 
@@ -40,8 +40,9 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | Ventas | 32 | 38 |
 | Discrepancias | 12 | 13 |
 | Notificaciones | 4 | 5 |
+| Reportes programados | 18 | 29 |
 | Persistencia | 1 | 6 |
-| **Total** | **184** | **236** |
+| **Total** | **202** | **265** |
 
 ### Autenticación
 
@@ -342,6 +343,41 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `Notify_WhenThePushServiceFails_DoesNotThrow_NorRemoveTheSubscription` | Si falla el servicio, no se lanza un error ni se borra la suscripción. | 1 |
 | `Notify_WithoutKeys_SendsNothing_AndHasNoPublicKey` | Sin claves configuradas no se envía nada. | 1 |
 
+### Reportes programados
+
+**Archivo:** [ReportCalendarTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Reports/ReportCalendarTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `NextRun_ReturnsTheNextPeriodStart` | La próxima ejecución es el inicio del siguiente día, semana o mes. | 3 |
+| `NextRun_AtTheEdgeOfAPeriod_ReturnsTheFollowingStart` | Justo al empezar un periodo se devuelve el siguiente; un minuto antes, el que está por empezar. | 3 |
+| `PendingPeriod_CoversEveryCompletePeriodNotSent` | El reporte cubre el periodo anterior y, si se omitieron ejecuciones, todos los periodos completos pendientes. | 5 |
+| `Daily_WhenMidnightIsSkippedOrRepeated_LeavesNoGaps` | Los cambios de horario a medianoche no dejan huecos entre periodos. | 1 |
+
+**Archivo:** [ReportRunServiceTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Reports/ReportRunServiceTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `Run_WithNothingDue_SendsNothing` | Sin programaciones vencidas no se envía nada. | 1 |
+| `Run_SendsThePeriodToTheAdministrators_AndMovesTheNextRun` | Se envía el periodo a los administradores y avanza la próxima ejecución. | 1 |
+| `Run_OfOneDay_NamesThatDay_AndSaysHowManyMovementsItHas` | El correo de un solo día indica esa fecha y cuántos movimientos hubo, o que no hubo. | 2 |
+| `Run_WhenTheFirstAttemptFails_SendsOnTheSecond` | Si falla el primer intento, se envía en el segundo. | 1 |
+| `Run_WhenBothAttemptsFail_SavesTheFailure_AndKeepsTheNextRun` | Si fallan los dos, se guarda el fallo y el reporte sigue pendiente. | 1 |
+| `Run_WhenOneFails_StillSendsTheOthers` | El fallo de una programación no detiene las demás. | 1 |
+| `Run_WhenTheScheduleIsTaken_SkipsIt` | Se salta una programación que ya procesa otra ejecución. | 1 |
+| `Run_WithoutActiveAdministrators_SavesTheFailure` | Sin administradores activos se guarda un fallo. | 1 |
+| `Run_WhenTheReportIsTooLarge_SavesThatError` | Un reporte demasiado grande guarda ese error. | 1 |
+| `Run_WithAnUnexpectedError_SavesAGenericMessage` | Un error inesperado guarda un mensaje genérico. | 1 |
+
+**Archivo:** [BrevoReportEmailSenderTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Reports/BrevoReportEmailSenderTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `Send_PostsTheEmailWithItsAttachment` | Se envía a Brevo el correo con su archivo adjunto. | 1 |
+| `Send_WhenBrevoRejectsIt_ThrowsASafeMessage` | Un rechazo de Brevo produce un mensaje sin datos sensibles. | 3 |
+| `Send_WhenBrevoDoesNotAnswer_ThrowsASafeMessage` | Si Brevo no responde, el mensaje tampoco expone datos. | 1 |
+| `Send_WithoutConfiguration_ThrowsAndCallsNothing` | Sin configuración se informa el fallo y no se llama a Brevo. | 1 |
+
 ### Persistencia
 
 **Archivo:** [SqlHelperTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Persistence/SqlHelperTests.cs)
@@ -366,7 +402,8 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | Notificaciones | 3 |
 | Colores | 3 |
 | Inicio | 1 |
-| **Total** | **95** |
+| Reportes programados | 5 |
+| **Total** | **100** |
 
 ### Sesión y peticiones
 
@@ -547,3 +584,15 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | Prueba | Qué comprueba |
 | --- | --- |
 | `the summary is requested with the time zone of the browser` | El resumen se pide con la zona horaria del navegador. |
+
+### Reportes programados
+
+**Archivo:** [reportSchedules.test.mjs](../../Inventory.System.Frontend/tests/reportSchedules.test.mjs)
+
+| Prueba | Qué comprueba |
+| --- | --- |
+| `the list is returned as a single page` | La lista se entrega como una sola página. |
+| `create and update send the frequency and the browser time zone` | Crear y editar envían la frecuencia y la zona horaria del navegador. |
+| `status sends only isActive` | El cambio de estado solo envía `isActive`. |
+| `a frequency in use keeps the API code so the form can mark the field` | Una frecuencia repetida conserva el código de la API para marcar el campo. |
+| `the next run shows the local day of the schedule, and a dash when it is inactive` | La próxima ejecución muestra el día local de la programación, o un guion si está inactiva. |

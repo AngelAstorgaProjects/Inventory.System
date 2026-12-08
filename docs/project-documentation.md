@@ -610,11 +610,15 @@ Usuario administrador.
 
 **Criterios de aceptación:**
 
-- El administrador deberá poder seleccionar el tipo de reporte.
-- El administrador deberá poder establecer la periodicidad de
-  generación.
-- El sistema deberá generar el reporte automáticamente según la
-  programación establecida.
+- El único tipo de reporte disponible es el de movimientos de inventario,
+  sin filtros.
+- El administrador deberá poder elegir una frecuencia diaria, semanal o
+  mensual. Solo podrá existir una programación por frecuencia.
+- El sistema deberá generar el reporte según la programación y enviarlo
+  por correo, en Excel, a todos los administradores activos.
+- Cada reporte deberá cubrir periodos completos: el día, la semana de
+  lunes a domingo o el mes anterior. Si se omitieron ejecuciones, deberá
+  incluir todo lo pendiente.
 - El administrador deberá poder consultar las programaciones
   existentes.
 - El administrador deberá poder modificar o desactivar una
@@ -622,8 +626,9 @@ Usuario administrador.
 - Si una ejecución falla, el sistema deberá reintentarla; si vuelve a
   fallar, deberá guardar el fallo en la base de datos.
 
-**Estado:** pendiente hasta elegir el hosting. Si la API se suspende sin
-tráfico, se considera GitHub Actions para iniciar las ejecuciones.
+**Estado:** implementado; falta configurar Brevo y los secretos, y
+comprobar un envío real. GitHub Actions inicia las ejecuciones
+([ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md)).
 
 ---
 
@@ -992,6 +997,12 @@ Cada venta debe pertenecer a un turno abierto al momento de confirmarla.
 El monto inicial se captura en la apertura, es obligatorio y puede ser
 de $0.00. El cierre usa ese monto sin volver a capturarlo.
 
+Cualquier usuario autorizado para vender puede registrar ventas en el
+turno abierto, aunque lo haya abierto otra persona: la tienda tiene una
+sola caja y los usuarios se cubren entre sí. Cada venta conserva al
+usuario que la registró. Solo quien abrió el turno o un administrador
+puede cerrarlo.
+
 `Efectivo esperado = monto inicial + total de ventas en efectivo del turno`
 
 `Diferencia = efectivo contado − efectivo esperado`
@@ -1264,19 +1275,17 @@ Configurar la generación automática y periódica de un reporte.
 **Flujo principal:**
 
 1. El administrador inicia la creación de una programación de reporte.
-2. El administrador selecciona el tipo de reporte.
-3. El administrador establece los parámetros disponibles.
-4. El administrador establece la periodicidad de generación.
-5. El administrador confirma la programación.
-6. El sistema valida la configuración proporcionada.
-7. El sistema registra la programación.
-8. Al cumplirse la periodicidad establecida, el sistema genera automáticamente el reporte correspondiente.
+2. El administrador elige la frecuencia: diaria, semanal o mensual.
+3. El administrador confirma la programación.
+4. El sistema valida la configuración proporcionada.
+5. El sistema registra la programación.
+6. Al cumplirse la frecuencia, el sistema genera el reporte de movimientos y lo envía por correo a los administradores activos.
 
 **Flujos alternativos:**
 
 **A1 — Configuración inválida**
 
-1. En el paso 6, el sistema detecta que la configuración no es válida o está incompleta.
+1. En el paso 4, el sistema detecta que la configuración no es válida, está incompleta o usa una frecuencia ya programada.
 2. El sistema informa los datos que deben corregirse.
 3. La programación no se registra hasta que la información sea válida.
 
@@ -1713,7 +1722,7 @@ classDiagram
 | `cash_closings`    | Almacena el turno cerrado, efectivo contado, usuario responsable y fecha del cierre. El efectivo esperado y la diferencia se derivan. |
 | `stock_counts`     | Almacena los conteos físicos de inventario, con su usuario responsable y fecha. |
 | `stock_count_items` | Almacena cada producto contado, las existencias registradas al guardar, la cantidad física y la resolución de la diferencia. El estado y la diferencia se derivan. |
-| `report_schedules` | Almacena la configuración de reportes automáticos: tipo, periodicidad, zona horaria, parámetros, usuario responsable y estado activo.                  |
+| `report_schedules` | Almacena la configuración de reportes automáticos: tipo, periodicidad, zona horaria, parámetros, usuario responsable, estado activo, próxima ejecución y último fallo.                  |
 
 ### 8.2 Diagrama ER
 
@@ -1843,6 +1852,9 @@ erDiagram
         varchar time_zone
         jsonb parameters
         boolean is_active
+        timestamptz next_run_at
+        timestamptz last_failed_at
+        varchar last_error
         timestamptz created_at
         timestamptz updated_at
     }
@@ -1917,16 +1929,23 @@ la expiración, sin consultar la revocación de sesión para invalidarlo antes.
 #### Configuración de reportes automáticos
 
 Cada registro de `report_schedules` representará una programación de RF-021.
-`report_type` identificará el tipo de reporte y `parameters` contendrá sus
-filtros y opciones. La periodicidad se expresará mediante `cron_expression`,
-interpretada en la zona horaria IANA indicada en `time_zone`. El sistema validará
-el tipo de reporte, sus parámetros, la expresión y la zona horaria antes de
-guardar la configuración.
+`report_type` identificará el tipo de reporte; por ahora solo existe
+`StockMovements`, y `parameters` queda vacío porque no tiene filtros. La
+frecuencia se guardará en `cron_expression` como una de tres expresiones:
+`0 0 * * *` (diaria), `0 0 * * 1` (semanal) o `0 0 1 * *` (mensual),
+interpretadas en la zona horaria IANA indicada en `time_zone`. No podrá haber dos
+programaciones con el mismo tipo y la misma expresión. El sistema validará la
+frecuencia y la zona horaria antes de guardar la configuración.
 
 `user_id` identificará al usuario responsable de la configuración. Solo las
 programaciones con `is_active = true` podrán ejecutarse automáticamente.
-Esta tabla guardará la configuración; no representa el historial de ejecuciones
-ni el contenido de los reportes generados.
+`next_run_at` indicará cuándo toca la próxima ejecución. `last_failed_at` y
+`last_error` guardarán el fallo de la última ejecución y quedarán vacíos si
+terminó bien. Los reportes se enviarán a todos los administradores activos, así
+que la tabla no guarda destinatarios.
+
+Esta tabla no representa el historial de ejecuciones ni el contenido de los
+reportes generados.
 
 #### Códigos numéricos
 
@@ -2144,6 +2163,7 @@ Se combinarán políticas por tipo de endpoint:
 - **Endpoints públicos de autenticación (inicio de sesión):** ventana deslizante particionada por IP para limitar intentos de forma continua y evitar ráfagas en el borde entre ventanas fijas. Cuando exista una identidad de cuenta normalizada, se podrá añadir un límite complementario por cuenta, cuidando no permitir que terceros bloqueen cuentas fácilmente.
 - **Renovación de tokens:** política propia y estricta, también con ventana deslizante por IP y por el refresh token presentado. La renovación no se agrupa con el límite general porque usa una credencial de larga duración y puede emitir nuevos tokens.
 - **Endpoints protegidos de uso general:** ventana deslizante con un límite amplio por usuario autenticado, como control contra automatización, bucles de reintento o abuso de una cuenta.
+- **Ejecución de reportes programados:** ventana deslizante por IP, porque el endpoint usa una clave en lugar de una sesión ([ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md)).
 
 Se usará ventana deslizante en todas las categorías de endpoints, con límites y particiones distintos según el riesgo: más estrictos para login y renovación, y amplios para endpoints protegidos generales. Los límites concretos se determinarán según el volumen legítimo esperado y se ajustarán con métricas. Las respuestas rechazadas usarán `429 Too Many Requests` y `Retry-After` cuando el algoritmo permita calcularlo. Si la API se despliega detrás de un proxy, solo se confiará en la IP indicada por encabezados reenviados cuando la solicitud provenga de un proxy configurado como confiable. Hasta entonces, se usará la IP de la conexión directa.
 
@@ -2277,8 +2297,8 @@ Pruebas funcionales manuales de los casos de uso CU-001 a CU-007. No sustituyen 
 | CP-011 | CU-004 A1 | Con turno abierto, al menos un producto supera sus existencias. | Se informa; no se registra la venta ni hay cambios parciales de inventario. |
 | CP-012 | CU-004 A2 y A3 | Con turno abierto, producto desactivado, cantidad cero o negativa, o importe recibido menor que el total. | Se informa el problema; no se registra la venta ni cambian las existencias. |
 | CP-017 | CU-004 A4 | Venta sin turno abierto, o el turno se cierra antes de confirmarla. | Se bloquea, se indica que se requiere un turno abierto y no cambian las existencias. |
-| CP-013 | CU-005 | Administrador crea una programación con tipo, parámetros y periodicidad válidos. | Queda activa y el reporte se genera al cumplirse la periodicidad. |
-| CP-014 | CU-005 A1 | Configuración inválida o incompleta. | Se indican los datos por corregir y no se registra. |
+| CP-013 | CU-005 | Administrador crea una programación con una frecuencia sin usar. | Queda activa y, al cumplirse la frecuencia, los administradores activos reciben el reporte por correo. |
+| CP-014 | CU-005 A1 | Configuración inválida, incompleta o con una frecuencia ya programada. | Se indican los datos por corregir y no se registra. |
 | CP-015 | CU-005 A2 | Modificar una programación existente con datos válidos. | Se validan y guardan los cambios. |
 | CP-016 | CU-005 A3 | Desactivar una programación existente. | Deja de generar el reporte automáticamente. |
 | CP-018 | CU-006 | Cerrar un turno abierto capturando efectivo igual, menor y mayor que el esperado (un turno por caso). | Muestra caja cuadrada, faltante o sobrante; registra usuario, fecha y hora y cierra el turno. |
@@ -2354,6 +2374,12 @@ Flyway busca archivos en `migrations/` y `functions/` y registra su historial en
 
 El pipeline de frontend y backend queda pendiente de definir.
 
+### Reportes programados
+
+El workflow [Scheduled reports](../.github/workflows/scheduled-reports.yml) llama cada día a las 09:00 UTC a la API, que envía los reportes vencidos. También se puede iniciar a mano con `workflow_dispatch`. Usa la variable `REPORTS_API_URL` y el secreto `REPORTS_RUN_KEY`. El cron solo corre desde la rama por defecto. La configuración completa está en [ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md#configuración).
+
+**Estado:** falta configurar las variables y comprobar una ejecución real.
+
 ---
 
 ## 17. Decisiones arquitectónicas
@@ -2388,6 +2414,7 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-024](adr/ADR-024-venta-en-una-transaccion-y-folio-con-secuencia.md) | Venta en una transacción con bloqueo del turno y después de los productos; folio con secuencia | Accepted |
 | [ADR-025](adr/ADR-025-notificaciones-push-de-productos-agotados.md) | Notificaciones push de productos agotados a administradores, con un service worker solo para push | Accepted |
 | [ADR-026](adr/ADR-026-monitoreo-con-opentelemetry-y-grafana.md) | Monitoreo con OpenTelemetry y Grafana: registros, métricas y trazas de la API | Accepted |
+| [ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md) | Reportes programados que inicia GitHub Actions y la API envía por correo con Brevo | Accepted |
 
 ---
 

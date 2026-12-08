@@ -1,6 +1,6 @@
 # Pruebas de integración
 
-Comprueban la API junto con una base PostgreSQL real: permisos, validación, funciones SQL, transacciones y bloqueos. Son 145 pruebas que generan 249 casos. En la ejecución del 2026-12-08 se aprobaron todos.
+Comprueban la API junto con una base PostgreSQL real: permisos, validación, funciones SQL, transacciones y bloqueos. Son 165 pruebas que generan 276 casos. En la ejecución del 2026-12-08 se aprobaron todos.
 
 Las pruebas de piezas aisladas están en [Pruebas unitarias](unit-tests.md).
 
@@ -11,7 +11,7 @@ Las pruebas de piezas aisladas están en [Pruebas unitarias](unit-tests.md).
 - Cada prueba crea los datos que necesita y los borra al terminar.
 - Las pruebas de caja y ventas no corren al mismo tiempo, porque solo puede haber un turno abierto.
 - Las de inicio corren solas, porque el resumen cuenta todas las ventas y productos de la base. Desactivan los productos que hayan dejado otras ejecuciones.
-- No se envían notificaciones ni datos de monitoreo.
+- No se envían notificaciones, correos ni datos de monitoreo. Los correos de los reportes los recibe un envío simulado.
 
 ## Cómo ejecutarlas
 
@@ -38,7 +38,8 @@ También se ejecutan en GitHub Actions con el workflow [Backend CI](../../.githu
 | Discrepancias | 13 | 29 |
 | Notificaciones | 6 | 8 |
 | Inicio | 5 | 9 |
-| **Total** | **145** | **249** |
+| Reportes programados | 20 | 27 |
+| **Total** | **165** | **276** |
 
 ## Autenticación
 
@@ -280,3 +281,32 @@ Resumen de ventas y existencias de la pantalla de inicio.
 | `Summary_ListsOnly8LowStockProducts_ButCountsThemAll` | La lista muestra 8 productos como máximo, pero el conteo los incluye a todos. | 1 |
 | `Summary_WithoutAValidTimeZone_Returns400` | Se rechaza una zona horaria vacía, inexistente o con nombre de Windows. | 3 |
 | `Summary_WithoutSession_Returns401_AndAsClerk_Returns403` | Sin sesión responde `401` y a un encargado, `403`. | 1 |
+
+## Reportes programados
+
+Administración de las programaciones y ejecución de los reportes vencidos.
+
+**Archivo:** [ReportSchedulesTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Integration/Reports/ReportSchedulesTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `Create_ThenList_ReturnsItActiveWithAFutureRun` | Una programación nueva aparece activa y con una próxima ejecución futura. | 1 |
+| `Save_WithAFrequencyInUse_Returns409` | Crear o editar con una frecuencia ya usada responde `409`. | 1 |
+| `Create_WithInvalidData_Returns400` | Se rechazan frecuencias y zonas horarias faltantes o no válidas. | 6 |
+| `Update_RecalculatesTheNextRun_AndClearsTheFailure` | Editar recalcula la próxima ejecución y borra el fallo. | 1 |
+| `Update_AnInactiveSchedule_KeepsItInactive` | Editar una programación inactiva no la activa. | 1 |
+| `Reactivate_StartsFromNow_AndClearsTheFailure` | Reactivar empieza desde ese momento y borra el fallo. | 1 |
+| `Activate_WhenAlreadyActive_KeepsThePendingRun` | Activar una programación ya activa conserva el reporte pendiente y el fallo. | 1 |
+| `UpdateAndStatus_OfAMissingSchedule_Return404` | Una programación inexistente responde `404`. | 1 |
+| `Run_SendsTheReportToActiveAdministratorsOnly` | Solo los administradores activos reciben el reporte. | 1 |
+| `Run_IncludesOnlyTheMovementsOfTheLocalPeriod` | El Excel solo incluye los movimientos del periodo local, también junto a la medianoche. | 1 |
+| `Run_Twice_SendsOnce` | Dos ejecuciones seguidas envían un solo correo. | 1 |
+| `Run_WhileAnotherIsSending_SkipsTheSchedule` | Una ejecución simultánea salta la programación en proceso. | 1 |
+| `Run_SkipsInactiveSchedules` | Las programaciones inactivas no se envían. | 1 |
+| `Run_WhenTheEmailFails_Returns500_SavesTheFailure_AndSendsItNextTime` | Si falla el correo, responde `500`, guarda el fallo y lo envía en la siguiente ejecución. | 1 |
+| `Fail_AfterTheScheduleWasEdited_ChangesNothing` | Un fallo de una ejecución anterior no modifica una programación que ya no está vencida. | 1 |
+| `Run_WhenTheCallerDisconnects_StillFinishes` | Si quien llama se desconecta, la ejecución termina y envía un solo correo. | 1 |
+| `Run_WithAMissingOrWrongKey_Returns401_AndSendsNothing` | Sin la clave correcta responde `401`, incluso con sesión de administrador, y no envía nada. | 3 |
+| `Run_OverTheLimitPerIp_Returns429` | Al superar 10 peticiones por minuto responde `429`. | 1 |
+| `Endpoints_AsClerk_Return403` | El encargado no puede administrar programaciones. | 1 |
+| `Endpoints_WithoutSession_Return401` | Sin sesión responde `401`. | 1 |
