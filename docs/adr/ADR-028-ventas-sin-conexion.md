@@ -37,6 +37,7 @@ Se permiten existencias negativas, con un endpoint propio y el `sw.js` escrito a
 * IndexedDB guarda el catálogo activo, las ventas pendientes, el último usuario y el turno abierto. No guarda tokens ni contraseñas.
 * Sin conexión, el último usuario puede trabajar durante 12 horas desde el último contacto con el servidor.
 * Si la venta no recibe respuesta en 10 segundos, o recibe `502`, `503` o `504`, se guarda con el mismo UUID. Antes se validan el turno conocido y las existencias locales menos las ventas pendientes.
+* Si tampoco se pudo guardar, el servidor podría tener la venta. Sus productos no se pueden cambiar hasta que responda, y cada reintento le pregunta primero a él.
 * Al volver la conexión se envían las ventas una por una y después se descarga el catálogo. Una venta sale de la cola solo si el servidor la confirma, o si un administrador la descarta después de un rechazo definitivo.
 * Con ventas pendientes de un turno no se puede cerrar ese turno desde el dispositivo. Cerrar sesión se impide solo con ventas propias sin error, para que otra persona pueda entrar a resolver las demás.
 

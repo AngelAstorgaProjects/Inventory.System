@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Alert, App, Button, InputNumber, Popconfirm, Spin, Tooltip } from "antd";
+import { Alert, App, Button, ConfigProvider, InputNumber, Popconfirm, Spin, Tooltip } from "antd";
 import { DeleteOutlined, ShoppingCartOutlined } from "@ant-design/icons";
 import { ApiError } from "../../../shared/api/apiRequest";
 import { errorText, money } from "../../../shared/format";
@@ -48,11 +48,13 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
   const [shift, setShift] = useState<ShiftState>("loading");
   // Kept while the sale is edited: if its answer was lost, sending it again must not charge twice
   const [saleId, setSaleId] = useState(() => crypto.randomUUID());
-  // The server did not answer about this sale, so it may have it already
-  const unanswered = useRef(false);
+  // The server did not answer about this sale, so it may have it already: its products cannot change until it answers
+  const [unanswered, setUnanswered] = useState(false);
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [amountReceived, setAmountReceived] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  // Scans still looking for their product: charging now would leave it out
+  const [scans, setScans] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Charged | null>(null);
 
@@ -66,25 +68,29 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
   const total = saleTotal(lines);
   const change = amountReceived === null ? null : changeOf(total, amountReceived);
 
-  function edit(next: SaleLine[]) {
-    setLines(next);
+  // Always from the current lines: a slow scan must not bring old ones back
+  function edit(change: (current: SaleLine[]) => SaleLine[]) {
+    setLines(change);
     setError(null);
     setSaved(null);
   }
 
   async function scan(code: string) {
+    setScans((count) => count + 1);
     try {
       const product = (await findProducts(code)).find((item) => item.barcode === code);
-      if (product) edit(addSaleLine(lines, product));
+      if (product) edit((current) => addSaleLine(current, product));
       else void message.error(saleText.scanNotFound);
     } catch (failure) {
       void message.error(errorText(failure));
+    } finally {
+      setScans((count) => count - 1);
     }
   }
 
   function startSale() {
     setSaleId(crypto.randomUUID());
-    unanswered.current = false;
+    setUnanswered(false);
     setLines([]);
     setAmountReceived(null);
   }
@@ -104,6 +110,8 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
   }
 
   async function submit() {
+    // Enter in the amount does not go through the button
+    if (saving || scans) return;
     const invalid = saleError(lines, amountReceived);
     if (invalid || amountReceived === null) {
       setError(invalid);
@@ -112,29 +120,34 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
 
     setSaving(true);
     setError(null);
+    let noAnswer = unanswered;
     try {
-      const offline = isOffline();
+      // Only the server knows if it has an unanswered sale
+      const offline = isOffline() && !unanswered;
       const result = await chargeSale({
         offline,
         online: () => withTimeout(registerSale(toSaleRequest(saleId, lines, amountReceived)), answerTimeoutMs),
         saveOffline: () => {
-          if (!offline) unanswered.current = true;
+          if (!offline) noAnswer = true;
           return saveOffline(amountReceived);
         },
       });
+      // The amount and the change are the ones of now: a repeated sale comes back with those of its first attempt
+      setSaved({ saleNumber: result.kind === "registered" ? result.sale.saleNumber : null, total, amountReceived, change: change! });
       if (result.kind === "registered") {
-        setSaved(result.sale);
         void message.success(`Venta ${result.sale.saleNumber} registrada.`);
         // Only a copy for when there is no connection: a failure here does not touch the sale
         offlineDb.subtractStock(lines).catch(() => undefined);
       } else {
-        setSaved({ saleNumber: null, total, amountReceived, change: change! });
         void reloadOffline();
       }
       startSale();
       onSaved();
     } catch (failure) {
-      setError(unanswered.current ? saleText.unconfirmed(errorText(failure)) : errorText(failure));
+      // These answers come after looking for the sale: the server does not have it
+      if (failure instanceof ApiError && (failure.status === 404 || failure.status === 409)) noAnswer = false;
+      setUnanswered(noAnswer);
+      setError(noAnswer ? saleText.unconfirmed(errorText(failure)) : errorText(failure));
       // The price or the stock changed since the products were added: show the current ones before confirming again
       if (failure instanceof ApiError && (failure.code === totalChangedCode || failure.code === insufficientStockCode)) {
         await refresh();
@@ -167,6 +180,7 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
     );
   }
 
+  const locked = saving || unanswered;
   return (
     <div className="sales-layout">
       <section className="panel sales-catalog" aria-labelledby="sale-search-title">
@@ -175,14 +189,16 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
         </div>
         <div className="entry-picker">
           {/* No value: after each pick the picker is ready for the next product */}
-          <ProductPicker
-            value={null}
-            search={findProducts}
-            onPick={(product) => edit(addSaleLine(lines, product))}
-            placeholder={saleText.pickerPlaceholder}
-            autoFocus
-          />
-          <BarcodeScanButton label="Escanear" onScan={(code) => void scan(code)} />
+          <ConfigProvider componentDisabled={locked}>
+            <ProductPicker
+              value={null}
+              search={findProducts}
+              onPick={(product) => edit((current) => addSaleLine(current, product))}
+              placeholder={saleText.pickerPlaceholder}
+              autoFocus
+            />
+            <BarcodeScanButton label="Escanear" onScan={(code) => void scan(code)} />
+          </ConfigProvider>
         </div>
         {saved && (
           <Alert
@@ -212,8 +228,9 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
                   danger
                   type="text"
                   icon={<DeleteOutlined />}
+                  disabled={locked}
                   aria-label={`Quitar ${line.productName}`}
-                  onClick={() => edit(removeSaleLine(lines, line.productId))}
+                  onClick={() => edit((current) => removeSaleLine(current, line.productId))}
                 />
               </Tooltip>
             </div>
@@ -224,8 +241,9 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
                 max={quantityMax}
                 precision={0}
                 value={line.quantity}
+                disabled={locked}
                 status={exceedsStock(line) ? "warning" : undefined}
-                onChange={(quantity) => edit(setLineQuantity(lines, line.productId, quantity ?? quantityMin))}
+                onChange={(quantity) => edit((current) => setLineQuantity(current, line.productId, quantity ?? quantityMin))}
               />
               <span>{money(line.unitPrice)} c/u</span>
               <strong>{money(lineSubtotal(line))}</strong>
@@ -247,6 +265,7 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
           prefix="$"
           suffix="MXN"
           value={amountReceived}
+          disabled={saving}
           onChange={(amount) => {
             setAmountReceived(amount);
             setError(null);
@@ -257,7 +276,7 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
           Cambio: <strong>{change === null ? "—" : money(change)}</strong>
         </p>
         {error && <Alert className="storage-alert" type="error" showIcon title={error} />}
-        <Button block type="primary" className="action-tone action-save" loading={saving} disabled={!lines.length} onClick={() => void submit()}>
+        <Button block type="primary" className="action-tone action-save" loading={saving || scans > 0} disabled={!lines.length} onClick={() => void submit()}>
           Registrar venta
         </Button>
         {!!lines.length && (
@@ -265,13 +284,13 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
             title="¿Vaciar la venta actual?"
             okText="Vaciar venta"
             cancelText="Conservar"
-            okButtonProps={{ danger: true }}
+            okButtonProps={{ danger: true, disabled: saving }}
             onConfirm={() => {
-              edit([]);
+              edit(() => []);
               startSale();
             }}
           >
-            <Button block danger type="text">
+            <Button block danger type="text" disabled={saving}>
               Vaciar venta
             </Button>
           </Popconfirm>
