@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { createDemoState, executeCommandAs } from './inventory-model'
-import type { Command, InventoryState, User as DemoUser } from './inventory-model'
+import { createDemoState } from './inventory-model'
+import type { InventoryState, User as DemoUser } from './inventory-model'
 import type { User } from '../shared/types/user.types'
 import { UserRole } from '../shared/types/user.types'
 
@@ -27,16 +27,11 @@ function validState(value: unknown): value is InventoryState {
 
 function loadState() {
   try {
-    const saved = localStorage.getItem(storageKey)
-    if (saved) {
-      const raw: unknown = JSON.parse(saved)
-      const parsed = record(raw) && !('cashShifts' in raw) ? { ...raw, cashShifts: [] } : raw
-      if (validState(parsed)) return { state: parsed, warning: '' }
-      return { state: createDemoState(), warning: 'Los datos locales no eran compatibles. Se cargó una nueva demostración.' }
-    }
-    return { state: createDemoState(), warning: '' }
+    const raw: unknown = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+    const parsed = record(raw) && !('cashShifts' in raw) ? { ...raw, cashShifts: [] } : raw
+    return validState(parsed) ? parsed : createDemoState()
   } catch {
-    return { state: createDemoState(), warning: 'No se pudieron recuperar los datos locales. Esta sesión usa una nueva demostración.' }
+    return createDemoState()
   }
 }
 
@@ -47,20 +42,10 @@ const toDemoUser = ({ id, name, lastName, role }: User): DemoUser => ({
 })
 
 export function useInventory(sessionUser: User) {
-  const [loaded] = useState(loadState)
-  const [state, setState] = useState(loaded.state)
-  const [storageWarning, setStorageWarning] = useState(loaded.warning)
+  const [state] = useState(loadState)
   const user = toDemoUser(sessionUser)
 
-  function run(command: Command) {
-    const next = executeCommandAs(state, command, user)
-    try { localStorage.setItem(storageKey, JSON.stringify(next)) }
-    catch { setStorageWarning('El navegador no permite guardar los datos. Los cambios se perderán al cerrar o recargar.') }
-    setState(next)
-    return next
-  }
-
-  return { state, user, isAdmin: user.role === 'Administrador', storageWarning, run }
+  return { state, user, isAdmin: user.role === 'Administrador' }
 }
 
 export type InventoryController = ReturnType<typeof useInventory>

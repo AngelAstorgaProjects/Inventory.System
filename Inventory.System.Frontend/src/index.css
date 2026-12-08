@@ -1,7 +1,7 @@
 :root {
   font-family: Arial, sans-serif;
-  color: #202124;
-  background: #ffffff;
+  color: var(--color-text);
+  background: var(--color-surface);
   font-size: 16px;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -13,4 +13,4 @@
 body { margin: 0; min-width: 320px; }
 button, input, textarea, select { font: inherit; }
 a { color: inherit; }
-button:focus-visible, a:focus-visible { outline: 3px solid #91b0ff; outline-offset: 4px; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 4px; }

@@ -364,8 +364,9 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | Ventas | 14 |
 | Discrepancias | 10 |
 | Notificaciones | 3 |
+| Colores | 3 |
 | Prototipo | 12 |
-| **Total** | **103** |
+| **Total** | **106** |
 
 ### Sesión y peticiones
 
@@ -528,6 +529,16 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `a base64url key becomes its bytes, with or without padding` | Una clave en base64url se convierte a bytes, con o sin relleno. |
 | `a 65 byte VAPID public key keeps its length` | Una clave pública de 65 bytes conserva su longitud. |
 | `the public key, subscribe and unsubscribe call the API` | Obtener la clave, suscribirse y cancelar llaman a la API. |
+
+### Colores
+
+**Archivo:** [theme.test.mjs](../../Inventory.System.Frontend/tests/theme.test.mjs)
+
+| Prueba | Qué comprueba |
+| --- | --- |
+| `colors are written only in theme.ts` | Ningún otro archivo de `src` tiene colores escritos. |
+| `every color variable used in the styles exists, and every color is used` | Los estilos solo usan colores definidos y no sobra ninguno. |
+| `the browser bar and the installed app use the colors of the theme` | `index.html` y el manifest coinciden con el tema. |
 
 ### Prototipo
 
