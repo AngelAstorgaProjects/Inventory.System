@@ -22,7 +22,7 @@ import {
   TeamOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
-import { useInventory } from "./data/useInventory";
+import { USER_ROLE_LABELS } from "./shared/constants/role.labels";
 import { colors } from "./theme";
 import { LoginPage } from "./features/auth/login/LoginPage";
 import { ProductsPage } from "./features/products/list/ProductsPage";
@@ -54,10 +54,11 @@ export function InventoryApp() {
 }
 
 function Workspace() {
-  const { user, logout } = useSession();
-  const isAdmin = useIsAdmin();
+  const session = useSession();
+  const { logout } = session;
   // RequireAuth only renders this with a user.
-  const store = useInventory(user!);
+  const user = session.user!;
+  const isAdmin = useIsAdmin();
   const { message } = App.useApp();
   const location = useLocation();
   const route = location.pathname.slice(1);
@@ -69,13 +70,14 @@ function Workspace() {
     window.scrollTo({ top: 0 });
   }
   // Only hides the modules; the API answers 403 to a clerk
-  const adminOnly = ["usuarios", "movimientos", "discrepancias"];
+  const adminOnly = ["inicio", "usuarios", "movimientos", "discrepancias"];
   const available = modules.filter(
-    (module) => !adminOnly.includes(module.key) || store.isAdmin,
+    (module) => !adminOnly.includes(module.key) || isAdmin,
   );
+  const home = isAdmin ? "inicio" : "ventas";
   const activeRoute = available.some((module) => module.key === route)
     ? route
-    : "inicio";
+    : home;
   const menu = (
     <Menu
       className="navigation-menu"
@@ -98,12 +100,12 @@ function Workspace() {
   );
 
   if (route !== activeRoute)
-    return <Navigate to={route ? "/inicio" : "/productos"} replace />;
+    return <Navigate to={`/${home}`} replace />;
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <Link className="brand" to="/inicio">
+        <Link className="brand" to={`/${home}`}>
           <span className="brand-icon">
             <BarcodeOutlined />
           </span>
@@ -166,11 +168,11 @@ function Workspace() {
                 size={32}
                 style={{ background: colors.primarySoft, color: colors.primary }}
               >
-                {store.user.name.charAt(0)}
+                {user.name.charAt(0)}
               </Avatar>
               <span className="profile-copy">
-                {store.user.name}
-                <small>{store.user.role}</small>
+                {user.name} {user.lastName}
+                <small>{USER_ROLE_LABELS[user.role]}</small>
               </span>
             </Button>
           </Dropdown>
@@ -179,7 +181,7 @@ function Workspace() {
           <Routes>
             <Route
               path="inicio"
-              element={<DashboardPage store={store} navigate={navigate} />}
+              element={<DashboardPage />}
             />
             <Route path="productos" element={<ProductsPage />} />
             <Route path="ventas" element={<SalesPage />} />

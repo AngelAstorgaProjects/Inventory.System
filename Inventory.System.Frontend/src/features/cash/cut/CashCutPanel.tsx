@@ -70,7 +70,6 @@ export function CashCutPanel({ shift, onPeriod }: { shift: CashShift | null; onP
             dataSource={current?.cut?.products ?? []}
             scroll={{ x: 460 }}
             pagination={{ pageSize: 10, hideOnSinglePage: true }}
-            // Sales still come from the demo screen; until Sales uses the API there are none in the database
             locale={{
               emptyText: (
                 <Empty
