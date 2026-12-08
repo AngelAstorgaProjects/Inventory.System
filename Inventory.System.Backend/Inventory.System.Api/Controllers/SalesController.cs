@@ -6,6 +6,7 @@ using Inventory.System.Application.Interfaces.Services;
 using Inventory.System.Domain.Enums;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 
@@ -58,6 +59,7 @@ public class SalesController : ControllerBase
     // Without HTTP metrics: a request of minutes would distort the durations.
     [HttpGet("scans")]
     [DisableHttpMetrics]
+    [EnableCors(ScanStream.CorsPolicy)]
     public IResult ListenToScans(
         [FromQuery] long? openedAt,
         [FromServices] IOptionsMonitor<JwtBearerOptions> jwtOptions,
