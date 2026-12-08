@@ -1,0 +1,47 @@
+name: Scheduled reports
+
+# The API decides which reports are due; this only wakes it up once a day.
+on:
+  schedule:
+    # 03:00 in central Mexico
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: scheduled-reports
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Send the due reports
+        env:
+          API_URL: ${{ vars.REPORTS_API_URL }}
+          RUN_KEY: ${{ secrets.REPORTS_RUN_KEY }}
+        run: |
+          if [[ -z "$API_URL" || -z "$RUN_KEY" ]]; then
+            echo '::error::Set the variable REPORTS_API_URL and the secret REPORTS_RUN_KEY.'
+            exit 1
+          fi
+
+          # Only retries when the API did not answer, e.g. while the host wakes it up.
+          # A 500 is not retried: the API already tried each report twice and keeps it pending.
+          for attempt in 1 2 3; do
+            status=$(curl --silent --show-error --max-time 180 --request POST \
+              --header "X-Report-Key: $RUN_KEY" --output response.json --write-out '%{http_code}' \
+              "${API_URL%/}/api/report-schedules/run") || true
+            echo "Attempt $attempt: HTTP $status"
+            case "$status" in
+              200) cat response.json; exit 0 ;;
+              000|502|503|504) if (( attempt < 3 )); then sleep 30; fi ;;
+              *) break ;;
+            esac
+          done
+
+          echo "::error::The scheduled reports failed with HTTP $status."
+          if [[ "$status" == 500 ]]; then cat response.json; fi
+          exit 1

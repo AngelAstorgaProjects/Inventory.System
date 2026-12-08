@@ -1,62 +1,93 @@
-# Conectar Inicio a la API
+# Reportes programados de movimientos
+
+**Estado:** código y pruebas automatizadas listos el 2026-12-08. Falta:
+
+- Comprobar la pantalla en escritorio y celular, y que un encargado no la vea.
+- Probar el script del workflow con la API local.
+- Configurar los servicios y comprobar un correo real ([pasos del dueño](#lo-que-debe-hacer-el-dueño-del-repositorio)).
 
 ## Objetivo y alcance
 
-Mostrar en Inicio los datos reales del negocio: ventas de hoy y de la semana, productos activos, qué productos tienen existencias bajas y si la caja está abierta. Es la última pantalla con datos ficticios, y ya nada en ella avisa que lo son.
-
-No hay un requerimiento para esta pantalla. Esta tarea lo agrega como RF-026 en la [documentación del proyecto](project-documentation.md#3-requerimientos-funcionales).
+Enviar por correo, sin que nadie lo pida, el Excel de movimientos de inventario a todos los administradores. El administrador decide con qué frecuencia. Cubre [RF-021](project-documentation.md#3-requerimientos-funcionales) y CU-005.
 
 Quedan fuera:
 
-- Elegir otro periodo, comparar con semanas anteriores o agregar gráficas nuevas.
-- Configurar el límite de existencias bajas, en general o por producto.
-- Actualizar los datos solos mientras la pantalla está abierta.
-- Cambiar el estilo de las tarjetas y de la gráfica.
+- Reportes de ventas y del corte del día.
+- Elegir el día, la hora o los destinatarios.
+- Filtrar el reporte por tipo de movimiento o por producto. `parameters` queda vacío.
+- Guardar los archivos enviados o un historial de ejecuciones.
+- Borrar programaciones: se desactivan.
 
 ## Punto de partida
 
-| Presente en el repositorio | Pendiente |
+| Presente antes de empezar | Agregado en esta tarea |
 | --- | --- |
-| `DashboardPage.tsx` con las tarjetas y la gráfica. `GET /api/cash/shifts/open`, que devuelve el turno abierto. Índice `ix_sales_created_at` para las ventas por periodo. La zona horaria del navegador ya se envía y se valida en la exportación a Excel. | No hay función SQL, endpoint ni pruebas del resumen. La pantalla lee `src/data/` (datos de demostración y `localStorage`). `InventoryApp.tsx` toma de ahí también el nombre y el rol del usuario. |
+| Excel de movimientos (`ExportStockMovementsAsync`), con límite de 50,000 filas. Tabla `report_schedules`. | Migración de `report_schedules`, funciones SQL, API y pantalla de programaciones, ejecución, envío con Brevo, workflow y pruebas. |
 
-## Decisiones de diseño
+## Enfoques considerados
 
-- **Permisos:** Inicio es solo para el administrador, porque la API ya le niega al encargado el historial de ventas. El encargado no ve Inicio en el menú, y los enlaces a esa pantalla lo llevan a Ventas.
-- **Tarjetas:** son cuatro, con el estilo actual:
-  - **Ventas de hoy:** importe, número de ventas y lo vendido ayer en todo el día.
-  - **Productos activos:** cuántos hay y el total del catálogo.
-  - **Existencias bajas:** cuántos productos hay.
-  - **Turno de caja:** abierto o cerrado; si está abierto, quién lo abrió y desde cuándo. Ocupa el hueco que dejó la tarjeta de Discrepancias.
-- **Gráfica:** conserva su diseño y agrega el total de los 7 días junto al título.
-- **Endpoint:** `GET /api/dashboard?timeZone=...` devuelve ventas, productos y existencias bajas en una sola respuesta. Un encargado recibe `403`; sin zona horaria o con una que no existe, la API responde `400`. El turno se consulta con el endpoint de Caja que ya existe.
-- **Cálculo en la base:** los totales se calculan en funciones SQL. La pantalla no descarga ventas ni productos para sumarlos.
-- **Días:** "hoy" y los últimos 7 días, incluido hoy, se calculan en la zona horaria del navegador. Un día sin ventas aparece con $0.00.
-- **Ventas:** se suma el total guardado de cada venta, así que cambiar el precio de un producto no altera los importes.
-- **Existencias bajas:** productos activos con 5 unidades o menos, incluidos los agotados, como muestra hoy la pantalla. El límite es una constante del backend, y la API lo devuelve para que el texto no lo repita.
-- **Lista de existencias bajas:** reemplaza el bloque "Para revisar", incluido el consejo "Un buen hábito". Muestra el nombre y las unidades de cada producto, primero los que tienen menos. Es solo informativa, sin enlaces ni acciones. Muestra hasta 8 productos y, si hay más, indica cuántos faltan. Sin existencias bajas, lo dice.
-- **Actividad reciente:** se quita. Esa información ya está en Movimientos.
-- **Errores:** el resumen y el turno se cargan por separado. Si falla el resumen, la pantalla muestra el error y no muestra cifras; si falla el turno, solo esa tarjeta lo indica. Mientras cargan no se muestran ceros ni "cerrado", porque parecerían datos reales.
-- **Datos de demostración:** se eliminan `src/data/` y sus pruebas (`inventory.test.mjs` y `sessionActor.test.mjs`). El nombre y el rol salen de la sesión. Los datos viejos que queden en `localStorage` ya no se leen.
+| Enfoque | Ventaja | Desventaja |
+| --- | --- | --- |
+| **A. La API genera y envía durante la llamada de GitHub Actions (elegido)** | Reutiliza el reporte actual y el workflow falla si falla el envío. GitHub solo guarda el secreto del endpoint. | Hay que esperar a que Render despierte. |
+| B. La API responde enseguida y trabaja en segundo plano | Llamada corta. | GitHub no se entera de los fallos y un reinicio de Render pierde el trabajo. |
+| C. GitHub Actions genera y envía sin la API | No depende de Render. | Programa aparte, más minutos y más credenciales en GitHub. |
+
+## Decisiones acordadas
+
+- **Frecuencias:** cada reporte cubre periodos completos, en la zona horaria de la programación.
+
+| Frecuencia | Cuándo toca | Qué cubre | `cron_expression` |
+| --- | --- | --- | --- |
+| Diaria | Cada día | Ayer | `0 0 * * *` |
+| Semanal | Lunes | De lunes a domingo de la semana anterior | `0 0 * * 1` |
+| Mensual | Día 1 | El mes anterior | `0 0 1 * *` |
+
+- **Disparo:** un workflow llama a la API una vez al día, de madrugada. No sabe qué reportes existen: la API busca las programaciones activas con `next_run_at` vencida. Si no hay ninguna, responde bien y no envía nada.
+- **Destinatarios:** los administradores activos en el momento del envío.
+- **Fallos:** la API intenta cada reporte dos veces. Si falla la segunda, guarda el fallo y no mueve `next_run_at`, así que se intenta de nuevo al día siguiente. Un envío correcto borra el fallo anterior.
+- **Días omitidos:** se envía un solo reporte, desde el inicio del primer periodo pendiente hasta el final del último periodo completo.
+- **Duplicados:** la fila se bloquea mientras se procesa, y otra ejecución simultánea la salta. Si el correo sale y después falla la base, el reporte puede repetirse; se prefiere a perderlo.
+- **Sin movimientos:** el correo se envía y lo dice.
+- **Pantalla:** tiene su propia entrada en el menú, "Configuración de reportes". La exportación manual a Excel sigue en Movimientos.
+- **Servicios:** GitHub Actions en un repositorio privado y Brevo.
+
+## Decisiones propuestas
+
+Las tomé al escribir el diseño y se pueden corregir:
+
+- **Una programación por frecuencia:** sin filtros, dos programaciones diarias enviarían el mismo correo. La base lo impide con una restricción única sobre `report_type` y `cron_expression`, incluida en la migración, y la API responde `409`.
+- **Sin biblioteca de cron:** la API recibe la frecuencia por nombre, la guarda como una de las tres expresiones y calcula las fechas con ella.
+- **Editar o reactivar** calcula `next_run_at` desde ese momento y borra el fallo. No se envía lo ocurrido mientras estuvo desactivada.
+- **Reporte demasiado grande:** más de 50,000 filas cuenta como fallo. Para salir de él, el administrador desactiva y reactiva la programación, y descarga a mano los periodos que falten.
+- **Contenido de la pantalla:** lista frecuencia, próxima ejecución, estado y último fallo, y permite crear, editar, activar y desactivar. El tipo de reporte se muestra como "Movimientos", porque es el único. La zona horaria es la del navegador.
+- **Permisos:** las programaciones son solo para el administrador. El encargado no ve la entrada en el menú.
+- **Endpoint de ejecución:** `POST /api/report-schedules/run`, sin sesión de usuario. Exige un secreto en una cabecera, comparado en tiempo constante, y tiene límite de peticiones. Sin secreto configurado rechaza todas las llamadas. Responde con error si falló algún reporte, sin incluir datos del negocio.
+- **Correo:** un mensaje a todos los administradores, con el periodo en el asunto y el Excel adjunto. Se envía por la API HTTP de Brevo. `last_error` guarda un mensaje entendible, sin claves ni correos.
+- **Configuración:** la clave de Brevo, el remitente y el secreto se manejan según [ADR-013](adr/ADR-013-configuracion-local-y-secretos.md). Sin Brevo configurado, la API arranca y cada envío queda como fallo.
+- **Workflow:** corre a las 09:00 UTC (03:00 en el centro de México), espera hasta 3 minutos por intento y reintenta si la API no responde. También se puede lanzar a mano.
 
 ## Criterios de aceptación
 
-- Las ventas de hoy coinciden, en importe y número, con el historial de ventas filtrado por hoy.
-- La gráfica muestra 7 días, la suma de cada uno coincide con sus ventas, y el total, con la suma de los 7.
-- Lo vendido ayer coincide con el historial de ventas filtrado por ese día.
-- Al abrir o cerrar un turno y volver a Inicio, la tarjeta de caja muestra el estado correcto.
-- Una venta cerca de la medianoche cuenta en el día local correcto.
-- Los productos activos y las existencias bajas coinciden con Productos; los desactivados no cuentan como existencias bajas.
-- La lista muestra los productos con existencias bajas, del que tiene menos al que tiene más, y no permite ninguna acción.
-- La pantalla ya no muestra "Para revisar", "Un buen hábito" ni "Actividad reciente".
-- Registrar una venta y volver a Inicio muestra los datos actualizados.
-- Con la base vacía, la pantalla muestra ceros y avisa que no hay existencias bajas, sin errores.
-- Un encargado no ve Inicio, y la API le responde `403`.
-- No queda código que use datos de demostración.
+- El administrador crea, consulta, edita, activa y desactiva programaciones. Un encargado recibe `403`.
+- Al vencer una programación, los administradores activos reciben el Excel del periodo correcto; los encargados y los usuarios inactivos, no.
+- Los movimientos cerca de la medianoche entran en el periodo local correcto.
+- Llamar dos veces al endpoint el mismo día no repite un envío correcto.
+- Después de varios días sin ejecuciones llega un solo reporte, sin huecos.
+- Si Brevo falla dos veces, se guarda el fallo, el workflow termina con error y el reporte se envía en la siguiente ejecución correcta.
+- El fallo de una programación no impide enviar las demás.
+- Sin el secreto correcto, el endpoint responde `401` y no envía nada.
 
 ## Cómo comprobar que está listo
 
-1. Las funciones se aplican sobre una base vacía y sobre la actual.
-2. Hay pruebas de integración para los totales, los días sin ventas, el cambio de día en la zona horaria, los productos desactivados, el orden y el límite de la lista, `400`, `401` y `403`, y pruebas del frontend para la llamada a la API.
+1. Las migraciones y funciones se aplican sobre una base vacía y sobre la actual.
+2. Hay pruebas unitarias de los periodos y las fechas, pruebas de integración de los criterios anteriores con un envío de correo falso, y pruebas del frontend para las llamadas a la API.
 3. `dotnet test`, `pnpm lint`, `pnpm test` y `pnpm build` terminan sin errores.
-4. Con la API y la base locales, se comparan los datos de Inicio con Ventas y Productos, en tamaño de escritorio y de celular, con un administrador y con un encargado.
-5. Se actualizan el [plan de implementación](IMPLEMENTATION_PLAN.md) y los listados de pruebas de `docs/testing`.
+4. Con Brevo configurado, una ejecución manual del workflow entrega un correo real.
+5. Se agrega el ADR-027 y se actualizan RF-021, el [plan de implementación](IMPLEMENTATION_PLAN.md) y los listados de pruebas de `docs/testing`.
+
+## Lo que debe hacer el dueño del repositorio
+
+- Crear la cuenta de Brevo, verificar el remitente y generar la clave.
+- Guardar las variables y los secretos en Render y en GitHub, según la tabla del [ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md#configuración).
+- Hacer privado el repositorio y comprobar que Render conserva el acceso.
+- Llevar los cambios a `main`: el cron solo corre desde ahí, y la migración llega a Neon con ese push.

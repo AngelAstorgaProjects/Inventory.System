@@ -33,7 +33,7 @@ public class InventoryController : ControllerBase
     {
         var result = await _inventoryService.ExportStockMovementsAsync(query.ToFilters(), CurrentUserId, ct);
         return result.IsSuccess
-            ? File(result.Value!, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            ? File(result.Value!.Content, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
             : result.Error!.ToProblem();
     }
 

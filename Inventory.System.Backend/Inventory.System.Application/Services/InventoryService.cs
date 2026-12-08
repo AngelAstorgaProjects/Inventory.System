@@ -51,13 +51,13 @@ public class InventoryService : IInventoryService
     public Task<PaginationResult<StockMovementListItem>> GetPaginatedStockMovementsAsync(StockMovementPaginationFilters filters, CancellationToken ct) =>
         _inventoryRepository.GetPaginatedStockMovementsAsync(filters, ct);
 
-    public async Task<Result<byte[]>> ExportStockMovementsAsync(StockMovementReportFilters filters, int currentUserId, CancellationToken ct)
+    public async Task<Result<StockMovementReport>> ExportStockMovementsAsync(StockMovementReportFilters filters, int currentUserId, CancellationToken ct)
     {
         var user = await _userRepository.GetUserByIdAsync(currentUserId);
         if (user is null)
         {
             _logger.LogWarning("Stock movements report not built: user {UserId} not found", currentUserId);
-            return Result<byte[]>.Failure(UserErrors.UserNotFound);
+            return Result<StockMovementReport>.Failure(UserErrors.UserNotFound);
         }
 
         // One row over the limit is enough to know that the report does not fit
@@ -65,10 +65,11 @@ public class InventoryService : IInventoryService
         if (rows.Count > ReportMaxRows)
         {
             _logger.LogWarning("Stock movements report not built: more than {MaxRows} rows", ReportMaxRows);
-            return Result<byte[]>.Failure(InventoryErrors.ReportTooLarge);
+            return Result<StockMovementReport>.Failure(InventoryErrors.ReportTooLarge);
         }
 
-        return Result<byte[]>.Success(_reportBuilder.Build(filters, $"{user.Name} {user.LastName}", rows));
+        return Result<StockMovementReport>.Success(
+            new StockMovementReport(_reportBuilder.Build(filters, $"{user.Name} {user.LastName}", rows), rows.Count));
     }
 
     public async Task<Result<IReadOnlyList<Guid>>> RegisterEntryAsync(RegisterEntryCommand command, int currentUserId)

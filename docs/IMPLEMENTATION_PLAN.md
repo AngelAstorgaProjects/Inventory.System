@@ -22,7 +22,7 @@ La estructura de cada capa se construye con el primer módulo que la necesita, n
 | 4 | Inventario | De punta a punta. | Registrar existencias y movimientos que participan en la venta. |
 | 5 | Caja | De punta a punta. | Abrir un turno para registrar ventas. El corte y cierre con ventas reales se verifican después de integrar Ventas. |
 | 6 | Ventas | De punta a punta. | Validar turno y existencias, guardar venta y partidas, y registrar movimientos en una transacción. |
-| 7 | Reportes | Reporte de movimientos en Excel, de punta a punta. Los reportes programados (RF-021) quedan pendientes hasta elegir el hosting. | Consultar los datos persistidos por los módulos que alimentan cada reporte. |
+| 7 | Reportes | Reporte de movimientos en Excel y su envío programado por correo (RF-021, [ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md)), de punta a punta. Falta comprobar un envío real con Brevo. | Consultar los datos persistidos por los módulos que alimentan cada reporte. |
 | 8 | Discrepancias | De punta a punta (RF-025). | Comparar el conteo con las existencias y consultar los movimientos persistidos por Inventario y Ventas. |
 | 9 | Inicio | De punta a punta (RF-026), solo para el administrador. | Resumir los datos persistidos por Ventas, Productos y Caja. |
 
@@ -54,7 +54,7 @@ Son posibilidades, no compromisos. Ninguna bloquea los módulos anteriores. Ante
 | Integración | Para qué serviría | Módulo | Qué implica |
 | ----------- | ----------------- | ------ | ----------- |
 | Open Food Facts | Sugerir nombre e imagen al registrar un producto por su código de barras. | Productos | El usuario confirma los datos sugeridos. Si el producto no aparece o el servicio falla, el registro manual sigue igual. |
-| Resend o Brevo | Enviar por correo los reportes programados y el corte del día. | Reportes | Definir destinatarios y reintentos. |
+| Brevo | Enviar por correo el corte del día. Ya se usa para los reportes programados ([ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md)). | Reportes | Definir el contenido y cuándo se envía. |
 | Facturapi o Facturama | Emitir facturas CFDI. | Ventas | Ampliar el alcance: datos fiscales del cliente y de los productos, e impuestos. |
 | Mercado Pago Point o Clip | Cobrar con tarjeta. | Ventas y Caja | Ampliar el alcance: la base solo admite efectivo, y el corte y el arqueo tendrían que separar los métodos de pago. |
 | Telegram Bot API o WhatsApp Cloud API | Enviar alertas de productos agotados y el corte del día como alternativa al push ([ADR-025](adr/ADR-025-notificaciones-push-de-productos-agotados.md)). | Notificaciones | Vincular la cuenta de cada administrador. |

@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<ISaleRepository, SaleRepository>();
         services.AddScoped<IPushSubscriptionRepository, PushSubscriptionRepository>();
         services.AddScoped<IDashboardRepository, DashboardRepository>();
+        services.AddScoped<IReportScheduleRepository, ReportScheduleRepository>();
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
@@ -50,6 +51,13 @@ public static class DependencyInjection
             .Validate(o => o.IsConfigured || o.IsEmpty, "Push:Subject, Push:PublicKey and Push:PrivateKey must be all set or all empty.")
             .ValidateOnStart();
         services.AddHttpClient<IPushNotifier, WebPushNotifier>();
+
+        // Email is optional: with no account the API works and every scheduled report is saved as failed
+        services.AddOptions<BrevoOptions>()
+            .Bind(configuration.GetSection(BrevoOptions.SectionName))
+            .Validate(o => o.IsConfigured || o.IsEmpty, "Brevo:ApiKey, Brevo:SenderEmail and Brevo:SenderName must be all set or all empty.")
+            .ValidateOnStart();
+        services.AddHttpClient<IReportEmailSender, BrevoReportEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(25));
 
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IHashService, HashService>();

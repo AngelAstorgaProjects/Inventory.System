@@ -108,6 +108,7 @@ public sealed class TestDatabase(NpgsqlDataSource dataSource, IHashService hashS
 
         foreach (var username in _usernames)
         {
+            await ExecuteAsync("DELETE FROM report_schedules WHERE user_id IN (SELECT id FROM users WHERE username = $1)", username);
             await ExecuteAsync("DELETE FROM push_subscriptions WHERE user_id IN (SELECT id FROM users WHERE username = $1)", username);
             await ExecuteAsync("DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE username = $1)", username);
             await ExecuteAsync("DELETE FROM users WHERE username = $1", username);

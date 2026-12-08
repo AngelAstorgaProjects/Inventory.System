@@ -1,5 +1,8 @@
+using Inventory.System.Application.Interfaces.Reports;
+using Inventory.System.Tests.Unit.Fakes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -10,6 +13,9 @@ namespace Inventory.System.Tests.Integration.Infrastructure;
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     public const string AllowedOrigin = "http://localhost:5173";
+    public const string ReportRunKey = "test-only-report-key-with-32-chars";
+
+    public FakeReportEmailSender Emails { get; } = new();
 
     private readonly string _connectionString = ReadConnectionString();
 
@@ -49,6 +55,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Push:PrivateKey", "");
         // Never send telemetry from tests, whatever the local settings hold
         builder.UseSetting("OTEL_EXPORTER_OTLP_ENDPOINT", "");
+        builder.UseSetting("Reports:RunKey", ReportRunKey);
+        // Never send real emails from tests, whatever the local settings hold
+        builder.ConfigureTestServices(services => services.AddSingleton<IReportEmailSender>(Emails));
     }
 
     private static string ReadConnectionString()
