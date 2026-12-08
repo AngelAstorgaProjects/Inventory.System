@@ -35,52 +35,53 @@ export function PendingSales() {
   }
 
   const total = pending.reduce((cents, sale) => cents + Math.round(totalOf(sale) * 100), 0) / 100;
-  const connection = offline
-    ? `Sin conexión · ${catalogAt ? `existencias del ${dateTime(new Date(catalogAt).toISOString())}` : "este dispositivo aún no tiene el catálogo"}`
-    : "Ventas por sincronizar";
+  const catalog = catalogAt ? `Existencias del ${dateTime(new Date(catalogAt).toISOString())}` : "Este dispositivo aún no tiene el catálogo";
 
   return (
     <Alert
       className="storage-alert"
       type="warning"
       showIcon
-      title={connection}
+      title={offline ? "Sin conexión" : "Ventas por sincronizar"}
       action={<SyncButton />}
       description={
-        pending.length > 0 && (
-          <>
-            <strong>
-              {pending.length} {pending.length === 1 ? "venta pendiente" : "ventas pendientes"} · {money(total)}
-            </strong>
-            <ul className="pending-sales">
-              {pending.map((sale) => (
-                <li key={sale.id}>
-                  <span>
-                    {dateTime(sale.soldAt)} · {money(totalOf(sale))} · {sale.sellerName}
-                  </span>
-                  {sale.error && <span className="negative">{sale.error}</span>}
-                  {!isAdmin && sale.sellerUserId !== user.id && (
-                    <span>Debe iniciar sesión {sale.sellerName} o un administrador para enviarla.</span>
-                  )}
-                  {!isAdmin && sale.rejected && <span>Un administrador debe revisarla en este dispositivo.</span>}
-                  {isAdmin && sale.rejected && (
-                    <Popconfirm
-                      title="El dinero de esta venta no quedará registrado. ¿Descartarla?"
-                      okText="Descartar"
-                      cancelText="Conservar"
-                      okButtonProps={{ danger: true }}
-                      onConfirm={() => discard(sale)}
-                    >
-                      <Button danger size="small">
-                        Descartar
-                      </Button>
-                    </Popconfirm>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
-        )
+        <>
+          {offline && <div>{catalog}</div>}
+          {pending.length > 0 && (
+            <>
+              <strong>
+                {pending.length} {pending.length === 1 ? "venta pendiente" : "ventas pendientes"} por {money(total)}
+              </strong>
+              <ul className="pending-sales">
+                {pending.map((sale) => (
+                  <li key={sale.id}>
+                    <span>
+                      {dateTime(sale.soldAt)} · {money(totalOf(sale))} · {sale.sellerName}
+                    </span>
+                    {sale.error && <span className="negative">{sale.error}</span>}
+                    {!isAdmin && sale.sellerUserId !== user.id && (
+                      <span>Debe iniciar sesión {sale.sellerName} o un administrador para enviarla.</span>
+                    )}
+                    {!isAdmin && sale.rejected && <span>Un administrador debe revisarla en este dispositivo.</span>}
+                    {isAdmin && sale.rejected && (
+                      <Popconfirm
+                        title="El dinero de esta venta no quedará registrado. ¿Descartarla?"
+                        okText="Descartar"
+                        cancelText="Conservar"
+                        okButtonProps={{ danger: true }}
+                        onConfirm={() => discard(sale)}
+                      >
+                        <Button danger size="small">
+                          Descartar
+                        </Button>
+                      </Popconfirm>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
       }
     />
   );
