@@ -32,6 +32,7 @@ import { offlineDb } from "./features/offline/offlineDb";
 import { blocksLogout } from "./features/offline/offlineSales";
 import { startSync, sync } from "./features/offline/offlineStore";
 import { SalesPage } from "./features/sales/SalesPage";
+import { ScanForSalePage } from "./features/sales/scan/ScanForSalePage";
 import { CashPage } from "./features/cash/CashPage";
 import { MovementsPage } from "./features/movements/list/MovementsPage";
 import { DiscrepanciesPage } from "./features/discrepancies/list/DiscrepanciesPage";
@@ -43,6 +44,8 @@ const modules = [
   { key: "productos", label: "Productos", icon: <AppstoreOutlined /> },
   { key: "ventas", label: "Ventas", icon: <ShoppingCartOutlined /> },
   { key: "caja", label: "Caja", icon: <WalletOutlined /> },
+  // After the modules of the bottom bar, and only in the menu of the phone
+  { key: "escanear", label: "Escanear para venta", icon: <BarcodeOutlined />, className: "mobile-only" },
   { key: "movimientos", label: "Movimientos", icon: <SwapOutlined /> },
   { key: "discrepancias", label: "Discrepancias", icon: <AuditOutlined /> },
   { key: "usuarios", label: "Usuarios y roles", icon: <TeamOutlined /> },
@@ -204,6 +207,7 @@ function Workspace() {
             />
             <Route path="productos" element={<ProductsPage />} />
             <Route path="ventas" element={<SalesPage />} />
+            <Route path="escanear" element={<ScanForSalePage />} />
             <Route
               path="caja"
               element={

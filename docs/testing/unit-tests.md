@@ -1,6 +1,6 @@
 # Pruebas unitarias
 
-Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 202 pruebas que generan 265 casos, y el frontend tiene 100 pruebas. En la ejecución del 2026-12-08 se aprobaron todas.
+Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 214 pruebas que generan 284 casos, y el frontend tiene 145 pruebas. En la ejecución del 2026-12-08 se aprobaron todas.
 
 Las pruebas de la API con PostgreSQL están en [Pruebas de integración](integration-tests.md).
 
@@ -37,12 +37,12 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | Productos | 29 | 35 |
 | Inventario | 42 | 50 |
 | Caja | 31 | 46 |
-| Ventas | 36 | 49 |
+| Ventas | 42 | 55 |
 | Discrepancias | 12 | 12 |
 | Notificaciones | 4 | 5 |
 | Reportes programados | 18 | 29 |
 | Persistencia | 1 | 6 |
-| **Total** | **208** | **278** |
+| **Total** | **214** | **284** |
 
 ### Autenticación
 
@@ -314,6 +314,22 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `RegisterSaleRequest_WithoutARequiredValue_FailsToDeserialize` | El identificador, el importe recibido, el total esperado y la cantidad son obligatorios. | 4 |
 | `GetSalesQuery_WithFromAfterTo_ReturnsAnError` | Se rechaza un rango de fechas invertido. | 1 |
 
+**Archivo:** [ScanRelayTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Sales/ScanRelayTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `Publish_WithoutListener_ReturnsFalse` | Sin una computadora escuchando, el código no se entrega ni se guarda para después. | 1 |
+| `Publish_ReachesOnlyTheSameUser` | El código llega solo al mismo usuario. | 1 |
+| `Publish_ReachesTheNewestListener_AndThePreviousOneWhenItCloses` | Recibe la conexión más reciente y, al cerrarse, la anterior. | 1 |
+| `Publish_AfterAnOlderScreenReconnects_StillReachesTheNewestScreen` | Una pantalla anterior que se reconecta conserva su lugar. | 1 |
+
+**Archivo:** [ScanStreamTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Sales/ScanStreamTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `Stream_StartsWithReady_AndEndsWhenItsLifetimeEnds` | La conexión avisa que está lista y termina sin error al acabar su duración. | 1 |
+| `Stream_SendsPings_WhileNothingIsScanned` | Sin códigos se envían señales de vida, y un código posterior llega. | 1 |
+
 ### Discrepancias
 
 **Archivo:** [StockCountTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/StockCounts/StockCountTests.cs)
@@ -405,12 +421,13 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | Caja | 13 |
 | Ventas | 15 |
 | Ventas sin conexión | 26 |
+| Teléfono como lector | 18 |
 | Discrepancias | 10 |
 | Notificaciones | 3 |
 | Colores | 3 |
 | Inicio | 1 |
 | Reportes programados | 5 |
-| **Total** | **127** |
+| **Total** | **145** |
 
 ### Sesión y peticiones
 
@@ -585,6 +602,30 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `the built files come from the cache` | Los archivos de la compilación salen de la copia. |
 | `the API, other sites, other methods and unknown files are left to the browser` | La API, otros sitios, otros métodos y archivos desconocidos no pasan por la copia. |
 | `in development nothing is intercepted` | En desarrollo no se intercepta nada. |
+
+### Teléfono como lector
+
+**Archivo:** [scans.test.mjs](../../Inventory.System.Frontend/tests/scans.test.mjs)
+
+| Prueba | Qué comprueba |
+| --- | --- |
+| `an event split in several chunks is read once` | Un evento partido en fragmentos se lee una vez. Son dos pruebas, una por tipo de salto de línea. |
+| `several events in one chunk are read in order, and one cut by the end is dropped` | Varios eventos juntos se leen en orden, y uno incompleto se descarta. |
+| `only scan events reach the sale` | Solo los códigos llegan a la venta. |
+| `a closed connection opens again` | Una conexión cerrada se abre de nuevo. |
+| `a screen keeps its place when it connects again` | Al reconectarse, la pantalla envía la hora en que se abrió. |
+| `a silent connection is cancelled and opened again` | Una conexión sin señales se cancela y se abre de nuevo. |
+| `failures wait longer each time and ready resets the wait` | Cada fallo espera más, y conectarse reinicia la espera. |
+| `an expired token is renewed once` | Un token vencido se renueva una sola vez. |
+| `a lost session stops listening` | Sin sesión válida se deja de escuchar. |
+| `a user without permission stops listening` | Sin permiso se deja de escuchar. |
+| `leaving the screen cancels the open connection and any wait` | Salir de la pantalla cancela la conexión y las esperas. |
+| `a barcode counts again only after it leaves the camera` | Un código vuelve a contar solo después de dejar de verse. |
+| `two barcodes in view do not count again and again` | Dos códigos a la vista no se cuentan una y otra vez. |
+| `a barcode is sent once, even when the connection fails` | Un código se envía una sola vez, aunque falle la red. |
+| `a barcode that waited too long is cancelled, so it cannot reach the next sale` | Un envío que tarda demasiado se cancela. |
+| `a barcode is not sent after a session renewal that took too long` | Si renovar la sesión tarda demasiado, el código ya no se envía. |
+| `a lost answer does not say that the barcode failed` | Si se pierde la respuesta, no se afirma que el envío falló. |
 
 ### Discrepancias
 

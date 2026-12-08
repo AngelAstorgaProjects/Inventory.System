@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Link } from "react-router";
 import { Alert, App, Button, ConfigProvider, InputNumber, Popconfirm, Spin, Tooltip } from "antd";
 import { DeleteOutlined, ShoppingCartOutlined } from "@ant-design/icons";
@@ -13,6 +13,7 @@ import { offlineDb } from "../../offline/offlineDb";
 import { chargeSale, offlineSaleError, toPendingSale } from "../../offline/offlineSales";
 import { answerTimeoutMs, deviceProducts, findProducts, findShift, isOffline, reloadOffline, reportUnreachable, useOffline } from "../../offline/offlineStore";
 import { getProduct } from "../../products/productsApi";
+import { listenToScans } from "../scan/saleScans";
 import { registerSale } from "../salesApi";
 import {
   addSaleLine,
@@ -42,7 +43,7 @@ type Charged = { saleNumber: string | null; total: number; amountReceived: numbe
 
 // Builds a cash sale in the open shift, with or without a connection. Any error keeps the lines, so the sale is not lost.
 export function SaleRegister({ onSaved }: { onSaved: () => void }) {
-  const { message } = App.useApp();
+  const { message, notification } = App.useApp();
   // RequireAuth only renders this with a user
   const user = useSession().user!;
   const [shift, setShift] = useState<ShiftState>("loading");
@@ -78,18 +79,34 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
     setSaved(null);
   }
 
-  async function scan(code: string) {
+  async function scan(code: string, showError: (text: string) => void = (text) => void message.error(text)) {
     setScans((count) => count + 1);
     try {
       const product = (await findProducts(code)).find((item) => item.barcode === code);
       if (product) edit((current) => addSaleLine(current, product));
-      else void message.error(saleText.scanNotFound);
+      else showError(saleText.scanNotFound);
     } catch (failure) {
-      void message.error(errorText(failure));
+      showError(errorText(failure));
     } finally {
       setScans((count) => count - 1);
     }
   }
+
+  const scanFromPhone = useEffectEvent((code: string) => {
+    // Stays until it is closed: the user is looking at the phone, which only knows that the barcode was sent
+    const showError = (description: string) =>
+      notification.error({ key: code, title: saleText.phoneScanNotAdded(code), description, duration: 0, placement: "bottomLeft" });
+    if (saving) showError(saleText.scanWhileCharging);
+    else if (unanswered) showError(saleText.scanWhileUnconfirmed);
+    else void scan(code, showError);
+  });
+  const selling = shift === "open";
+  useEffect(() => {
+    if (!selling) return;
+    const screen = new AbortController();
+    void listenToScans((code) => scanFromPhone(code), screen.signal);
+    return () => screen.abort();
+  }, [selling]);
 
   function startSale() {
     setSaleId(crypto.randomUUID());

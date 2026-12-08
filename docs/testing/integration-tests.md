@@ -1,6 +1,6 @@
 # Pruebas de integración
 
-Comprueban la API junto con una base PostgreSQL real: permisos, validación, funciones SQL, transacciones y bloqueos. Son 165 pruebas que generan 276 casos. En la ejecución del 2026-12-08 se aprobaron todos.
+Comprueban la API junto con una base PostgreSQL real: permisos, validación, funciones SQL, transacciones y bloqueos. Son 191 pruebas que generan 319 casos. En la ejecución del 2026-12-08 se aprobaron todos.
 
 Las pruebas de piezas aisladas están en [Pruebas unitarias](unit-tests.md).
 
@@ -34,12 +34,12 @@ También se ejecutan en GitHub Actions con el workflow [Backend CI](../../.githu
 | Productos | 20 | 30 |
 | Inventario | 27 | 56 |
 | Caja | 23 | 38 |
-| Ventas | 40 | 68 |
+| Ventas | 45 | 74 |
 | Discrepancias | 14 | 30 |
 | Notificaciones | 6 | 8 |
 | Inicio | 5 | 9 |
 | Reportes programados | 20 | 27 |
-| **Total** | **186** | **313** |
+| **Total** | **191** | **319** |
 
 ## Autenticación
 
@@ -255,6 +255,16 @@ Registro de ventas, historial y detalle. Es el flujo que une caja, productos e i
 | `Offline_WithAnAmountBelowTheTotal_Returns409_AndSavesNothing` | Un importe menor al total responde `409` y no guarda nada. | 1 |
 | `Offline_WithInvalidData_Returns400_AndSavesNothing` | Los datos faltantes o inválidos responden `400` y no guardan nada. | 15 |
 | `Offline_WithoutSession_Returns401` | Sin sesión se responde `401`. | 1 |
+
+**Archivo:** [ScansTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Integration/Sales/ScansTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `Scans_ReachTheListenerOfTheSameUser` | Un código enviado desde otra sesión del mismo usuario llega a la conexión abierta. | 1 |
+| `Scans_AfterAnOlderScreenReconnects_StillReachTheNewestScreen` | Una pantalla anterior que se reconecta no quita los códigos a la más reciente. | 1 |
+| `Scans_OfAnotherUser_Return409` | El código de otro usuario no se entrega y responde `409`. | 1 |
+| `Scans_WithoutSession_Return401` | Sin sesión no se puede escuchar ni enviar. | 1 |
+| `Scans_WithAnInvalidBarcode_Return400` | Un código vacío o de más de 50 caracteres responde `400`. | 2 |
 
 ## Discrepancias
 

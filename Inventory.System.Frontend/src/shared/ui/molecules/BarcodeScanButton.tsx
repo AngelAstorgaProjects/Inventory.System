@@ -39,7 +39,8 @@ export function BarcodeScanButton({ onScan, label = "Escanear", compact = false 
   );
 }
 
-function CameraReader({ onScan }: { onScan: (code: string) => void }) {
+// continuous keeps reading after the first barcode, and calls onScan for every read of the same one
+export function CameraReader({ onScan, continuous = false }: { onScan: (code: string) => void; continuous?: boolean }) {
   const previewRef = useRef<HTMLDivElement>(null);
   const onScanRef = useRef(onScan);
   const [error, setError] = useState<string | null>(null);
@@ -75,13 +76,15 @@ function CameraReader({ onScan }: { onScan: (code: string) => void }) {
           ]],
           [DecodeHintType.TRY_HARDER, true],
         ]);
-        return new BrowserMultiFormatReader(hints).decodeFromConstraints(
+        // Faster than the default 500 ms: a couple of blurred frames must not look like the barcode left the camera
+        const options = continuous ? { delayBetweenScanAttempts: 200, delayBetweenScanSuccess: 200 } : undefined;
+        return new BrowserMultiFormatReader(hints, options).decodeFromConstraints(
           // The back camera when there is one (it faces the product), and more pixels so thin bars stay readable
           { video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } } },
           video,
           (result) => {
             if (!result || finished) return;
-            stop();
+            if (!continuous) stop();
             onScanRef.current(result.getText());
           },
         );
@@ -94,7 +97,7 @@ function CameraReader({ onScan }: { onScan: (code: string) => void }) {
       .catch((failure: unknown) => setError(cameraErrorText(failure, window.isSecureContext)));
 
     return stop;
-  }, []);
+  }, [continuous]);
 
   if (error) return <Alert type="error" showIcon title={error} />;
 

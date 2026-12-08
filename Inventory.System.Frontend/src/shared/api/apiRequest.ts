@@ -56,6 +56,11 @@ export async function apiDownload(path: string) {
   return (await sendRequest(path, {})).blob();
 }
 
+// Resolves to the content as it arrives, for an answer that stays open.
+export async function apiStream(path: string, signal: AbortSignal) {
+  return (await sendRequest(path, { signal })).body!;
+}
+
 export function jsonBody(method: string, body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }

@@ -525,6 +525,9 @@ Usuario autorizado.
   en su turno original, aunque el precio, las existencias, el estado del
   producto o el turno hayan cambiado. El sistema deberá marcar lo que un
   administrador deba revisar ([ADR-028](adr/ADR-028-ventas-sin-conexion.md)).
+- El usuario deberá poder escanear los productos con su teléfono y verlos en
+  la venta que tiene abierta en la computadora con el mismo usuario
+  ([ADR-029](adr/ADR-029-telefono-como-lector-con-sse.md)).
 
 ---
 
@@ -2457,6 +2460,7 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-026](adr/ADR-026-monitoreo-con-opentelemetry-y-grafana.md) | Monitoreo con OpenTelemetry y Grafana: registros, métricas y trazas de la API | Accepted |
 | [ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md) | Reportes programados que inicia GitHub Actions y la API envía por correo con Brevo | Accepted |
 | [ADR-028](adr/ADR-028-ventas-sin-conexion.md) | Ventas sin conexión con una cola en el dispositivo, reenvío sin duplicados y existencias negativas | Accepted |
+| [ADR-029](adr/ADR-029-telefono-como-lector-con-sse.md) | Teléfono como lector de códigos de la venta abierta en la computadora, con SSE | Accepted |
 
 ---
 
