@@ -102,31 +102,31 @@ Alta, edición, consulta y cambio de estado. Solo el administrador tiene acceso.
 | `GetById_WhenMissing_Returns404` | Consultar un usuario inexistente responde `404`. | 1 |
 | `List_FiltersBySearchRoleAndStatus_AndOrdersByUsername` | La lista filtra por texto, rol y estado, y ordena por nombre de usuario. | 1 |
 | `List_WithInvalidQuery_Returns400` | Se rechazan un orden o rol inexistente, la página 0 y más de 100 elementos por página. | 4 |
-| `EveryEndpoint_AsClerk_Returns403` | El encargado recibe `403` en todos los endpoints de usuarios. | 1 |
+| `EveryEndpoint_AsClerk_Returns403` | El cajero recibe `403` en todos los endpoints de usuarios. | 1 |
 | `Users_WithoutSession_Return401` | Sin sesión se responde `401`. | 1 |
 
 ## Productos
 
-Catálogo de productos. El administrador lo modifica y el encargado solo lo consulta.
+Catálogo de productos. El administrador lo modifica y el cajero solo lo consulta.
 
 **Archivo:** [ProductsTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Integration/Products/ProductsTests.cs)
 
 | Prueba | Qué comprueba | Casos |
 | --- | --- | ---: |
 | `Create_AsAdmin_Returns201_WithZeroStock` | El administrador crea un producto, que empieza con cero existencias. | 1 |
-| `Create_AsClerk_Returns403` | El encargado no puede crear productos. | 1 |
+| `Create_AsClerk_Returns403` | El cajero no puede crear productos. | 1 |
 | `Create_WithBarcodeInUse_Returns409` | Un código de barras repetido se rechaza con `409`. | 1 |
 | `Create_WithInvalidData_Returns400` | Se rechazan el nombre vacío, en blanco, largo o faltante, el código demasiado largo y el precio negativo, con tres decimales, mayor al límite o faltante. | 9 |
 | `Update_AsAdmin_ChangesData_AndKeepsStock` | Editar cambia los datos sin modificar las existencias. | 1 |
-| `Update_AsClerk_Returns403` | El encargado no puede editar productos. | 1 |
+| `Update_AsClerk_Returns403` | El cajero no puede editar productos. | 1 |
 | `Update_WhenMissing_Returns404` | Editar un producto inexistente responde `404`. | 1 |
 | `Update_WithBarcodeOfAnotherProduct_Returns409` | No se puede usar el código de barras de otro producto. | 1 |
 | `SetStatus_AsAdmin_DeactivatesAndReactivates` | El administrador desactiva y reactiva un producto. | 1 |
-| `SetStatus_AsClerk_Returns403` | El encargado no puede cambiar el estado. | 1 |
+| `SetStatus_AsClerk_Returns403` | El cajero no puede cambiar el estado. | 1 |
 | `SetStatus_Twice_KeepsTheRequestedValue` | Repetir la misma solicitud conserva el estado pedido, sin alternarlo. | 1 |
 | `SetStatus_WhenMissing_Returns404` | Cambiar el estado de un producto inexistente responde `404`. | 1 |
 | `SetStatus_WithoutIsActive_Returns400` | Cambiar el estado sin indicar el valor responde `400`. | 1 |
-| `GetById_AsClerk_ReturnsDetail` | El encargado puede consultar el detalle. | 1 |
+| `GetById_AsClerk_ReturnsDetail` | El cajero puede consultar el detalle. | 1 |
 | `GetById_WhenMissing_Returns404` | Consultar un producto inexistente responde `404`. | 1 |
 | `List_FiltersBySearchAndStatus_AndOrdersByPrice` | La lista filtra por texto y estado, y ordena por precio. | 1 |
 | `List_SearchesByBarcode_AndPaginates` | La lista busca por código de barras y divide los resultados en páginas. | 1 |
@@ -166,7 +166,7 @@ Entradas, ajustes e historial de movimientos. Solo el administrador tiene acceso
 | `List_WithInvalidQuery_Returns400` | Se rechazan un tipo u orden inexistente, la página 0, más de 100 elementos por página y un rango de fechas invertido. | 5 |
 | `Export_WithInvalidQuery_Returns400` | Se rechaza la exportación sin periodo completo, sin zona horaria o con una inexistente, con un periodo vacío y con un tipo inexistente. | 6 |
 | `GetById_WhenMissing_Returns404` | Consultar un movimiento inexistente responde `404`. | 1 |
-| `EveryEndpoint_AsClerk_Returns403_AndChangesNothing` | El encargado recibe `403` y no cambia ningún dato. | 1 |
+| `EveryEndpoint_AsClerk_Returns403_AndChangesNothing` | El cajero recibe `403` y no cambia ningún dato. | 1 |
 | `Movements_WithoutSession_Return401` | Sin sesión se responde `401`. | 1 |
 | `EntryAndAdjustment_FixNegativeStock` | Una entrada y un ajuste corrigen existencias negativas. | 1 |
 
@@ -178,16 +178,16 @@ Apertura y cierre de turnos, arqueo, historial y corte de caja.
 
 | Prueba | Qué comprueba | Casos |
 | --- | --- | ---: |
-| `Open_WithZeroBalance_AsClerk_IsTheOpenShift` | El encargado puede abrir un turno con $0.00. | 1 |
+| `Open_WithZeroBalance_AsClerk_IsTheOpenShift` | El cajero puede abrir un turno con $0.00. | 1 |
 | `Open_WithAnInvalidBalance_Returns400_AndOpensNothing` | Se rechaza el monto faltante, nulo, negativo, no numérico, con tres decimales o mayor al límite, y no se abre el turno. | 6 |
 | `Open_WhileAnotherIsOpen_Returns409` | No se puede abrir un turno si ya hay otro abierto. | 1 |
 | `Openings_AtTheSameTime_OpenOnlyOneShift` | De seis aperturas simultáneas, solo una abre el turno. | 1 |
 | `GetOpen_WithoutAnOpenShift_Returns404` | Sin turno abierto, la consulta responde `404`. | 1 |
 | `GetOpen_WithSales_ShowsTheirCountTotalAndTheExpectedCash` | El turno abierto muestra el número de ventas, su total y el efectivo esperado. | 1 |
-| `Close_ByTheClerkWhoOpenedIt_SavesTheClosing_AndReportsTheResult` | El encargado que abrió el turno lo cierra, y el resultado es caja cuadrada, faltante o sobrante según lo contado. | 3 |
+| `Close_ByTheClerkWhoOpenedIt_SavesTheClosing_AndReportsTheResult` | El cajero que abrió el turno lo cierra, y el resultado es caja cuadrada, faltante o sobrante según lo contado. | 3 |
 | `Close_WithoutSales_ExpectsTheOpeningBalance_AndLeavesNoOpenShift` | Sin ventas se espera el monto inicial, y al cerrar no queda turno abierto. | 1 |
-| `Close_ByAnAdministrator_ClosesAShiftOpenedByAClerk` | El administrador puede cerrar el turno de un encargado. | 1 |
-| `Close_ByAClerkWhoDidNotOpenIt_Returns403_AndSavesNothing` | Un encargado no puede cerrar el turno de otra persona. | 1 |
+| `Close_ByAnAdministrator_ClosesAShiftOpenedByAClerk` | El administrador puede cerrar el turno de un cajero. | 1 |
+| `Close_ByAClerkWhoDidNotOpenIt_Returns403_AndSavesNothing` | Un cajero no puede cerrar el turno de otra persona. | 1 |
 | `Close_WithAnInvalidAmount_Returns400_AndSavesNothing` | Se rechaza el efectivo contado faltante, negativo o con tres decimales. | 3 |
 | `Close_AMissingShift_Returns404` | Cerrar un turno inexistente responde `404`. | 1 |
 | `Close_Twice_Returns409` | Un turno cerrado no se puede cerrar otra vez. | 1 |
@@ -199,7 +199,7 @@ Apertura y cierre de turnos, arqueo, historial y corte de caja.
 | `List_FiltersByStatusAndOpeningDates_NewestFirst` | El historial filtra por estado y fecha de apertura, con lo más reciente primero. | 1 |
 | `List_WithInvalidQuery_Returns400` | Se rechazan un estado u orden inexistente, la página 0, más de 100 elementos por página y un rango de fechas invertido. | 5 |
 | `GetById_WhenMissing_Returns404` | Consultar un turno inexistente responde `404`. | 1 |
-| `HistoryDetailAndCut_AsClerk_Return403` | El encargado no puede ver el historial, el detalle ni el corte. | 1 |
+| `HistoryDetailAndCut_AsClerk_Return403` | El cajero no puede ver el historial, el detalle ni el corte. | 1 |
 | `Cash_WithoutSession_Returns401` | Sin sesión se responde `401`. | 1 |
 
 ## Ventas
@@ -210,7 +210,7 @@ Registro de ventas, historial y detalle. Es el flujo que une caja, productos e i
 
 | Prueba | Qué comprueba | Casos |
 | --- | --- | ---: |
-| `Register_OneProduct_AsClerk_SavesTheSaleItemStockAndMovement` | El encargado vende un producto: se guardan la venta, su partida y el movimiento, y bajan las existencias. | 1 |
+| `Register_OneProduct_AsClerk_SavesTheSaleItemStockAndMovement` | El cajero vende un producto: se guardan la venta, su partida y el movimiento, y bajan las existencias. | 1 |
 | `Register_SeveralProducts_InAShiftOpenedByAnotherUser_ChainsTheMovements` | Se venden varios productos en el turno que abrió otra persona, con movimientos encadenados, cambio correcto y folios distintos. | 1 |
 | `Register_KeepsThePriceOfTheSale_WhenTheProductPriceChangesLater` | Cambiar el precio de un producto no altera las ventas anteriores. | 1 |
 | `Register_WhenThePriceChangedSinceTheScreenShowedIt_Returns409_AndSavesNothing` | Si el precio cambió mientras se armaba la venta, se responde `409` y no se guarda nada. | 1 |
@@ -235,7 +235,7 @@ Registro de ventas, historial y detalle. Es el flujo que une caja, productos e i
 | `List_WithInvalidQuery_Returns400` | Se rechazan un orden inexistente, la página 0, más de 100 elementos por página y un rango de fechas invertido. | 4 |
 | `Detail_ShowsItemsAndTheMovementsTheyGenerated_AndTheMovementLinksBack` | El detalle muestra las partidas y sus movimientos, y el movimiento enlaza a su venta. | 1 |
 | `Detail_WhenMissing_Returns404` | Consultar una venta inexistente responde `404`. | 1 |
-| `HistoryAndDetail_AsClerk_Return403` | El encargado no puede ver el historial ni el detalle. | 1 |
+| `HistoryAndDetail_AsClerk_Return403` | El cajero no puede ver el historial ni el detalle. | 1 |
 | `Sales_WithoutSession_Return401` | Sin sesión se responde `401`. | 1 |
 
 **Archivo:** [OfflineSalesTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Integration/Sales/OfflineSalesTests.cs)
@@ -286,7 +286,7 @@ Conteos físicos, sus diferencias y su resolución. Comparten colección con Caj
 | `List_FiltersByProductPendingAndDates_NewestFirst_WithItsTotals` | La lista filtra por producto, pendientes y fechas, del más reciente al más antiguo, con sus totales. | 1 |
 | `List_WithInvalidQuery_Returns400` | Se rechazan filtros no válidos. | 4 |
 | `GetById_WhenMissing_Returns404` | Un conteo inexistente responde `404`. | 1 |
-| `EveryEndpoint_AsClerk_Returns403_AndSavesNothing` | El encargado no puede usar ningún endpoint. | 1 |
+| `EveryEndpoint_AsClerk_Returns403_AndSavesNothing` | El cajero no puede usar ningún endpoint. | 1 |
 | `Register_AndResolve_AProductWithNegativeStock` | Se puede contar y resolver un producto con existencias negativas. | 1 |
 
 ## Notificaciones
@@ -301,7 +301,7 @@ Suscripciones a los avisos de productos agotados.
 | `Subscribe_WithAnInvalidEndpoint_Returns400` | Se rechaza una dirección sin HTTPS, no válida o vacía. | 3 |
 | `Subscribe_WithoutKeys_Returns400` | Una suscripción sin claves responde `400`. | 1 |
 | `Unsubscribe_RemovesOnlyTheCallersOwnSubscription` | Cada usuario solo puede borrar su propia suscripción. | 1 |
-| `SubscribeAndPublicKey_AsClerk_Return403` | El encargado no puede suscribirse ni obtener la clave pública. | 1 |
+| `SubscribeAndPublicKey_AsClerk_Return403` | El cajero no puede suscribirse ni obtener la clave pública. | 1 |
 | `PublicKey_WithoutPushKeys_IsNull` | Sin claves configuradas, la clave pública es nula. | 1 |
 
 ## Inicio
@@ -316,7 +316,7 @@ Resumen de ventas y existencias de la pantalla de inicio.
 | `Summary_CountsProducts_AndListsTheLowestStockFirst` | Cuenta los productos, ignora los desactivados en las existencias bajas y lista primero los que tienen menos. | 1 |
 | `Summary_ListsOnly8LowStockProducts_ButCountsThemAll` | La lista muestra 8 productos como máximo, pero el conteo los incluye a todos. | 1 |
 | `Summary_WithoutAValidTimeZone_Returns400` | Se rechaza una zona horaria vacía, inexistente o con nombre de Windows. | 3 |
-| `Summary_WithoutSession_Returns401_AndAsClerk_Returns403` | Sin sesión responde `401` y a un encargado, `403`. | 1 |
+| `Summary_WithoutSession_Returns401_AndAsClerk_Returns403` | Sin sesión responde `401` y a un cajero, `403`. | 1 |
 
 ## Reportes programados
 
@@ -344,5 +344,5 @@ Administración de las programaciones y ejecución de los reportes vencidos.
 | `Run_WhenTheCallerDisconnects_StillFinishes` | Si quien llama se desconecta, la ejecución termina y envía un solo correo. | 1 |
 | `Run_WithAMissingOrWrongKey_Returns401_AndSendsNothing` | Sin la clave correcta responde `401`, incluso con sesión de administrador, y no envía nada. | 3 |
 | `Run_OverTheLimitPerIp_Returns429` | Al superar 10 peticiones por minuto responde `429`. | 1 |
-| `Endpoints_AsClerk_Return403` | El encargado no puede administrar programaciones. | 1 |
+| `Endpoints_AsClerk_Return403` | El cajero no puede administrar programaciones. | 1 |
 | `Endpoints_WithoutSession_Return401` | Sin sesión responde `401`. | 1 |

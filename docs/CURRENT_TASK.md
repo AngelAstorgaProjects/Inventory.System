@@ -2,7 +2,7 @@
 
 **Estado:** código y pruebas automatizadas listos el 2026-12-08. Falta:
 
-- Comprobar la pantalla en escritorio y celular, y que un encargado no la vea.
+- Comprobar la pantalla en escritorio y celular, y que un cajero no la vea.
 - Probar el script del workflow con la API local.
 - Configurar los servicios y comprobar un correo real ([pasos del dueño](#lo-que-debe-hacer-el-dueño-del-repositorio)).
 
@@ -60,7 +60,7 @@ Las tomé al escribir el diseño y se pueden corregir:
 - **Editar o reactivar** calcula `next_run_at` desde ese momento y borra el fallo. No se envía lo ocurrido mientras estuvo desactivada.
 - **Reporte demasiado grande:** más de 50,000 filas cuenta como fallo. Para salir de él, el administrador desactiva y reactiva la programación, y descarga a mano los periodos que falten.
 - **Contenido de la pantalla:** lista frecuencia, próxima ejecución, estado y último fallo, y permite crear, editar, activar y desactivar. El tipo de reporte se muestra como "Movimientos", porque es el único. La zona horaria es la del navegador.
-- **Permisos:** las programaciones son solo para el administrador. El encargado no ve la entrada en el menú.
+- **Permisos:** las programaciones son solo para el administrador. El cajero no ve la entrada en el menú.
 - **Endpoint de ejecución:** `POST /api/report-schedules/run`, sin sesión de usuario. Exige un secreto en una cabecera, comparado en tiempo constante, y tiene límite de peticiones. Sin secreto configurado rechaza todas las llamadas. Responde con error si falló algún reporte, sin incluir datos del negocio.
 - **Correo:** un mensaje a todos los administradores, con el periodo en el asunto y el Excel adjunto. Se envía por la API HTTP de Brevo. `last_error` guarda un mensaje entendible, sin claves ni correos.
 - **Configuración:** la clave de Brevo, el remitente y el secreto se manejan según [ADR-013](adr/ADR-013-configuracion-local-y-secretos.md). Sin Brevo configurado, la API arranca y cada envío queda como fallo.
@@ -68,8 +68,8 @@ Las tomé al escribir el diseño y se pueden corregir:
 
 ## Criterios de aceptación
 
-- El administrador crea, consulta, edita, activa y desactiva programaciones. Un encargado recibe `403`.
-- Al vencer una programación, los administradores activos reciben el Excel del periodo correcto; los encargados y los usuarios inactivos, no.
+- El administrador crea, consulta, edita, activa y desactiva programaciones. Un cajero recibe `403`.
+- Al vencer una programación, los administradores activos reciben el Excel del periodo correcto; los cajeros y los usuarios inactivos, no.
 - Los movimientos cerca de la medianoche entran en el periodo local correcto.
 - Llamar dos veces al endpoint el mismo día no repite un envío correcto.
 - Después de varios días sin ejecuciones llega un solo reporte, sin huecos.

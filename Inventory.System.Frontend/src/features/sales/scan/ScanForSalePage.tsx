@@ -42,7 +42,7 @@ export function ScanForSalePage() {
           {scans.map((scan) => (
             <li key={scan.id}>
               <strong>{scan.code}</strong>
-              <span className={scan.failed ? "out-of-stock" : "muted"}>{scan.status}</span>
+              <span className={scan.failed ? "negative" : "muted"}>{scan.status}</span>
             </li>
           ))}
         </ul>

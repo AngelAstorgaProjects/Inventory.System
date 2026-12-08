@@ -240,7 +240,7 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `Close_ByTheOwner_ComputesExpectedDifferenceAndResult` | Quien abrió el turno lo cierra y se calculan el esperado, la diferencia y el resultado. | 3 |
 | `Close_WithoutSales_ExpectsTheOpeningBalance` | Sin ventas se espera el monto inicial. | 1 |
 | `Close_ByAnAdministrator_ClosesAShiftOpenedByAnotherUser` | El administrador puede cerrar el turno de otra persona. | 1 |
-| `Close_ByAClerkWhoDidNotOpenIt_ReturnsNotShiftOwner_AndSavesNothing` | Un encargado no puede cerrar un turno ajeno. | 1 |
+| `Close_ByAClerkWhoDidNotOpenIt_ReturnsNotShiftOwner_AndSavesNothing` | Un cajero no puede cerrar un turno ajeno. | 1 |
 | `Close_AClosedShift_ReturnsShiftAlreadyClosed_AndSavesNothing` | Un turno cerrado no se cierra otra vez. | 1 |
 | `Close_WhenTheUniqueConstraintRejectsIt_ReturnsShiftAlreadyClosed` | Si la base rechaza un cierre duplicado, se devuelve el error de turno cerrado. | 1 |
 | `Close_AMissingShift_ReturnsShiftNotFound` | Cerrar un turno inexistente devuelve "no encontrado". | 1 |
@@ -663,6 +663,7 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `colors are written only in theme.ts` | Ningún otro archivo de `src` tiene colores escritos. |
 | `every color variable used in the styles exists, and every color is used` | Los estilos solo usan colores definidos y no sobra ninguno. |
 | `the browser bar and the installed app use the colors of the theme` | `index.html` y el manifest coinciden con el tema. |
+| `the text of every state can be read on its background` | Los textos de éxito, advertencia y error tienen contraste de al menos 4.5:1 con su fondo. |
 
 ### Inicio
 

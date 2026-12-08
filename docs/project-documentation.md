@@ -677,12 +677,12 @@ caja y el arqueo de efectivo se especifican en RF-023.
 
 **Descripción:**
 
-El sistema deberá permitir que los usuarios con rol Administrador o Encargado
+El sistema deberá permitir que los usuarios con rol Administrador o Cajero
 cierren un turno de caja abierto y registren el efectivo físico contado.
 
 **Actor:**
 
-Administrador o Encargado.
+Administrador o Cajero.
 
 **Criterios de aceptación:**
 
@@ -809,7 +809,7 @@ Usuario administrador.
   informativa.
 - El sistema deberá mostrar si hay un turno de caja abierto, quién lo abrió
   y cuándo.
-- Un encargado no deberá tener acceso al resumen.
+- Un cajero no deberá tener acceso al resumen.
 
 ---
 
@@ -934,7 +934,7 @@ negocio.
 Los roles iniciales serán:
 
 - Administrador (`role = 0`).
-- Encargado (`role = 1`).
+- Cajero (`role = 1`).
 
 ---
 
@@ -1339,7 +1339,7 @@ Configurar la generación automática y periódica de un reporte.
 ### CU-006 — Registrar cierre de caja
 
 **Actor:**
-Administrador o Encargado.
+Administrador o Cajero.
 
 **Objetivo:**
 Registrar el efectivo contado al cierre de un turno y conocer si la
@@ -1354,7 +1354,7 @@ caja quedó cuadrada, con faltante o con sobrante.
 
 **Precondiciones:**
 
-- El usuario debe estar autenticado y tener el rol Administrador o Encargado.
+- El usuario debe estar autenticado y tener el rol Administrador o Cajero.
 - Debe existir un turno abierto. Puede cerrarse sin ventas registradas.
 
 **Flujo principal:**
@@ -1999,7 +1999,7 @@ que actualice la restricción.
 
 | Columna | Códigos | Restricción |
 | --- | --- | --- |
-| `users.role` | `0` Administrador, `1` Encargado | `ck_users_role_valid` |
+| `users.role` | `0` Administrador, `1` Cajero | `ck_users_role_valid` |
 | `sales.payment_method` | `0` Efectivo | `ck_sales_payment_method_valid` |
 | `stock_movements.movement_type` | `0` Entrada, `1` Ajuste, `2` Venta, `3` Resolución (ajuste que resuelve una diferencia de un conteo) | `ck_stock_movements_movement_type_valid` |
 
@@ -2322,7 +2322,7 @@ A través de la API y contra PostgreSQL migrado con Flyway. Deben ser repetibles
 
 Pruebas funcionales manuales de los casos de uso CU-001 a CU-007. No sustituyen a las pruebas automatizadas. El rendimiento (RNF-007) y el respaldo (RNF-006) requieren un plan aparte.
 
-**Preparación:** ambiente con versión identificable y base de datos aislada; un Administrador, un Encargado activo, un usuario desactivado y credenciales inválidas; productos activos y desactivados con existencias y precios conocidos.
+**Preparación:** ambiente con versión identificable y base de datos aislada; un Administrador, un Cajero activo, un usuario desactivado y credenciales inválidas; productos activos y desactivados con existencias y precios conocidos.
 
 **Registro:** por cada caso anotar resultado real, estado (Aprobado o Fallido), fecha, responsable, incidencia y evidencia. Se aprueba solo si coincide por completo con el resultado esperado.
 

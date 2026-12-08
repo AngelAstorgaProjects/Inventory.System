@@ -28,3 +28,25 @@ test('the browser bar and the installed app use the colors of the theme', () => 
   assert.equal(manifest.background_color, colors.background)
   assert.ok(read('index.html').includes(`<meta name="theme-color" content="${colors.primary}" />`))
 })
+
+// WCAG contrast between two #rrggbb colors
+function contrast(...pair) {
+  const [dark, light] = pair.map(color => {
+    const [r, g, b] = color.match(/[0-9a-f]{2}/gi).map(hex => {
+      const value = parseInt(hex, 16) / 255
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }).sort((a, b) => a - b)
+  return (light + 0.05) / (dark + 0.05)
+}
+
+test('the text of every state can be read on its background', () => {
+  for (const [text, background] of [
+    ['text', 'warning'], ['text', 'warningHover'], ['warningText', 'warning'], ['warningText', 'surface'],
+    ['success', 'successSoft'], ['success', 'tableRowHover'], ['textInverse', 'success'],
+    ['error', 'errorSoft'], ['error', 'tableRowHover'], ['textInverse', 'error'],
+  ]) {
+    assert.ok(contrast(colors[text], colors[background]) >= 4.5, `${text} on ${background}`)
+  }
+})
