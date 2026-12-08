@@ -39,7 +39,6 @@ const modules = [
   { key: "caja", label: "Caja", icon: <WalletOutlined /> },
   { key: "movimientos", label: "Movimientos", icon: <SwapOutlined /> },
   { key: "discrepancias", label: "Discrepancias", icon: <AuditOutlined /> },
-  // Reportes stays hidden until it is built on the API
   { key: "usuarios", label: "Usuarios y roles", icon: <TeamOutlined /> },
 ];
 export function InventoryApp() {

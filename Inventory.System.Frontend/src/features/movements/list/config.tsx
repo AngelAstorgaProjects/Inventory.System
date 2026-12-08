@@ -17,6 +17,9 @@ export const movementsList = {
   scrollX: 1000,
   entryButton: "Registrar entrada",
   adjustmentButton: "Ajustar existencias",
+  exportButton: "Exportar a Excel",
+  exportNeedsPeriod: "Elige un periodo válido en Desde y Hasta para exportar.",
+  exportFileName: (from?: string, to?: string) => `movimientos-${from}-a-${to}.xlsx`,
   rowActionsLabel: (movement: StockMovementListItem) => `Opciones del movimiento de ${movement.productName}`,
 };
 

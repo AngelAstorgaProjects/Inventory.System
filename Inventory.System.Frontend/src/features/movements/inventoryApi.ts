@@ -1,4 +1,4 @@
-import { apiRequest, jsonBody, toQueryString } from "../../shared/api/apiRequest.ts";
+import { apiDownload, apiRequest, jsonBody, toQueryString } from "../../shared/api/apiRequest.ts";
 import type {
   AdjustStockRequest,
   CreatedStockMovementsResponse,
@@ -20,6 +20,14 @@ export function getStockMovements(filters: StockMovementFilters, signal?: AbortS
   return apiRequest<PaginationResult<StockMovementListItem>>(
     `${inventory}/movements` + toQueryString(toMovementQuery(filters)),
     { signal },
+  );
+}
+
+// Every movement that matches the filters of the list, whatever page it shows. The API requires from and to.
+export function exportStockMovements({ search, type, from, to }: StockMovementFilters) {
+  const { timeZone } = Intl.DateTimeFormat().resolvedOptions();
+  return apiDownload(
+    `${inventory}/movements/export` + toQueryString({ search, type, ...toInstantRange({ from, to }), timeZone }),
   );
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { adjustStock, getStockMovement, getStockMovements, registerEntry, toMovementQuery } from '../src/features/movements/inventoryApi.ts'
+import { adjustStock, exportStockMovements, getStockMovement, getStockMovements, registerEntry, toMovementQuery } from '../src/features/movements/inventoryApi.ts'
 import { addAdjustmentLine, addEntryLine, toAdjustmentRequest, toEntryRequest } from '../src/features/movements/form/config.ts'
 import { ApiError } from '../src/shared/api/apiRequest.ts'
 import { setAccessToken } from '../src/shared/api/session.ts'
@@ -33,6 +33,25 @@ test('getStockMovements sends the filters in the URL and leaves out empty ones',
   const result = await getStockMovements({ page: 2, pageSize: 10, search: 'agua', type: 'Adjustment', orderBy: 'ProductName', orderDirection: 'Ascending' })
   assert.deepEqual(result, page)
   assert.deepEqual(calls, [{ path: '/api/inventory/movements?page=2&pageSize=10&search=agua&type=Adjustment&orderBy=ProductName&orderDirection=Ascending', method: 'GET', body: undefined }])
+})
+
+test('the export sends the filters and the time zone without the page, and resolves to the file', async () => {
+  const calls = answer(() => new Response('xlsx'))
+  const file = await exportStockMovements({ page: 3, pageSize: 10, search: 'agua', type: 'Sale', orderBy: 'ProductName', from: '2026-12-01', to: '2026-12-31' })
+  assert.equal(await file.text(), 'xlsx')
+  const url = new URL(calls[0].path, 'http://localhost')
+  assert.equal(url.pathname, '/api/inventory/movements/export')
+  assert.deepEqual(Object.fromEntries(url.searchParams), {
+    search: 'agua', type: 'Sale',
+    from: new Date(2026, 11, 1).toISOString(), to: new Date(2027, 0, 1).toISOString(),
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  })
+})
+
+test('an export that is too large shows the message of the API', async () => {
+  answer(() => Response.json({ title: 'El periodo tiene demasiados movimientos.', code: 'inventory.report_too_large' }, { status: 400 }))
+  await assert.rejects(exportStockMovements({ page: 1, pageSize: 10, type: null, from: '2026-12-01', to: '2026-12-31' }),
+    { code: 'inventory.report_too_large', message: /demasiados movimientos/ })
 })
 
 test('getStockMovement asks for one movement by id', async () => {
