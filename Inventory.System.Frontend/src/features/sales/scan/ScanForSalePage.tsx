@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { PageHeading } from "../../../shared/ui/atoms/PageHeading";
 import { CameraReader } from "../../../shared/ui/molecules/BarcodeScanButton";
+import { beep } from "../../../shared/utils/beep";
 import { answerTimeoutMs } from "../../offline/offlineStore";
 import { publishScan } from "../salesApi";
 import { createScanFilter, scanErrorText } from "./saleScans";
@@ -17,6 +18,7 @@ export function ScanForSalePage() {
 
   async function send(code: string) {
     if (!isNew(code, Date.now())) return;
+    void beep();
     const id = nextId.current++;
     const finish = (result: Pick<SentScan, "status" | "failed">) =>
       setScans((current) => current.map((scan) => (scan.id === id ? { ...scan, ...result } : scan)));
