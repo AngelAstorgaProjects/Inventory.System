@@ -12,4 +12,7 @@ public static class InventoryErrors
 
     public static readonly Error MovementNotFound =
         new("inventory.movement_not_found", "El movimiento no se encontró.", ErrorType.NotFound);
+
+    public static readonly Error ReportTooLarge =
+        new("inventory.report_too_large", "El periodo tiene demasiados movimientos. Elige uno más corto.", ErrorType.Validation);
 }

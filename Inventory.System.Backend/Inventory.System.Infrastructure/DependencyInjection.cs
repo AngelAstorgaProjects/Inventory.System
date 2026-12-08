@@ -4,6 +4,7 @@ using Inventory.System.Application.Interfaces.Authentication;
 using Inventory.System.Application.Interfaces.Notifications;
 using Inventory.System.Infrastructure.Options;
 using Inventory.System.Application.Interfaces.Persistence;
+using Inventory.System.Application.Interfaces.Reports;
 using Inventory.System.Infrastructure.Persistence;
 using Inventory.System.Infrastructure.Persistence.Repositories;
 using Inventory.System.Infrastructure.Services;
@@ -52,6 +53,7 @@ public static class DependencyInjection
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IHashService, HashService>();
         services.AddSingleton<ITokenService, TokenService>();
+        services.AddSingleton<IStockMovementReportBuilder, ExcelStockMovementReportBuilder>();
 
         return services;
     }

@@ -3,6 +3,7 @@ using Inventory.System.Application.Common.Models.InventoryModels;
 using Inventory.System.Application.Common.Models.PaginationModels;
 using Inventory.System.Application.Common.Results;
 using Inventory.System.Application.Interfaces.Persistence;
+using Inventory.System.Application.Interfaces.Reports;
 using Inventory.System.Application.Interfaces.Services;
 using Inventory.System.Domain.Entities;
 using Microsoft.Extensions.Logging;
@@ -11,17 +12,26 @@ namespace Inventory.System.Application.Services;
 
 public class InventoryService : IInventoryService
 {
+    // The whole file is built in memory
+    public const int ReportMaxRows = 50_000;
+
     private readonly IInventoryRepository _inventoryRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IStockMovementReportBuilder _reportBuilder;
     private readonly ILogger<InventoryService> _logger;
 
     public InventoryService(
         IInventoryRepository inventoryRepository,
+        IUserRepository userRepository,
         IUnitOfWork unitOfWork,
+        IStockMovementReportBuilder reportBuilder,
         ILogger<InventoryService> logger)
     {
         _inventoryRepository = inventoryRepository;
+        _userRepository = userRepository;
         _unitOfWork = unitOfWork;
+        _reportBuilder = reportBuilder;
         _logger = logger;
     }
 
@@ -40,6 +50,26 @@ public class InventoryService : IInventoryService
 
     public Task<PaginationResult<StockMovementListItem>> GetPaginatedStockMovementsAsync(StockMovementPaginationFilters filters, CancellationToken ct) =>
         _inventoryRepository.GetPaginatedStockMovementsAsync(filters, ct);
+
+    public async Task<Result<byte[]>> ExportStockMovementsAsync(StockMovementReportFilters filters, int currentUserId, CancellationToken ct)
+    {
+        var user = await _userRepository.GetUserByIdAsync(currentUserId);
+        if (user is null)
+        {
+            _logger.LogWarning("Stock movements report not built: user {UserId} not found", currentUserId);
+            return Result<byte[]>.Failure(UserErrors.UserNotFound);
+        }
+
+        // One row over the limit is enough to know that the report does not fit
+        var rows = await _inventoryRepository.GetStockMovementsReportAsync(filters, ReportMaxRows + 1, ct);
+        if (rows.Count > ReportMaxRows)
+        {
+            _logger.LogWarning("Stock movements report not built: more than {MaxRows} rows", ReportMaxRows);
+            return Result<byte[]>.Failure(InventoryErrors.ReportTooLarge);
+        }
+
+        return Result<byte[]>.Success(_reportBuilder.Build(filters, $"{user.Name} {user.LastName}", rows));
+    }
 
     public async Task<Result<IReadOnlyList<Guid>>> RegisterEntryAsync(RegisterEntryCommand command, int currentUserId)
     {

@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using ClosedXML.Excel;
 using Inventory.System.Domain.Enums;
 using Inventory.System.Tests.Integration.Cash;
 using Inventory.System.Tests.Integration.Infrastructure;
@@ -73,6 +74,61 @@ public sealed class SalesTests : IntegrationTest
             Assert.Equal(stock, await StockOf(productId));
             Assert.Equal(0, await MovementCountOf(productId));
         }
+    }
+
+    // --- Movements report ---
+
+    // Inserted directly, for dates the API cannot set
+    private Task CreateMovementAsync(int productId, int userId, int type, int previousStock, int newStock, string createdAt, Guid? saleId = null) =>
+        Database.ExecuteAsync(
+            "INSERT INTO stock_movements (product_id, user_id, sale_id, movement_type, previous_stock, new_stock, created_at) " +
+            "VALUES ($1, $2, NULLIF($3, '')::uuid, $4, $5, $6, $7)",
+            productId, userId, saleId?.ToString() ?? "", (short)type, previousStock, newStock, DateTimeOffset.Parse(createdAt));
+
+    private static async Task<IXLWorksheet> SheetOf(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", response.Content.Headers.ContentType?.MediaType);
+        return new XLWorkbook(await response.Content.ReadAsStreamAsync()).Worksheet(1);
+    }
+
+    [Fact]
+    public async Task Export_HasEveryMovementOfThePeriod_WithTheSaleDataAndLocalDates()
+    {
+        var name = "reporte-" + Guid.NewGuid().ToString("N")[..8];
+        var productId = await Database.CreateProductAsync(name: name, unitPrice: 99m);
+        var (user, admin) = await SignInAsync(UserRole.Administrator);
+        var shiftId = await OpenShiftAsync(admin);
+        var saleId = await Database.CreateSaleAsync(shiftId, user.Id, DateTimeOffset.Parse("2026-03-02T06:30:00Z"), (productId, 3, 12.5m));
+        await CreateMovementAsync(productId, user.Id, 0, 0, 100, "2026-03-01T06:59:59Z");
+        // More than one page of the list
+        for (var stock = 100; stock < 112; stock++)
+        {
+            await CreateMovementAsync(productId, user.Id, 0, stock, stock + 1, "2026-03-01T07:00:00Z");
+        }
+        await CreateMovementAsync(productId, user.Id, 2, 112, 109, "2026-03-02T06:30:00Z", saleId);
+        await CreateMovementAsync(productId, user.Id, 1, 109, 1, "2026-03-03T07:00:00Z");
+
+        // March 1 and 2 in Hermosillo (UTC-7)
+        const string period = "from=2026-03-01T07:00:00Z&to=2026-03-03T07:00:00Z&timeZone=America/Hermosillo";
+
+        var all = await SheetOf(await admin.GetAsync($"/api/inventory/movements/export?{period}&search={name}"));
+        var sales = await SheetOf(await admin.GetAsync($"/api/inventory/movements/export?{period}&search={name}&type=Sale"));
+
+        Assert.Equal(7 + 13, all.LastRowUsed()!.RowNumber());
+        Assert.Equal("01/03/2026 a 02/03/2026", all.Cell("B2").GetString());
+        Assert.Equal(("Todos", name, "Test User"), (all.Cell("B3").GetString(), all.Cell("B4").GetString(), all.Cell("B5").GetString()));
+        Assert.Equal(("Venta", 8), (sales.Cell("B3").GetString(), sales.LastRowUsed()!.RowNumber()));
+
+        // Newest first. The sale shows its local date and the price applied, not the current one.
+        var sale = all.Row(8);
+        Assert.Equal(new DateTime(2026, 3, 1, 23, 30, 0), sale.Cell(1).GetDateTime());
+        Assert.Equal((name, "Venta", -3), (sale.Cell(2).GetString(), sale.Cell(4).GetString(), sale.Cell(5).GetValue<int>()));
+        Assert.Equal((112, 109, "Test User"), (sale.Cell(6).GetValue<int>(), sale.Cell(7).GetValue<int>(), sale.Cell(9).GetString()));
+        Assert.Equal(await Database.ScalarAsync("SELECT sale_number FROM sales WHERE id = $1", saleId), sale.Cell(10).GetString());
+        Assert.Equal((12.5m, 37.5m), (sale.Cell(11).GetValue<decimal>(), sale.Cell(12).GetValue<decimal>()));
+        Assert.Equal("Entrada", all.Cell("D9").GetString());
+        Assert.True(all.Cell("J9").IsEmpty() && all.Cell("K9").IsEmpty() && all.Cell("L9").IsEmpty());
     }
 
     // --- Register ---

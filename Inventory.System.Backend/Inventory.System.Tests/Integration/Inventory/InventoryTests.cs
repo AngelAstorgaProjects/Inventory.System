@@ -412,6 +412,24 @@ public sealed class InventoryTests : IntegrationTest
         Assert.Equal("inventory.movement_not_found", await CodeOf(response));
     }
 
+    // --- Export ---
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("from=2026-03-01T00:00:00Z&timeZone=UTC")]
+    [InlineData("from=2026-03-01T00:00:00Z&to=2026-03-02T00:00:00Z")]
+    [InlineData("from=2026-03-01T00:00:00Z&to=2026-03-02T00:00:00Z&timeZone=Luna/Crater")]
+    [InlineData("from=2026-03-02T00:00:00Z&to=2026-03-02T00:00:00Z&timeZone=UTC")]
+    [InlineData("from=2026-03-01T00:00:00Z&to=2026-03-02T00:00:00Z&timeZone=UTC&type=Venta")]
+    public async Task Export_WithInvalidQuery_Returns400(string query)
+    {
+        var admin = await AdminClientAsync();
+
+        var response = await admin.GetAsync($"/api/inventory/movements/export?{query}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     // --- Permissions ---
 
     [Fact]
@@ -423,6 +441,7 @@ public sealed class InventoryTests : IntegrationTest
         var responses = new[]
         {
             await clerk.GetAsync("/api/inventory/movements"),
+            await clerk.GetAsync("/api/inventory/movements/export?from=2026-03-01T00:00:00Z&to=2026-03-02T00:00:00Z&timeZone=UTC"),
             await clerk.GetAsync($"/api/inventory/movements/{Guid.NewGuid()}"),
             await clerk.PostAsJsonAsync("/api/inventory/entries", EntryOf((productId, 1))),
             await clerk.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf("Conteo", (productId, 1)))

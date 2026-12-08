@@ -28,6 +28,15 @@ public class InventoryController : ControllerBase
         return Ok(await _inventoryService.GetPaginatedStockMovementsAsync(query.ToFilters(), ct));
     }
 
+    [HttpGet("movements/export")]
+    public async Task<IActionResult> ExportStockMovements([FromQuery] ExportStockMovementsQuery query, CancellationToken ct)
+    {
+        var result = await _inventoryService.ExportStockMovementsAsync(query.ToFilters(), CurrentUserId, ct);
+        return result.IsSuccess
+            ? File(result.Value!, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+            : result.Error!.ToProblem();
+    }
+
     [HttpGet("movements/{id:guid}")]
     public async Task<IActionResult> GetStockMovementById(Guid id)
     {

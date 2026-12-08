@@ -10,6 +10,9 @@ public interface IInventoryService
 
     Task<PaginationResult<StockMovementListItem>> GetPaginatedStockMovementsAsync(StockMovementPaginationFilters filters, CancellationToken ct);
 
+    // An .xlsx file with every movement that matches, or an error when they are more than the limit: never a partial file
+    Task<Result<byte[]>> ExportStockMovementsAsync(StockMovementReportFilters filters, int currentUserId, CancellationToken ct);
+
     // One movement per line, in the order of the lines
     Task<Result<IReadOnlyList<Guid>>> RegisterEntryAsync(RegisterEntryCommand command, int currentUserId);
 

@@ -137,4 +137,40 @@ public class InventoryRepository : IInventoryRepository
 
         return new PaginationResult<StockMovementListItem>(items, filters.Page, filters.PageSize, total);
     }
+
+    public async Task<IReadOnlyList<StockMovementReportRow>> GetStockMovementsReportAsync(StockMovementReportFilters filters, int limit, CancellationToken ct)
+    {
+        var connection = await _dbSession.GetConnectionAsync(ct);
+        await using var command = new NpgsqlCommand(
+            "SELECT * FROM get_stock_movements_report(@search, @movement_type, @from, @to, @limit)", connection);
+        command.Parameters.AddWithValue("search", (object?)SqlHelper.EscapeLike(filters.Search) ?? DBNull.Value);
+        command.Parameters.AddWithValue("movement_type", (object?)(short?)filters.Type ?? DBNull.Value);
+        command.Parameters.AddWithValue("from", filters.From);
+        command.Parameters.AddWithValue("to", filters.To);
+        command.Parameters.AddWithValue("limit", limit);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+
+        var rows = new List<StockMovementReportRow>();
+        while (await reader.ReadAsync(ct))
+        {
+            var reason = reader.GetOrdinal("reason");
+            var saleNumber = reader.GetOrdinal("sale_number");
+            var unitPrice = reader.GetOrdinal("unit_price");
+            rows.Add(new StockMovementReportRow(
+                reader.GetFieldValue<DateTimeOffset>(reader.GetOrdinal("created_at")),
+                reader.GetString(reader.GetOrdinal("product_name")),
+                reader.GetString(reader.GetOrdinal("barcode")),
+                (StockMovementType)reader.GetInt16(reader.GetOrdinal("movement_type")),
+                reader.GetInt32(reader.GetOrdinal("quantity")),
+                reader.GetInt32(reader.GetOrdinal("previous_stock")),
+                reader.GetInt32(reader.GetOrdinal("new_stock")),
+                reader.IsDBNull(reason) ? null : reader.GetString(reason),
+                reader.GetString(reader.GetOrdinal("user_full_name")),
+                reader.IsDBNull(saleNumber) ? null : reader.GetString(saleNumber),
+                reader.IsDBNull(unitPrice) ? null : reader.GetDecimal(unitPrice)
+            ));
+        }
+
+        return rows;
+    }
 }
