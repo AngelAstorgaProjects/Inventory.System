@@ -9,6 +9,8 @@ public class Sale
     // Each item locks a product row until the sale is saved, as the lines of an entry
     public const int MaxItems = StockMovement.MaxLines;
 
+    // Made by the client, so a sale sent again because its answer was lost is recognized
+    public Guid Id { get; }
     public int UserId { get; }
     public Guid CashShiftId { get; }
     public PaymentMethod PaymentMethod { get; } = PaymentMethod.Cash;
@@ -17,8 +19,11 @@ public class Sale
     public decimal AmountReceived { get; }
     public decimal Change => AmountReceived - Total;
 
-    public Sale(int userId, Guid cashShiftId, IReadOnlyList<SaleItem> items, decimal amountReceived)
+    public Sale(Guid id, int userId, Guid cashShiftId, IReadOnlyList<SaleItem> items, decimal amountReceived)
     {
+        if (id == Guid.Empty)
+            throw new ArgumentException("A sale needs an id.", nameof(id));
+
         if (items.Count is 0 or > MaxItems)
             throw new ArgumentException($"A sale must have between 1 and {MaxItems} items.", nameof(items));
 
@@ -33,6 +38,7 @@ public class Sale
         if (amountReceived < total)
             throw new ArgumentException("The amount received must cover the total.", nameof(amountReceived));
 
+        Id = id;
         UserId = userId;
         CashShiftId = cashShiftId;
         Items = items;

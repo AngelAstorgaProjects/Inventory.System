@@ -45,13 +45,20 @@ public record SaleItemRequest(
     [property: JsonRequired][Range(StockMovement.QuantityMin, StockMovement.QuantityMax)] int Quantity);
 
 // No price per item: the API charges the price of each product. ExpectedTotal is the total the screen showed.
+// Id is made by the client: the same sale sent twice is registered once.
 public record RegisterSaleRequest(
+    [property: JsonRequired] Guid Id,
     [Required, MinLength(1), MaxLength(Sale.MaxItems)] IReadOnlyList<SaleItemRequest> Items,
     [property: JsonRequired] decimal ExpectedTotal,
     [property: JsonRequired] decimal AmountReceived) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (Id == Guid.Empty)
+        {
+            yield return new ValidationResult("La venta necesita un id.", [nameof(Id)]);
+        }
+
         if (Items.Any(item => item is null))
         {
             yield return new ValidationResult("Cada producto necesita id y cantidad.", [nameof(Items)]);
@@ -69,5 +76,5 @@ public record RegisterSaleRequest(
     }
 
     public RegisterSaleCommand ToCommand() =>
-        new(Items.Select(item => new SaleLine(item.ProductId, item.Quantity)).ToList(), ExpectedTotal, AmountReceived);
+        new(Id, Items.Select(item => new SaleLine(item.ProductId, item.Quantity)).ToList(), ExpectedTotal, AmountReceived);
 }

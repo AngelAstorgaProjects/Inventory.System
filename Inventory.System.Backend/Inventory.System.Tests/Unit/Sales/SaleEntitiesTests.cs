@@ -10,7 +10,7 @@ public sealed class SaleEntitiesTests
     [Fact]
     public void Sale_TotalIsTheSumOfTheItems_AndChangeTheRest()
     {
-        var sale = new Sale(1, ShiftId, [new SaleItem(1, 2, 12.5m), new SaleItem(2, 3, 0.1m)], 50m);
+        var sale = new Sale(Guid.NewGuid(), 1, ShiftId, [new SaleItem(1, 2, 12.5m), new SaleItem(2, 3, 0.1m)], 50m);
 
         Assert.Equal((25.3m, 50m, 24.7m), (sale.Total, sale.AmountReceived, sale.Change));
         Assert.Equal((1, ShiftId, PaymentMethod.Cash), (sale.UserId, sale.CashShiftId, sale.PaymentMethod));
@@ -19,7 +19,7 @@ public sealed class SaleEntitiesTests
     [Fact]
     public void Sale_WithExactAmount_HasNoChange()
     {
-        Assert.Equal(0m, new Sale(1, ShiftId, [new SaleItem(1, 1, 10m)], 10m).Change);
+        Assert.Equal(0m, new Sale(Guid.NewGuid(), 1, ShiftId, [new SaleItem(1, 1, 10m)], 10m).Change);
     }
 
     [Fact]
@@ -27,20 +27,20 @@ public sealed class SaleEntitiesTests
     {
         var tooMany = Enumerable.Range(1, Sale.MaxItems + 1).Select(id => new SaleItem(id, 1, 1m)).ToList();
 
-        Assert.Throws<ArgumentException>(() => new Sale(1, ShiftId, [], 0m));
-        Assert.Throws<ArgumentException>(() => new Sale(1, ShiftId, tooMany, 1000m));
+        Assert.Throws<ArgumentException>(() => new Sale(Guid.NewGuid(), 1, ShiftId, [], 0m));
+        Assert.Throws<ArgumentException>(() => new Sale(Guid.NewGuid(), 1, ShiftId, tooMany, 1000m));
     }
 
     [Fact]
     public void Sale_WithARepeatedProduct_Throws()
     {
-        Assert.Throws<ArgumentException>(() => new Sale(1, ShiftId, [new SaleItem(1, 1, 1m), new SaleItem(1, 2, 1m)], 10m));
+        Assert.Throws<ArgumentException>(() => new Sale(Guid.NewGuid(), 1, ShiftId, [new SaleItem(1, 1, 1m), new SaleItem(1, 2, 1m)], 10m));
     }
 
     [Fact]
     public void Sale_WithAnAmountBelowTheTotal_Throws()
     {
-        Assert.Throws<ArgumentException>(() => new Sale(1, ShiftId, [new SaleItem(1, 1, 10m)], 9.99m));
+        Assert.Throws<ArgumentException>(() => new Sale(Guid.NewGuid(), 1, ShiftId, [new SaleItem(1, 1, 10m)], 9.99m));
     }
 
     [Theory]
@@ -48,14 +48,14 @@ public sealed class SaleEntitiesTests
     [InlineData(100_000_000)]
     public void Sale_WithAnAmountOutOfRange_Throws(decimal amount)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new Sale(1, ShiftId, [new SaleItem(1, 1, 0m)], amount));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Sale(Guid.NewGuid(), 1, ShiftId, [new SaleItem(1, 1, 0m)], amount));
     }
 
     [Fact]
     public void Sale_WithATotalAboveTheLimit_Throws()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            new Sale(1, ShiftId, [new SaleItem(1, 2, Sale.AmountMax)], Sale.AmountMax));
+            new Sale(Guid.NewGuid(), 1, ShiftId, [new SaleItem(1, 2, Sale.AmountMax)], Sale.AmountMax));
     }
 
     [Theory]
@@ -94,5 +94,11 @@ public sealed class SaleEntitiesTests
     {
         Assert.Null(StockMovement.Entry(3, 1, 0, 1, null).SaleId);
         Assert.Null(StockMovement.Adjustment(3, 1, 4, 2, "Merma").SaleId);
+    }
+
+    [Fact]
+    public void Sale_WithoutAnId_Throws()
+    {
+        Assert.Throws<ArgumentException>(() => new Sale(Guid.Empty, 1, ShiftId, [new SaleItem(1, 1, 10m)], 10m));
     }
 }

@@ -14,6 +14,9 @@ public static class SaleErrors
     public static readonly Error AmountReceivedTooLow =
         new("sale.amount_received_too_low", "El importe recibido no cubre el total de la venta.", ErrorType.Conflict);
 
+    public static readonly Error IdAlreadyUsed =
+        new("sale.id_already_used", "Esta venta ya se registró con otros datos. Revisa el historial antes de cobrar de nuevo.", ErrorType.Conflict);
+
     public static readonly Error SaleNotFound =
         new("sale.not_found", "La venta no se encontró.", ErrorType.NotFound);
 

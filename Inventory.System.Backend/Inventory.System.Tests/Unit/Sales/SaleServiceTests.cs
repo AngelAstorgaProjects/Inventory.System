@@ -34,7 +34,7 @@ public sealed class SaleServiceTests
 
     private Task<Result<RegisteredSale>> RegisterAsync(decimal expectedTotal, decimal amountReceived, params (int ProductId, int Quantity)[] lines) =>
         _service.RegisterSaleAsync(
-            new RegisterSaleCommand(lines.Select(line => new SaleLine(line.ProductId, line.Quantity)).ToList(), expectedTotal, amountReceived), UserId);
+            new RegisterSaleCommand(Guid.NewGuid(), lines.Select(line => new SaleLine(line.ProductId, line.Quantity)).ToList(), expectedTotal, amountReceived), UserId);
 
     private bool WroteAnything => _cash.Calls.Any(call => call is "sale" || call.StartsWith("item:") || call.StartsWith("stock:") || call.StartsWith("movement:"));
 

@@ -38,6 +38,8 @@ type ShiftState = "loading" | "open" | "none" | { error: string };
 export function SaleRegister({ onSaved }: { onSaved: () => void }) {
   const { message } = App.useApp();
   const [shift, setShift] = useState<ShiftState>("loading");
+  // Kept while the sale is edited: if its answer was lost, sending it again must not charge twice
+  const [saleId, setSaleId] = useState(() => crypto.randomUUID());
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [amountReceived, setAmountReceived] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
@@ -81,8 +83,9 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
     setSaving(true);
     setError(null);
     try {
-      const sale = await registerSale(toSaleRequest(lines, amountReceived!));
+      const sale = await registerSale(toSaleRequest(saleId, lines, amountReceived!));
       setSaved(sale);
+      setSaleId(crypto.randomUUID());
       setLines([]);
       setAmountReceived(null);
       void message.success(`Venta ${sale.saleNumber} registrada.`);
@@ -214,7 +217,10 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
             okText="Vaciar venta"
             cancelText="Conservar"
             okButtonProps={{ danger: true }}
-            onConfirm={() => edit([])}
+            onConfirm={() => {
+              edit([]);
+              setSaleId(crypto.randomUUID());
+            }}
           >
             <Button block danger type="text">
               Vaciar venta

@@ -63,7 +63,9 @@ export type SaleItemRequest = {
 };
 
 // No prices: the API charges the price of each product. expectedTotal is the total shown when charging.
+// id is made here: the same sale sent twice is registered once.
 export type RegisterSaleRequest = {
+  id: string;
   items: SaleItemRequest[];
   expectedTotal: number;
   amountReceived: number;

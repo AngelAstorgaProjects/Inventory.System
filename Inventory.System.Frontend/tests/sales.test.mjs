@@ -74,7 +74,7 @@ test('the sale is checked with the same rules as the API', () => {
 
 test('the request sends quantities and the shown total, never prices', () => {
   const lines = setLineQuantity(addSaleLine(addSaleLine([], water), bread), 5, 2)
-  assert.deepEqual(toSaleRequest(lines, 1), { items: [{ productId: 4, quantity: 1 }, { productId: 5, quantity: 2 }], expectedTotal: 0.5, amountReceived: 1 })
+  assert.deepEqual(toSaleRequest('sale-1', lines, 1), { id: 'sale-1', items: [{ productId: 4, quantity: 1 }, { productId: 5, quantity: 2 }], expectedTotal: 0.5, amountReceived: 1 })
 })
 
 test('refreshing keeps quantities and takes the current price and stock', () => {
@@ -87,7 +87,7 @@ test('refreshing keeps quantities and takes the current price and stock', () => 
 
 test('registerSale posts the sale as JSON', async () => {
   const calls = answer(() => Response.json({ id: 'a', saleNumber: 'V-00000001', total: 1, amountReceived: 1, change: 0 }, { status: 201 }))
-  const request = { items: [{ productId: 4, quantity: 1 }], expectedTotal: 1, amountReceived: 1 }
+  const request = { id: 'sale-1', items: [{ productId: 4, quantity: 1 }], expectedTotal: 1, amountReceived: 1 }
   const sale = await registerSale(request)
   assert.equal(sale.saleNumber, 'V-00000001')
   assert.deepEqual(calls, [{ path: '/api/sales', method: 'POST', body: JSON.stringify(request) }])

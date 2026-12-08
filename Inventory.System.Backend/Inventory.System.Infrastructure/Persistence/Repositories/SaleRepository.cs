@@ -22,8 +22,9 @@ public class SaleRepository : ISaleRepository
     {
         var connection = await _dbSession.GetConnectionAsync();
         await using var command = new NpgsqlCommand(
-            "SELECT * FROM create_sale(@user_id, @cash_shift_id, @payment_method, @total_amount, @amount_received, @change_given)",
+            "SELECT * FROM create_sale(@id, @user_id, @cash_shift_id, @payment_method, @total_amount, @amount_received, @change_given)",
             connection, _dbSession.Transaction);
+        command.Parameters.AddWithValue("id", sale.Id);
         command.Parameters.AddWithValue("user_id", sale.UserId);
         command.Parameters.AddWithValue("cash_shift_id", sale.CashShiftId);
         command.Parameters.AddWithValue("payment_method", (short)sale.PaymentMethod);

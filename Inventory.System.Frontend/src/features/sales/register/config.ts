@@ -81,8 +81,9 @@ export function saleError(lines: SaleLine[], amountReceived: number | null): str
   return null;
 }
 
-export function toSaleRequest(lines: SaleLine[], amountReceived: number): RegisterSaleRequest {
+export function toSaleRequest(id: string, lines: SaleLine[], amountReceived: number): RegisterSaleRequest {
   return {
+    id,
     items: lines.map(({ productId, quantity }) => ({ productId, quantity })),
     expectedTotal: saleTotal(lines),
     amountReceived,

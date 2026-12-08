@@ -42,10 +42,21 @@ public class SaleService : ISaleService
     {
         Result<RegisteredSale> result = null!;
         var soldOut = new List<string>();
+        var replayed = false;
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
             // Lock order (ADR-024): the shift first, then the products in id order
             var shiftId = await LockOpenShiftAsync();
+
+            // Before any other check: a sale already registered is fine even if its shift closed or its stock ran out since.
+            // After the lock: the first request with this id may have been saving it
+            if (await FindRegisteredAsync(command.Id, currentUserId, command.ExpectedTotal, command.Lines) is { } registered)
+            {
+                result = registered;
+                replayed = true;
+                return;
+            }
+
             if (shiftId is null)
             {
                 _logger.LogWarning("Sale not registered by user {UserId}: there is no open cash shift", currentUserId);
@@ -82,7 +93,7 @@ public class SaleService : ISaleService
             }
 
             // Built before the first write, so an invalid sale fails before it touches anything
-            var sale = new Sale(currentUserId, shiftId.Value, items, command.AmountReceived);
+            var sale = new Sale(command.Id, currentUserId, shiftId.Value, items, command.AmountReceived);
 
             var created = await _saleRepository.CreateSaleAsync(sale);
             foreach (var item in sale.Items)
@@ -110,9 +121,9 @@ public class SaleService : ISaleService
             result = Result<RegisteredSale>.Success(new RegisteredSale(created.Id, created.SaleNumber, sale.Total, sale.AmountReceived, sale.Change));
         });
 
-        SaleMetrics.Record(result.IsSuccess ? "registered" : result.Error!.Code);
-        
-        if (result.IsSuccess)
+        SaleMetrics.Record(!result.IsSuccess ? result.Error!.Code : replayed ? "replayed" : "registered");
+
+        if (result.IsSuccess && !replayed)
         {
             _logger.LogInformation("Sale {SaleId} of {LineCount} products registered by user {UserId}",
                 result.Value!.Id, command.Lines.Count, currentUserId);
@@ -148,6 +159,27 @@ public class SaleService : ISaleService
             ? new PushNotification("Producto agotado", $"{productNames[0]} se quedó sin existencias con la venta {saleNumber}.", "/productos")
             : new PushNotification("Productos agotados",
                 $"{string.Join(", ", productNames)} se quedaron sin existencias con la venta {saleNumber}.", "/productos");
+
+    // Null when no sale has this id. The sale itself when it is the same one sent again, and an error when it is another one
+    private async Task<Result<RegisteredSale>?> FindRegisteredAsync(Guid id, int sellerId, decimal total, IReadOnlyList<SaleLine> lines)
+    {
+        var sale = await _saleRepository.GetSaleByIdAsync(id);
+        if (sale is null)
+        {
+            return null;
+        }
+
+        var sameLines = sale.Items.Count == lines.Count
+            && sale.Items.Select(item => new SaleLine(item.ProductId, item.Quantity)).ToHashSet().SetEquals(lines);
+        if (sale.UserId != sellerId || sale.Total != total || !sameLines)
+        {
+            _logger.LogWarning("Sale {SaleId} sent again by user {UserId} with other data", id, sellerId);
+            return Result<RegisteredSale>.Failure(SaleErrors.IdAlreadyUsed);
+        }
+
+        _logger.LogInformation("Sale {SaleId} was already registered: the first one is returned", id);
+        return Result<RegisteredSale>.Success(new RegisteredSale(sale.Id, sale.SaleNumber, sale.Total, sale.AmountReceived, sale.Change));
+    }
 
     // The id of the open shift, locked until the transaction ends; null when there is none
     private async Task<Guid?> LockOpenShiftAsync()
