@@ -13,5 +13,9 @@ public interface IInventoryService
     // One movement per line, in the order of the lines
     Task<Result<IReadOnlyList<Guid>>> RegisterEntryAsync(RegisterEntryCommand command, int currentUserId);
 
-    Task<Result<Guid>> AdjustStockAsync(AdjustStockCommand command, int currentUserId);
+    // One movement per line, in the order of the lines
+    Task<Result<IReadOnlyList<Guid>>> AdjustStockAsync(AdjustStockCommand command, int currentUserId);
+
+    // AdjustStockAsync for a caller that already has a transaction open. A failure means nothing was written.
+    Task<Result<IReadOnlyList<Guid>>> AdjustStockInTransactionAsync(AdjustStockCommand command, int currentUserId);
 }

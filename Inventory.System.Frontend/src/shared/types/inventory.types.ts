@@ -5,6 +5,7 @@ export enum StockMovementType {
   Entry = "Entry",
   Adjustment = "Adjustment",
   Sale = "Sale",
+  Resolution = "Resolution",
 }
 
 // Values must match the StockMovementOrderBy enum of the API.
@@ -16,6 +17,7 @@ export enum StockMovementOrderBy {
 // from and to are local calendar days (YYYY-MM-DD); the API call turns them into instants.
 export type StockMovementFilters = PaginationFilters & {
   type: StockMovementType | null;
+  productId?: number;
   from?: string;
   to?: string;
   orderBy?: StockMovementOrderBy;
@@ -33,9 +35,11 @@ export type StockMovementListItem = {
   reason: string | null;
   userFullName: string;
   createdAt: string;
+  // The count whose difference this adjustment resolved
+  stockCountId: string | null;
 };
 
-export type StockMovementDetail = StockMovementListItem & {
+export type StockMovementDetail = Omit<StockMovementListItem, "stockCountId"> & {
   saleId: string | null;
 };
 
@@ -49,14 +53,14 @@ export type RegisterEntryRequest = {
   reason?: string;
 };
 
-export type AdjustStockRequest = {
+export type AdjustmentLineRequest = {
   productId: number;
   actualStock: number;
-  reason: string;
 };
 
-export type CreatedStockMovementResponse = {
-  id: string;
+export type AdjustStockRequest = {
+  lines: AdjustmentLineRequest[];
+  reason: string;
 };
 
 export type CreatedStockMovementsResponse = {

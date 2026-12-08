@@ -1,4 +1,5 @@
 {
+  "OTEL_EXPORTER_OTLP_ENDPOINT": "",
   "Logging": {
     "LogLevel": {
       "Default": "Information",

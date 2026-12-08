@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "antd";
+import { useNavigate } from "react-router";
 import { PlusOutlined, SwapOutlined } from "@ant-design/icons";
 import { usePaginatedList } from "../../../shared/hooks/usePaginatedList";
 import type { StockMovementListItem, StockMovementOrderBy } from "../../../shared/types/inventory.types";
@@ -15,6 +16,7 @@ import { initialMovementFilters, movementColumns, movementRowActions, movementsL
 import { MovementCard } from "./MovementCard";
 
 export function MovementsPage() {
+  const navigate = useNavigate();
   const { data, filters, loading, error, updateFilters } = usePaginatedList(getStockMovements, initialMovementFilters);
   const [form, setForm] = useState<"entry" | "adjustment" | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -25,7 +27,10 @@ export function MovementsPage() {
     setForm(null);
   }
 
-  const rowActions = movementRowActions({ onDetail: (movement) => setDetailId(movement.id) });
+  const rowActions = movementRowActions({
+    onDetail: (movement) => setDetailId(movement.id),
+    onStockCount: (movement) => void navigate(`/discrepancias?conteo=${movement.stockCountId}`),
+  });
 
   return (
     <>

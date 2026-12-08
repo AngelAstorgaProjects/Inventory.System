@@ -227,7 +227,8 @@
   .toolbar-end .ant-select { width: 100%; min-width: 140px; }
   .desktop-records { display: none; }
   .mobile-records { display: block; }
-  .card-list { display: grid; gap: 10px; }
+  .card-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .card-list .ant-pagination { flex-wrap: wrap; }
   .list-count { color: #5c6069; font-size: 13px; }
   /* No shadow: the yellow price tag is what tells one card from the next */
   .record-card.ant-card { border-color: var(--surface-border); }
@@ -265,6 +266,12 @@
 .entry-picker .ant-select { flex: 1; min-width: 0; }
 .entry-line { display: flex; align-items: flex-start; gap: 12px; border-bottom: 1px solid #eef1f6; padding-top: 8px; }
 .entry-line-name { flex: 1; min-width: 0; padding-top: 5px; overflow-wrap: anywhere; }
+.entry-line-note { display: block; }
 .entry-line-quantity { width: 140px; margin-bottom: 8px; }
 .date-range-filter { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .filters-clear { display: flex; justify-content: flex-end; border-top: 1px solid #eef1f6; margin-top: 8px; padding-top: 4px; }
+/* Always in sight while the list of products scrolls. Same background as .app-shell, so the rows do not show through it */
+.stock-count-footer { position: sticky; bottom: 0; z-index: 2; flex-wrap: wrap; padding-block: 14px; border-top: 0; background: #f8f9fb; }
+.stock-count-actions { display: flex; gap: 8px; }
+/* Above the bottom navigation, which covers the end of narrow screens */
+@media (max-width: 900px) { .stock-count-footer { bottom: calc(66px + env(safe-area-inset-bottom)); } }

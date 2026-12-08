@@ -13,6 +13,7 @@ import { useIsAdmin, useSession } from "./features/auth/session/useSession";
 import { disablePushNotifications, enablePushNotifications, pushSupported } from "./features/notifications/pushNotifications";
 import {
   AppstoreOutlined,
+  AuditOutlined,
   BarcodeOutlined,
   HomeOutlined,
   MenuOutlined,
@@ -28,6 +29,7 @@ import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { SalesPage } from "./features/sales/SalesPage";
 import { CashPage } from "./features/cash/CashPage";
 import { MovementsPage } from "./features/movements/list/MovementsPage";
+import { DiscrepanciesPage } from "./features/discrepancies/list/DiscrepanciesPage";
 import { UsersPage } from "./features/users/list/UsersPage";
 
 const modules = [
@@ -36,7 +38,8 @@ const modules = [
   { key: "ventas", label: "Ventas", icon: <ShoppingCartOutlined /> },
   { key: "caja", label: "Caja", icon: <WalletOutlined /> },
   { key: "movimientos", label: "Movimientos", icon: <SwapOutlined /> },
-  // Discrepancias y Reportes stay hidden until they are built on the API
+  { key: "discrepancias", label: "Discrepancias", icon: <AuditOutlined /> },
+  // Reportes stays hidden until it is built on the API
   { key: "usuarios", label: "Usuarios y roles", icon: <TeamOutlined /> },
 ];
 export function InventoryApp() {
@@ -56,7 +59,8 @@ function Workspace() {
   // RequireAuth only renders this with a user.
   const store = useInventory(user!);
   const { message } = App.useApp();
-  const route = useLocation().pathname.slice(1);
+  const location = useLocation();
+  const route = location.pathname.slice(1);
   const go = useNavigate();
   const [navigationOpen, setNavigationOpen] = useState(false);
   function navigate(key: string) {
@@ -65,7 +69,7 @@ function Workspace() {
     window.scrollTo({ top: 0 });
   }
   // Only hides the modules; the API answers 403 to a clerk
-  const adminOnly = ["usuarios", "movimientos"];
+  const adminOnly = ["usuarios", "movimientos", "discrepancias"];
   const available = modules.filter(
     (module) => !adminOnly.includes(module.key) || store.isAdmin,
   );
@@ -198,6 +202,8 @@ function Workspace() {
               path="movimientos"
               element={<MovementsPage />}
             />
+            {/* The key lets a link to a count work from inside the page too */}
+            <Route path="discrepancias" element={<DiscrepanciesPage key={location.key} />} />
             <Route path="usuarios" element={<UsersPage />} />
           </Routes>
           <footer className="page-footer">

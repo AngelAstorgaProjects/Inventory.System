@@ -5,4 +5,5 @@ export const MOVEMENT_TYPE_LABELS: Record<StockMovementType, string> = {
   Entry: "Entrada",
   Adjustment: "Ajuste",
   Sale: "Venta",
+  Resolution: "Resolución",
 } as Record<StockMovementType, string>;

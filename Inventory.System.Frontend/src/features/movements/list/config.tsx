@@ -22,10 +22,15 @@ export const movementsList = {
 
 export function movementRowActions({
   onDetail,
+  onStockCount,
 }: {
   onDetail: (movement: StockMovementListItem) => void;
+  onStockCount: (movement: StockMovementListItem) => void;
 }): RowAction<StockMovementListItem>[] {
-  return [{ key: "detail", label: "Ver detalle", onClick: onDetail }];
+  return [
+    { key: "detail", label: "Ver detalle", onClick: onDetail },
+    { key: "stockCount", label: "Ver conteo", hidden: (movement) => !movement.stockCountId, onClick: onStockCount },
+  ];
 }
 
 // Without orderBy the API lists the newest first

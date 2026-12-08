@@ -48,7 +48,7 @@ public class InventoryService : IInventoryService
         Result<IReadOnlyList<Guid>> result = null!;
         await _unitOfWork.ExecuteInTransactionAsync(async () =>
         {
-            var (error, stocks) = await LockActiveProductsAsync(productIds);
+            var (error, products) = await LockActiveProductsAsync(productIds);
             if (error is not null)
             {
                 result = Result<IReadOnlyList<Guid>>.Failure(error);
@@ -57,16 +57,10 @@ public class InventoryService : IInventoryService
 
             // Every line is built before the first write, so an invalid one fails the entry before it touches the stock
             var movements = command.Lines
-                .Select(line => StockMovement.Entry(line.ProductId, currentUserId, stocks[line.ProductId], line.Quantity, command.Reason))
+                .Select(line => StockMovement.Entry(line.ProductId, currentUserId, products[line.ProductId].StockQuantity, line.Quantity, command.Reason))
                 .ToList();
 
-            var movementIds = new List<Guid>(movements.Count);
-            foreach (var movement in movements)
-            {
-                movementIds.Add(await SaveMovementAsync(movement));
-            }
-
-            result = Result<IReadOnlyList<Guid>>.Success(movementIds);
+            result = Result<IReadOnlyList<Guid>>.Success(await SaveMovementsAsync(movements));
         });
 
         if (result.IsSuccess)
@@ -77,36 +71,51 @@ public class InventoryService : IInventoryService
         return result;
     }
 
-    public async Task<Result<Guid>> AdjustStockAsync(AdjustStockCommand command, int currentUserId)
+    public async Task<Result<IReadOnlyList<Guid>>> AdjustStockAsync(AdjustStockCommand command, int currentUserId)
     {
-        Result<Guid> result = null!;
-        await _unitOfWork.ExecuteInTransactionAsync(async () =>
-        {
-            var (error, stocks) = await LockActiveProductsAsync([command.ProductId]);
-            if (error is not null)
-            {
-                result = Result<Guid>.Failure(error);
-                return;
-            }
-
-            var previousStock = stocks[command.ProductId];
-            if (previousStock == command.ActualStock)
-            {
-                _logger.LogWarning("Product {ProductId} not adjusted: the actual stock equals the recorded one", command.ProductId);
-                result = Result<Guid>.Failure(InventoryErrors.AdjustmentWithoutChange);
-                return;
-            }
-
-            var movement = StockMovement.Adjustment(command.ProductId, currentUserId, previousStock, command.ActualStock, command.Reason);
-            result = Result<Guid>.Success(await SaveMovementAsync(movement));
-        });
+        Result<IReadOnlyList<Guid>> result = null!;
+        await _unitOfWork.ExecuteInTransactionAsync(async () => result = await AdjustStockInTransactionAsync(command, currentUserId));
 
         if (result.IsSuccess)
         {
-            _logger.LogInformation("Stock of product {ProductId} adjusted by user {UserId}", command.ProductId, currentUserId);
+            _logger.LogInformation("Stock of {LineCount} products adjusted by user {UserId}", command.Lines.Count, currentUserId);
         }
 
         return result;
+    }
+
+    public async Task<Result<IReadOnlyList<Guid>>> AdjustStockInTransactionAsync(AdjustStockCommand command, int currentUserId)
+    {
+        var (error, products) = await LockActiveProductsAsync(command.Lines.Select(line => line.ProductId).ToList());
+        if (error is not null)
+        {
+            return Result<IReadOnlyList<Guid>>.Failure(error);
+        }
+
+        var unchanged = command.Lines.FirstOrDefault(line => products[line.ProductId].StockQuantity == line.ActualStock);
+        if (unchanged is not null)
+        {
+            _logger.LogWarning("Product {ProductId} not adjusted: the actual stock equals the recorded one", unchanged.ProductId);
+            return Result<IReadOnlyList<Guid>>.Failure(InventoryErrors.AdjustmentWithoutChange(products[unchanged.ProductId].Name));
+        }
+
+        var movements = command.Lines
+            .Select(line => StockMovement.Adjustment(
+                line.ProductId, currentUserId, products[line.ProductId].StockQuantity, line.ActualStock, command.Reason, command.IsResolution))
+            .ToList();
+
+        return Result<IReadOnlyList<Guid>>.Success(await SaveMovementsAsync(movements));
+    }
+
+    private async Task<IReadOnlyList<Guid>> SaveMovementsAsync(IReadOnlyCollection<StockMovement> movements)
+    {
+        var movementIds = new List<Guid>(movements.Count);
+        foreach (var movement in movements)
+        {
+            movementIds.Add(await SaveMovementAsync(movement));
+        }
+
+        return movementIds;
     }
 
     private async Task<Guid> SaveMovementAsync(StockMovement movement)
@@ -120,8 +129,8 @@ public class InventoryService : IInventoryService
         return await _inventoryRepository.CreateStockMovementAsync(movement);
     }
 
-    // Product id → current stock, or the error of the first product that is missing or inactive
-    private async Task<(Error? Error, IReadOnlyDictionary<int, int> Stocks)> LockActiveProductsAsync(IReadOnlyCollection<int> productIds)
+    // Product id → locked product, or the error of the first product that is missing or inactive
+    private async Task<(Error? Error, IReadOnlyDictionary<int, LockedProductStock> Products)> LockActiveProductsAsync(IReadOnlyCollection<int> productIds)
     {
         var products = (await _inventoryRepository.LockProductsStockAsync(productIds)).ToDictionary(product => product.Id);
 
@@ -130,16 +139,16 @@ public class InventoryService : IInventoryService
             if (!products.TryGetValue(productId, out var product))
             {
                 _logger.LogWarning("Product {ProductId} not found for a stock change", productId);
-                return (ProductErrors.ProductNotFound, new Dictionary<int, int>());
+                return (ProductErrors.ProductNotFound, products);
             }
 
             if (!product.IsActive)
             {
                 _logger.LogWarning("Product {ProductId} is inactive: stock not changed", productId);
-                return (InventoryErrors.ProductInactive, new Dictionary<int, int>());
+                return (InventoryErrors.ProductInactive(product.Name), products);
             }
         }
 
-        return (null, products.ToDictionary(pair => pair.Key, pair => pair.Value.StockQuantity));
+        return (null, products);
     }
 }

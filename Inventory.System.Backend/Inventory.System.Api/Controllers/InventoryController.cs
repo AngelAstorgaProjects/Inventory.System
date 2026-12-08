@@ -57,6 +57,6 @@ public class InventoryController : ControllerBase
             return result.Error!.ToProblem();
         }
 
-        return CreatedAtAction(nameof(GetStockMovementById), new { id = result.Value }, new CreatedStockMovementResponse(result.Value));
+        return StatusCode(StatusCodes.Status201Created, new CreatedStockMovementsResponse(result.Value!));
     }
 }

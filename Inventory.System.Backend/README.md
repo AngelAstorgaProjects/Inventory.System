@@ -26,6 +26,16 @@ dotnet run --project .\Inventory.System.Api
 
 Los repositorios de Infrastructure invocarán funciones PostgreSQL con parámetros Npgsql y mapearán explícitamente sus resultados. Las funciones de escritura deben preservar las operaciones atómicas de cada caso de uso; si un caso requiere más de una llamada, el repositorio coordinará las llamadas dentro de una transacción Npgsql.
 
+## Monitoreo
+
+La API envía registros, métricas y trazas con OpenTelemetry a la dirección de `OTEL_EXPORTER_OTLP_ENDPOINT`. Si está vacía, la API funciona igual y no envía nada. En desarrollo, Grafana recibe los datos en un contenedor:
+
+```powershell
+docker run -d --name easysell-monitoring -p 127.0.0.1:3000:3000 -p 127.0.0.1:4317:4317 -v easysell-monitoring:/data grafana/otel-lgtm
+```
+
+El tablero está en `monitoring/easysell-dashboard.json`. Para cargarlo, abre `http://localhost:3000`, ve a **Dashboards → New → Import** y sube el archivo. Los cambios hechos en Grafana no llegan al repositorio: hay que exportar el tablero y reemplazar el archivo.
+
 ## Pruebas
 
 Las pruebas de integración necesitan una base PostgreSQL migrada con Flyway cuyo nombre termine en `_test`. Escriben y borran sus propios usuarios. La conexión va en `appsettings.Test.json`, que no se versiona:
