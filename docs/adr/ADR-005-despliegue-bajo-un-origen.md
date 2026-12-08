@@ -19,7 +19,7 @@ El canal entre navegador y servidor utilizará HTTPS.
 ## Consecuencias
 
 * Las solicitudes del navegador a la API serán del mismo origen.
-* No se habilitará CORS en producción para el frontend propio.
+* No se habilitará CORS en producción para el frontend propio, salvo en la conexión que recibe los códigos del teléfono ([ADR-029](ADR-029-telefono-como-lector-con-sse.md)).
 * La infraestructura deberá conservar el enrutamiento por ruta y HTTPS.
 * El desarrollo local puede usar orígenes distintos y se regirá por ADR-006.
 

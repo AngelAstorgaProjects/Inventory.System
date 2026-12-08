@@ -7,6 +7,9 @@ import { scansPath } from "../salesApi.ts";
 // The API sends something every 15 seconds: three missed signals mean that the connection is dead
 const listenTimes = { retryMs: 1_000, maxRetryMs: 30_000, silenceMs: 45_000 };
 
+// Origin of the API when the proxy of the host holds the events (ADR-029). Empty: the same origin as the app
+const streamOrigin: string = import.meta.env?.VITE_SCANS_ORIGIN ?? "";
+
 // The camera reads a barcode many times while it is in view: it counts again only after quietMs without being read
 export function createScanFilter(quietMs = 1_000) {
   const lastSeen = new Map<string, number>();
@@ -44,7 +47,7 @@ export async function listenToScans(onScan: (barcode: string) => void, signal: A
     signal.addEventListener("abort", close);
     let silence = setTimeout(close, times.silenceMs);
     try {
-      for await (const { event, data } of readServerEvents(await apiStream(scansPath + toQueryString({ openedAt }), connection.signal))) {
+      for await (const { event, data } of readServerEvents(await apiStream(streamOrigin + scansPath + toQueryString({ openedAt }), connection.signal))) {
         clearTimeout(silence);
         silence = setTimeout(close, times.silenceMs);
         if (event === "ready") {
