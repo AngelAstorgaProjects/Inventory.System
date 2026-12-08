@@ -1,35 +1,44 @@
-# Exportar el reporte de movimientos a Excel
+# Unificar los colores de la aplicación
 
 ## Objetivo y alcance
 
-Permitir que el administrador exporte a Excel los movimientos de un periodo, incluidas las ventas ([RF-020](project-documentation.md#rf-020-----generar-reporte)). Es el paso 7 del [plan de implementación](IMPLEMENTATION_PLAN.md).
+Definir todos los colores de la aplicación en un solo lugar, para que cambiar uno no obligue a buscarlo en varios archivos. Incluye quitar el punto final de los títulos y los textos que presentan la aplicación como una demostración o dicen que los datos se guardan en el navegador.
 
 Quedan fuera:
 
-- Reportes programados, reintentos y registro de fallos ([RF-021](project-documentation.md#rf-021-----programar-reporte)), hasta elegir el hosting.
-- Una pantalla de Reportes: Movimientos ya tiene los filtros. Se eliminó la pantalla de demostración.
-- Filtrar por varios tipos a la vez: es uno o todos, como en la lista.
+- Cambiar la distribución de las pantallas o la tipografía.
+- Conectar Inicio a la API: sigue mostrando datos ficticios.
+- Agregar un modo oscuro.
+
+## Punto de partida
+
+| Archivo | Qué definía |
+| --- | --- |
+| `src/App.tsx` | El tema de Ant Design: color primario, estados, texto, bordes, tablas y botones. |
+| `src/App.css` | Los estilos propios, con unos 100 colores escritos directamente. |
+| `src/index.css` | El texto y el fondo base, y el contorno del foco. |
+| `src/InventoryApp.tsx` | Dos colores escritos en un `style`. |
+| `index.html` y `public/manifest.webmanifest` | El color de la barra del navegador y de la app instalada. |
+
+Había dos azules principales: `#244bc3` en el tema y `#2452d6` en los demás archivos, salvo `src/index.css`.
 
 ## Decisiones de diseño
 
-- **Botón en Movimientos:** exporta lo que cumple los filtros aplicados (búsqueda, tipo y periodo), sin paginación y del más reciente al más antiguo. Sin un periodo válido, el botón está deshabilitado.
-- **Endpoint:** `GET /api/inventory/movements/export`, solo para el administrador. `from` (incluido), `to` (excluido) y `timeZone` son obligatorios.
-- **Zona horaria:** Excel no guarda zona horaria y la API puede correr en UTC, así que el navegador envía su zona IANA y las fechas se escriben en hora local.
-- **Precio:** el de la partida de la venta, no el precio actual del producto.
-- **Límite:** 50,000 movimientos (`InventoryService.ReportMaxRows`), porque el archivo se arma en memoria. Con más, la API responde `400` con `inventory.report_too_large` y no genera el archivo. Medido con 50,000 filas: unos 4 segundos y 290 MB de memoria como máximo en todo el proceso de prueba.
-- **Librería:** ClosedXML (MIT), solo en Infrastructure, detrás de `IStockMovementReportBuilder`.
+- **Fuente única:** los colores se definen en `src/theme.ts`. De ahí los toman el tema de Ant Design y los estilos propios, que los usan como variables CSS, por ejemplo `var(--color-primary)`. No se usan las variables de Ant Design porque solo existen dentro de sus componentes.
+- **Azul principal:** `#244bc3`, el que ya tenía el tema.
+- **Menos tonos:** los grises, verdes, ámbares y azules casi iguales se reemplazan por un solo tono según su uso.
+- **Excepción:** `index.html` y el manifest no pueden leer esas variables. Su color se escribe a mano y una prueba comprueba que coincida.
 
 ## Criterios de aceptación
 
-- El archivo tiene todos los movimientos del periodo, aunque ocupen varias páginas de la lista, y ninguno de fuera.
-- El encabezado indica el periodo, el tipo y la búsqueda utilizados, y el nombre del usuario que generó el reporte.
-- Las ventas muestran folio, precio aplicado e importe; los demás movimientos dejan esas columnas vacías.
-- Un nombre o motivo que empieza con `=` se guarda como texto, no como fórmula.
-- Un encargado recibe `403`; un periodo incompleto o una zona horaria que no existe, `400`.
-- Si la exportación falla, la pantalla muestra el error y conserva los filtros.
+- La aplicación usa un solo azul principal.
+- Cambiar `primary` en `src/theme.ts` cambia el color principal en todas las pantallas.
+- Ningún otro archivo de `src` tiene colores escritos; una prueba lo comprueba.
+- Los títulos no terminan en punto y ninguna pantalla muestra textos de demostración.
+- Los textos conservan un contraste legible con su fondo (WCAG AA).
 
 ## Cómo comprobar que está listo
 
-1. La migración y la función se aplican sobre una base vacía y sobre la actual.
-2. `dotnet test`, `pnpm lint`, `pnpm test` y `pnpm build` terminan sin errores.
-3. Con la API y la base locales, se exporta un periodo con entradas, ajustes y ventas, y se abre el archivo en Excel.
+1. `pnpm lint`, `pnpm test` y `pnpm build` terminan sin errores.
+2. Se revisa cada pantalla en el navegador, en tamaño de escritorio y de celular, incluido el inicio de sesión.
+3. Se cambia `primary` de forma temporal y se confirma que no queda ningún elemento con el azul anterior.
