@@ -240,7 +240,7 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `Close_ByTheOwner_ComputesExpectedDifferenceAndResult` | Quien abrió el turno lo cierra y se calculan el esperado, la diferencia y el resultado. | 3 |
 | `Close_WithoutSales_ExpectsTheOpeningBalance` | Sin ventas se espera el monto inicial. | 1 |
 | `Close_ByAnAdministrator_ClosesAShiftOpenedByAnotherUser` | El administrador puede cerrar el turno de otra persona. | 1 |
-| `Close_ByAClerkWhoDidNotOpenIt_ReturnsNotShiftOwner_AndSavesNothing` | Un encargado no puede cerrar un turno ajeno. | 1 |
+| `Close_ByAClerkWhoDidNotOpenIt_ReturnsNotShiftOwner_AndSavesNothing` | Un cajero no puede cerrar un turno ajeno. | 1 |
 | `Close_AClosedShift_ReturnsShiftAlreadyClosed_AndSavesNothing` | Un turno cerrado no se cierra otra vez. | 1 |
 | `Close_WhenTheUniqueConstraintRejectsIt_ReturnsShiftAlreadyClosed` | Si la base rechaza un cierre duplicado, se devuelve el error de turno cerrado. | 1 |
 | `Close_AMissingShift_ReturnsShiftNotFound` | Cerrar un turno inexistente devuelve "no encontrado". | 1 |

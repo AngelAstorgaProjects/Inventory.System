@@ -18,7 +18,7 @@ La estructura de cada capa se construye con el primer módulo que la necesita, n
 | ----- | ------ | ------------------- | --------------------------- |
 | 1 | Autenticación | De punta a punta. Primero el backend, junto con la estructura base de la API, y después el frontend: inicio de sesión, renovación de tokens y rutas protegidas. | Identificar al usuario responsable y aplicar los permisos. |
 | 2 | Productos | De punta a punta. | Disponer de productos para inventario y ventas, consumidos desde una sesión autenticada. |
-| 3 | Usuarios | De punta a punta. | Registrar a los encargados que operarán caja y ventas. |
+| 3 | Usuarios | De punta a punta. | Registrar a los cajeros que operarán caja y ventas. |
 | 4 | Inventario | De punta a punta. | Registrar existencias y movimientos que participan en la venta. |
 | 5 | Caja | De punta a punta. | Abrir un turno para registrar ventas. El corte y cierre con ventas reales se verifican después de integrar Ventas. |
 | 6 | Ventas | De punta a punta, también sin conexión ([ADR-028](adr/ADR-028-ventas-sin-conexion.md)). El teléfono puede ser el lector de la computadora ([ADR-029](adr/ADR-029-telefono-como-lector-con-sse.md)). Falta comprobar ambas cosas en un Android y un iPhone. | Validar turno y existencias, guardar venta y partidas, y registrar movimientos en una transacción. |
