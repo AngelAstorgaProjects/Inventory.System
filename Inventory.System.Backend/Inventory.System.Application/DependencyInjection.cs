@@ -19,6 +19,8 @@ public static class DependencyInjection
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IReportScheduleService, ReportScheduleService>();
         services.AddScoped<IReportRunService, ReportRunService>();
+        // Singleton: the phone and the computer arrive in different requests
+        services.AddSingleton<IScanRelay, ScanRelay>();
         return services;
     }
 }

@@ -20,6 +20,10 @@ Every color is defined in `src/theme.ts`: royal blue (`#244bc3`), white surfaces
 
 Each module is in its own folder in `src/features/`, and every screen reads its data from the API.
 
+## Phone as barcode reader
+
+With the same user on both devices, "Escanear para venta" (only in the phone menu) sends each barcode to the sale open on the computer ([ADR-029](../docs/adr/ADR-029-telefono-como-lector-con-sse.md)). The code is in `src/features/sales/scan/`.
+
 ## Offline sales
 
 Only sales work without a connection ([ADR-028](../docs/adr/ADR-028-ventas-sin-conexion.md)). `src/features/offline/` has the device database and the queue of pending sales, and the build adds the list of files to save to `sw.js`. In development nothing is saved: to try it, run `pnpm build` and `pnpm preview`.

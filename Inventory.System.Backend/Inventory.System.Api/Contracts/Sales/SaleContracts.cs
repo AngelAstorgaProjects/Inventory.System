@@ -101,6 +101,9 @@ public record RegisterOfflineSaleRequest(
             Items.Select(item => new OfflineSaleLine(item.ProductId, item.Quantity, item.UnitPrice)).ToList(), AmountReceived);
 }
 
+// A barcode scanned on the phone for the sale open on the computer
+public record PublishScanRequest([Required, MaxLength(Product.BarcodeMaxLength)] string Barcode);
+
 // Rules shared by the online and offline requests. A null product id is an item sent as null
 internal static class SaleRules
 {
