@@ -3,7 +3,7 @@
 * **Estado:** Accepted
 * **Fecha:** 2026-12-04
 * **Autores:** Equipo del proyecto
-* **Modificado por:** [ADR-028](ADR-028-ventas-sin-conexion.md) (los archivos de la aplicación se guardan en caché)
+* **Modificado por:** [ADR-028](ADR-028-ventas-sin-conexion.md) (los archivos de la aplicación se guardan en caché) y [ADR-029](ADR-029-telefono-como-lector-con-sse.md) (una pantalla lee de forma continua, sin cerrar la cámara)
 
 ## Contexto
 

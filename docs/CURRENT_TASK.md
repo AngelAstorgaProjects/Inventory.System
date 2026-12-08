@@ -100,3 +100,17 @@ Lo que debe hacer el dueño:
 
 - Publicar juntas la base y la API, con la caja sin uso, y recargar las pestañas abiertas.
 - En un Android y en un iPhone con la aplicación instalada: abrir sin red, escanear, vender, cerrar y reabrir, recuperar la red y actualizar a una versión nueva.
+
+# Teléfono como lector de códigos
+
+**Estado:** código y pruebas automatizadas listos el 2026-12-08. El diseño está en [la especificación](superpowers/specs/2026-12-08-phone-scanner-design.md) y las decisiones en el [ADR-029](adr/ADR-029-telefono-como-lector-con-sse.md).
+
+Lo que debe hacer el dueño:
+
+- Desplegar y comprobar que el proxy de Render entrega los códigos al momento ([pasos](superpowers/plans/2026-12-08-phone-scanner.md#control-sse-en-render)).
+- En un Android y en un iPhone:
+  - Escanear varios productos, repetir uno y cobrar en la computadora.
+  - Dejar un código quieto frente a la cámara: se agrega una sola vez.
+  - Cerrar Ventas y escanear: el teléfono avisa.
+  - Bloquear y desbloquear el teléfono: la cámara vuelve a leer.
+  - Dejar Ventas abierta más de 16 minutos y escanear: el código llega.

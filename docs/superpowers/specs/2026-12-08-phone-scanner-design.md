@@ -1,6 +1,6 @@
 # Teléfono como lector de códigos para la venta
 
-**Estado:** aprobado por el dueño el 2026-12-08. Pendiente de implementar.
+**Estado:** aprobado por el dueño el 2026-12-08. Implementado; falta comprobarlo en Render y con teléfonos reales.
 
 ## Objetivo
 

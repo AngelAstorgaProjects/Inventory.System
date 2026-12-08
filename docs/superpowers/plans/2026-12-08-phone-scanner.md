@@ -46,8 +46,8 @@
 ## Preparación
 
 - [x] Crear `feature/phone-scanner` desde `origin/develop`, que ya incluye las ventas sin conexión.
-- [ ] Ejecutar `TEST FullyQualifiedName~Sales` y `WEB`. Anotar lo que ya falle.
-- [ ] Commit: `docs: add the design and the plan of the phone scanner`.
+- [x] Ejecutar `TEST FullyQualifiedName~Sales` y `WEB`. Anotar lo que ya falle.
+- [x] Commit: `docs: add the design and the plan of the phone scanner`.
 
 ---
 
@@ -57,12 +57,12 @@
 
 - `IScanRelay`, singleton: `ScanListener Listen(int userId)` y `bool Publish(int userId, string barcode)`.
 - `ScanListener : IDisposable`, con `ChannelReader<string> Barcodes`. `Dispose` quita la conexión y se puede llamar dos veces.
-- `ScanStream.ReadAsync(ScanListener listener, TimeSpan lifetime, TimeSpan pingEvery, CancellationToken ct) : IAsyncEnumerable<SseItem<string>>`. Eventos: `ready` al empezar, `scan` con el código en `data` y `ping`.
+- `ScanStream.ReadAsync(IScanRelay relay, int userId, TimeSpan lifetime, TimeSpan pingEvery, CancellationToken ct) : IAsyncEnumerable<SseItem<string>>`. Eventos: `ready` al empezar, `scan` con el código en `data` y `ping`.
 - `SaleErrors.NoScanListener`: `sale.no_scan_listener`, conflicto, "Ninguna computadora está recibiendo. Abre Ventas en la computadora con tu usuario y un turno de caja abierto."
 - `PublishScanRequest([Required, MaxLength(Product.BarcodeMaxLength)] string Barcode)`.
 - `GET /api/sales/scans` y `POST /api/sales/scans` (`204`, `400`, `401`, `409`).
 
-- [ ] **Step 1: Pruebas que fallan.**
+- [x] **Step 1: Pruebas que fallan.**
 
 | Prueba | Comprueba |
 | --- | --- |
@@ -78,15 +78,15 @@
 
   Cada lectura de las pruebas tiene un límite de 5 segundos, para que un fallo no las deje colgadas.
 
-- [ ] **Step 2:** `TEST FullyQualifiedName~Scan`. Esperado: no compila, porque faltan los tipos.
-- [ ] **Step 3: `ScanRelay`.** Un `Dictionary<int, List<ScanListener>>` protegido con un `lock`. `Publish` escribe en el último de la lista. La última conexión que se cierra quita también la clave del usuario. Marcar el límite: `// shortcut: listeners live in this process, use LISTEN/NOTIFY when the API has more than one instance`.
-- [ ] **Step 4: `ScanStream`.** Libera el oyente en un `finally`. Terminar por `lifetime` es un final normal.
-- [ ] **Step 5: Controlador.**
+- [x] **Step 2:** `TEST FullyQualifiedName~Scan`. Esperado: no compila, porque faltan los tipos.
+- [x] **Step 3: `ScanRelay`.** Un `Dictionary<int, List<ScanListener>>` protegido con un `lock`. `Publish` escribe en el último de la lista. La última conexión que se cierra quita también la clave del usuario. Marcar el límite: `// shortcut: listeners live in this process, use LISTEN/NOTIFY when the API has more than one instance`.
+- [x] **Step 4: `ScanStream`.** Libera el oyente en un `finally`. Terminar por `lifetime` es un final normal.
+- [x] **Step 5: Controlador.**
   - `GET` devuelve `TypedResults.ServerSentEvents`, con `X-Accel-Buffering: no` y `[DisableHttpMetrics]`.
   - `lifetime` llega hasta el claim `exp` **más** el `ClockSkew` de `JwtBearerOptions` y 1 segundo. Si cerrara justo en `exp`, la API aún aceptaría el token viejo durante 30 segundos y el cliente se reconectaría en bucle.
   - El `CancellationToken` combina `RequestAborted` con `IHostApplicationLifetime.ApplicationStopping`, para que una conexión abierta no retrase el apagado.
-- [ ] **Step 6:** `TEST FullyQualifiedName~Scan` y `TEST FullyQualifiedName~Sales`. Esperado: todo pasa.
-- [ ] **Step 7: Commit** `feat(api): relay scanned barcodes to the computer of the same user`.
+- [x] **Step 6:** `TEST FullyQualifiedName~Scan` y `TEST FullyQualifiedName~Sales`. Esperado: todo pasa.
+- [x] **Step 7: Commit** `feat(api): relay scanned barcodes to the computer of the same user`.
 
 ### Control: SSE en Render
 
@@ -108,7 +108,7 @@ Requiere un despliegue autorizado por el dueño. Las tareas 2 a 4 siguen en loca
 - `saleText.scanWhileCharging`: "Llegó un código mientras se cobraba y no se agregó. Escanéalo de nuevo en la siguiente venta."
 - `saleText.scanWhileUnconfirmed`: "Llegó un código, pero esta venta espera confirmación y no se agregó."
 
-- [ ] **Step 1: Pruebas que fallan** en `scans.test.mjs`, con `fetch` simulado y tiempos de milisegundos:
+- [x] **Step 1: Pruebas que fallan** en `scans.test.mjs`, con `fetch` simulado y tiempos de milisegundos:
 
 | Prueba | Comprueba |
 | --- | --- |
@@ -120,12 +120,12 @@ Requiere un despliegue autorizado por el dueño. Las tareas 2 a 4 siguen en loca
 | `an expired token is renewed once` | `401`, renovación y conexión con el token nuevo: una sola llamada a `/api/auth/refresh` |
 | `a lost session or a leaving screen stops listening` | Tras un `401` definitivo, un `403` o `abort`, la promesa termina y no hay más llamadas |
 
-- [ ] **Step 2:** `pnpm --dir Inventory.System.Frontend test`. Esperado: fallan por módulos inexistentes.
-- [ ] **Step 3: Implementar** los tres módulos. `listenToScans` no llama a `reportUnreachable`: un fallo aquí no pone la aplicación sin conexión.
-- [ ] **Step 4: `SaleRegister`.** Un efecto que depende solo de `shift === "open"` llama a `listenToScans` y aborta al desmontar. El código pasa por `useEffectEvent`, para ver el estado actual sin reconectar en cada cambio: con `saving` o `unanswered` muestra el aviso correspondiente; si no, llama a `scan`.
-- [ ] **Step 5:** `WEB`. Esperado: todo pasa.
-- [ ] **Step 6: Comprobar en local.** Con Ventas abierta, publicar un código real con `curl`: aparece en la venta. Repetirlo suma una pieza. Un código inexistente muestra el aviso actual.
-- [ ] **Step 7: Commit** `feat(frontend): add the barcodes scanned on the phone to the sale`.
+- [x] **Step 2:** `pnpm --dir Inventory.System.Frontend test`. Esperado: fallan por módulos inexistentes.
+- [x] **Step 3: Implementar** los tres módulos. `listenToScans` no llama a `reportUnreachable`: un fallo aquí no pone la aplicación sin conexión.
+- [x] **Step 4: `SaleRegister`.** Un efecto que depende solo de `shift === "open"` llama a `listenToScans` y aborta al desmontar. El código pasa por `useEffectEvent`, para ver el estado actual sin reconectar en cada cambio: con `saving` o `unanswered` muestra el aviso correspondiente; si no, llama a `scan`.
+- [x] **Step 5:** `WEB`. Esperado: todo pasa.
+- [x] **Step 6: Comprobar en local.** Con Ventas abierta, publicar un código real con `curl`: aparece en la venta. Repetirlo suma una pieza. Un código inexistente muestra el aviso actual.
+- [x] **Step 7: Commit** `feat(frontend): add the barcodes scanned on the phone to the sale`.
 
 ### Task 3: Pantalla del teléfono
 
@@ -139,7 +139,7 @@ Requiere un despliegue autorizado por el dueño. Las tareas 2 a 4 siguen en loca
 - `CameraReader`, exportado desde `BarcodeScanButton.tsx`, con `continuous?: boolean`.
 - `ScanForSalePage`, en la ruta `/escanear`.
 
-- [ ] **Step 1: Pruebas que fallan** en `scans.test.mjs`:
+- [x] **Step 1: Pruebas que fallan** en `scans.test.mjs`:
 
 ```js
 test('a barcode counts again only after it leaves the camera', () => {
@@ -159,21 +159,21 @@ test('two barcodes in view do not count again and again', () => {
 
   También: `publishScan` envía `{"barcode":"750"}` una sola vez aunque falle la red, y `scanErrorText` distingue el estado `0` del `409`.
 
-- [ ] **Step 2:** `pnpm --dir Inventory.System.Frontend test`. Esperado: fallan las nuevas.
-- [ ] **Step 3: `CameraReader`.** Con `continuous` no se detiene tras leer y usa 200 ms en `delayBetweenScanAttempts` y `delayBetweenScanSuccess`: con los 500 ms por defecto, dos cuadros borrosos bastarían para contar otra pieza. Sin `continuous`, todo queda igual.
-- [ ] **Step 4: `ScanForSalePage`.** `PageHeading` "Escanear para venta", con subtítulo "Abre Ventas en la computadora con tu mismo usuario. Para agregar otra pieza, retira el código y vuelve a mostrarlo." Debajo, la cámara y los últimos 10 códigos, el más reciente primero, en una lista con `aria-live="polite"`. Cada uno dice "Enviando", "Enviado" o el texto de `scanErrorText`. El envío usa `withTimeout(publishScan(code), answerTimeoutMs)`.
-- [ ] **Step 5: Menú.** Agregar `{ key: "escanear", label: "Escanear para venta", icon: <BarcodeOutlined />, className: "mobile-only" }` **después de `caja`**, para no mover los tres accesos de la barra inferior. En `App.css`: `.sidebar .mobile-only { display: none; }`, con la especificidad necesaria para ganar a Ant Design.
-- [ ] **Step 6:** `WEB`. Esperado: todo pasa.
-- [ ] **Step 7: Comprobar en el navegador,** a 390 px y en escritorio: la entrada aparece solo en el menú móvil, la barra inferior no cambia y los demás botones de escanear siguen cerrando la cámara tras leer.
-- [ ] **Step 8: Commit** `feat(frontend): scan products for a sale from the phone`.
+- [x] **Step 2:** `pnpm --dir Inventory.System.Frontend test`. Esperado: fallan las nuevas.
+- [x] **Step 3: `CameraReader`.** Con `continuous` no se detiene tras leer y usa 200 ms en `delayBetweenScanAttempts` y `delayBetweenScanSuccess`: con los 500 ms por defecto, dos cuadros borrosos bastarían para contar otra pieza. Sin `continuous`, todo queda igual.
+- [x] **Step 4: `ScanForSalePage`.** `PageHeading` "Escanear para venta", con subtítulo "Abre Ventas en la computadora con tu mismo usuario. Para agregar otra pieza, retira el código y vuelve a mostrarlo." Debajo, la cámara y los últimos 10 códigos, el más reciente primero, en una lista con `aria-live="polite"`. Cada uno dice "Enviando", "Enviado" o el texto de `scanErrorText`. El envío usa `withTimeout(publishScan(code), answerTimeoutMs)`.
+- [x] **Step 5: Menú.** Agregar `{ key: "escanear", label: "Escanear para venta", icon: <BarcodeOutlined />, className: "mobile-only" }` **después de `caja`**, para no mover los tres accesos de la barra inferior. En `App.css`: `.sidebar .mobile-only { display: none; }`, con la especificidad necesaria para ganar a Ant Design.
+- [x] **Step 6:** `WEB`. Esperado: todo pasa.
+- [x] **Step 7: Comprobar en el navegador,** a 390 px y en escritorio: la entrada aparece solo en el menú móvil, la barra inferior no cambia y los demás botones de escanear siguen cerrando la cámara tras leer.
+- [x] **Step 8: Commit** `feat(frontend): scan products for a sale from the phone`.
 
 ### Task 4: Documentación y cierre
 
 **Files:** crear `docs/adr/ADR-029-telefono-como-lector-con-sse.md`; modificar `docs/adr.md`, `ADR-019`, `project-documentation.md` (requerimiento de ventas y tabla de ADR), `CURRENT_TASK.md`, `IMPLEMENTATION_PLAN.md`, `docs/testing/*.md` y el README del frontend.
 
-- [ ] **Step 1:** ADR con los enfoques, la decisión y los límites conocidos del diseño. `ADR-019` solo agrega que ADR-029 permite leer de forma continua.
-- [ ] **Step 2:** `TEST FullyQualifiedName~Tests` y `WEB`. Esperado: todo pasa, salvo lo anotado en la preparación.
-- [ ] **Step 3: Commit** `docs: record the phone scanner`.
+- [x] **Step 1:** ADR con los enfoques, la decisión y los límites conocidos del diseño. `ADR-019` solo agrega que ADR-029 permite leer de forma continua.
+- [x] **Step 2:** `TEST FullyQualifiedName~Tests` y `WEB`. Esperado: todo pasa, salvo lo anotado en la preparación.
+- [x] **Step 3: Commit** `docs: record the phone scanner`.
 - [ ] **Step 4: Pendiente del dueño,** con el despliegue, en un Android y un iPhone:
   1. Escanear varios productos, repetir uno y cobrar en la computadora.
   2. Dejar un código quieto frente a la cámara: se agrega una sola vez. Si no, ajustar `quietMs`.
