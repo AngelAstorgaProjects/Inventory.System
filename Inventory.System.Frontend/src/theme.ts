@@ -22,13 +22,17 @@ export const colors = {
   border: "#b5c0d1",
   borderSecondary: "#e0e6ef",
 
-  success: "#146c43",
-  successHover: "#12523b",
-  successSoft: "#e8f5ee",
-  warning: "#895200",
-  warningHover: "#704100",
-  warningSoft: "#fff1da",
-  error: "#b42336",
+  success: "#0b7a3b",
+  successHover: "#086230",
+  successSoft: "#e3f7e9",
+  successBorder: "#8fd3a8",
+  // Only a background: as text or icon on white it cannot be read, use warningText
+  warning: "#ffe018",
+  warningHover: "#f5cf00",
+  warningText: "#5c4700",
+  error: "#cc1f2f",
+  errorSoft: "#ffebec",
+  errorBorder: "#f3a6ac",
 
   // Navigation and login background
   sidebar: "#10377f",
@@ -45,7 +49,6 @@ export const colors = {
 
   chartBar: "#9fb8f5",
   chartBarLight: "#dce7ff",
-  priceTag: "#ffe16a",
 };
 
 export function applyColors() {
@@ -62,9 +65,17 @@ export const theme: ThemeConfig = {
   token: {
     colorPrimary: colors.primary,
     colorInfo: colors.primary,
+    colorInfoBg: colors.primarySoft,
     colorSuccess: colors.success,
-    colorWarning: colors.warning,
+    colorSuccessBg: colors.successSoft,
+    colorSuccessBorder: colors.successBorder,
+    // Ant Design writes and draws icons with colorWarning, so the yellow goes in the background
+    colorWarning: colors.warningText,
+    colorWarningBg: colors.warning,
+    colorWarningBorder: colors.warningHover,
     colorError: colors.error,
+    colorErrorBg: colors.errorSoft,
+    colorErrorBorder: colors.errorBorder,
     borderRadius: 8,
     colorText: colors.text,
     colorTextSecondary: colors.textSecondary,

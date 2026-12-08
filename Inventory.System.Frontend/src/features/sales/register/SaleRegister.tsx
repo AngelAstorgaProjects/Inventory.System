@@ -157,7 +157,6 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
       // The amount and the change are the ones of now: a repeated sale comes back with those of its first attempt
       setSaved({ saleNumber: result.kind === "registered" ? result.sale.saleNumber : null, total, amountReceived, change: change! });
       if (result.kind === "registered") {
-        void message.success(`Venta ${result.sale.saleNumber} registrada.`);
         // Only a copy for when there is no connection: a failure here does not touch the sale
         offlineDb.subtractStock(lines).catch(() => undefined);
       } else {
@@ -222,16 +221,6 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
             <BarcodeScanButton label="Escanear" onScan={(code) => void scan(code)} />
           </ConfigProvider>
         </div>
-        {saved && (
-          <Alert
-            className="storage-alert"
-            type="success"
-            showIcon
-            title={saved.saleNumber ? `Venta ${saved.saleNumber} registrada` : "Venta guardada en este dispositivo"}
-            description={`${saved.saleNumber ? "" : "Pendiente de sincronizar · "}Total ${money(saved.total)} · Recibido ${money(saved.amountReceived)} · Cambio a entregar ${money(saved.change)}`}
-            closable={{ onClose: () => setSaved(null) }}
-          />
-        )}
       </section>
       <aside className="cart-panel" aria-labelledby="sale-cart-title">
         <div className="panel-heading">
@@ -240,7 +229,34 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
           </h2>
           <span>{unitCount(lines)} artículos</span>
         </div>
-        {!lines.length && <p className="muted">{saleText.emptyLines}</p>}
+        {saved && (
+          <Alert
+            className="sale-receipt"
+            type="success"
+            title={saved.saleNumber ? `Venta ${saved.saleNumber} registrada` : "Venta guardada en este dispositivo"}
+            description={
+              <>
+                {!saved.saleNumber && <p className="small-copy">Pendiente de sincronizar</p>}
+                <dl>
+                  <div className="sale-receipt-change">
+                    <dt>Cambio a entregar</dt>
+                    <dd>{money(saved.change)}</dd>
+                  </div>
+                  <div>
+                    <dt>Total</dt>
+                    <dd>{money(saved.total)}</dd>
+                  </div>
+                  <div>
+                    <dt>Recibido</dt>
+                    <dd>{money(saved.amountReceived)}</dd>
+                  </div>
+                </dl>
+              </>
+            }
+            closable={{ onClose: () => setSaved(null), "aria-label": "Cerrar aviso de venta" }}
+          />
+        )}
+        {!lines.length && !saved && <p className="muted">{saleText.emptyLines}</p>}
         {lines.map((line) => (
           <div className="cart-line" key={line.productId}>
             <div className="cart-line-title">

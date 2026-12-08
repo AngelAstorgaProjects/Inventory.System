@@ -663,6 +663,7 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `colors are written only in theme.ts` | Ningún otro archivo de `src` tiene colores escritos. |
 | `every color variable used in the styles exists, and every color is used` | Los estilos solo usan colores definidos y no sobra ninguno. |
 | `the browser bar and the installed app use the colors of the theme` | `index.html` y el manifest coinciden con el tema. |
+| `the text of every state can be read on its background` | Los textos de éxito, advertencia y error tienen contraste de al menos 4.5:1 con su fondo. |
 
 ### Inicio
 
