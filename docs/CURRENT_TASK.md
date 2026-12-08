@@ -107,10 +107,9 @@ Lo que debe hacer el dueño:
 
 Lo que debe hacer el dueño:
 
-- En el sitio estático de Render, definir `VITE_SCANS_ORIGIN=https://inventory-system-w83p.onrender.com`, porque su proxy retiene los códigos. Desplegar primero la API y después el frontend, y comprobar que los códigos llegan al momento.
 - En un Android y en un iPhone:
   - Escanear varios productos, repetir uno y cobrar en la computadora.
-  - Dejar un código quieto frente a la cámara: se agrega una sola vez.
+  - Dejar un código quieto frente a la cámara: suena y se agrega una sola vez.
   - Cerrar Ventas y escanear: el teléfono avisa.
   - Bloquear y desbloquear el teléfono: la cámara vuelve a leer.
   - Dejar Ventas abierta más de 16 minutos y escanear: el código llega.
