@@ -1,9 +1,24 @@
 import { ApiError, apiStream } from "../../../shared/api/apiRequest.ts";
 import { readServerEvents } from "../../../shared/api/serverEvents.ts";
+import { errorText } from "../../../shared/format.ts";
+import { unreachable } from "../../offline/connection.ts";
 import { scansPath } from "../salesApi.ts";
 
 // The API sends something every 15 seconds: three missed signals mean that the connection is dead
 const listenTimes = { retryMs: 1_000, maxRetryMs: 30_000, silenceMs: 45_000 };
+
+// The camera reads a barcode many times while it is in view: it counts again only after quietMs without being read
+export function createScanFilter(quietMs = 1_000) {
+  const lastSeen = new Map<string, number>();
+  return (barcode: string, now: number) => {
+    const seen = lastSeen.get(barcode);
+    lastSeen.set(barcode, now);
+    return seen === undefined || now - seen >= quietMs;
+  };
+}
+
+export const scanErrorText = (error: unknown) =>
+  unreachable(error) ? "No se sabe si llegó. Revisa la venta en la computadora antes de escanearlo otra vez." : errorText(error);
 
 function pause(ms: number, signal: AbortSignal) {
   return new Promise<void>((resolve) => {

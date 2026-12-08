@@ -26,6 +26,11 @@ export function registerOfflineSale({ id, cashShiftId, sellerUserId, soldAt, amo
   );
 }
 
+// For the sale open on the computer of the same user. Not safe to repeat: each call adds one unit.
+export function publishScan(barcode: string) {
+  return apiRequest<void>(scansPath, jsonBody("POST", { barcode }));
+}
+
 export function getSales({ from, to, ...filters }: SaleFilters, signal?: AbortSignal) {
   return apiRequest<PaginationResult<SaleListItem>>(sales + toQueryString({ ...filters, ...toInstantRange({ from, to }) }), { signal });
 }

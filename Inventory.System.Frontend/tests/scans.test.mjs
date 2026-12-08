@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { listenToScans } from '../src/features/sales/scan/saleScans.ts'
+import { createScanFilter, listenToScans, scanErrorText } from '../src/features/sales/scan/saleScans.ts'
+import { publishScan } from '../src/features/sales/salesApi.ts'
+import { ApiError } from '../src/shared/api/apiRequest.ts'
 import { readServerEvents } from '../src/shared/api/serverEvents.ts'
 import { setAccessToken } from '../src/shared/api/session.ts'
 
@@ -135,4 +137,36 @@ test('leaving the screen cancels the open connection and any wait', async () => 
     await listening
     assert.equal(calls.length, 1)
   }
+})
+
+// --- Scanning with the phone ---
+
+test('a barcode counts again only after it leaves the camera', () => {
+  const isNew = createScanFilter(1000)
+  assert.equal(isNew('750', 0), true)
+  assert.equal(isNew('750', 800), false)
+  // The wait starts again with each read
+  assert.equal(isNew('750', 1700), false)
+  assert.equal(isNew('750', 2700), true)
+})
+
+test('two barcodes in view do not count again and again', () => {
+  const isNew = createScanFilter(1000)
+  assert.deepEqual([isNew('750', 0), isNew('751', 200), isNew('750', 400), isNew('751', 600)], [true, true, false, false])
+})
+
+test('a barcode is sent once, even when the connection fails', async () => {
+  const calls = []
+  globalThis.fetch = async (path, init) => {
+    calls.push({ path, method: init.method, body: init.body })
+    throw new TypeError('fetch failed')
+  }
+  setAccessToken('token')
+  await assert.rejects(publishScan('750'), { status: 0 })
+  assert.deepEqual(calls, [{ path: '/api/sales/scans', method: 'POST', body: '{"barcode":"750"}' }])
+})
+
+test('a lost answer does not say that the barcode failed', () => {
+  assert.match(scanErrorText(new ApiError('Sin conexión', 0)), /No se sabe si llegó/)
+  assert.equal(scanErrorText(new ApiError('Ninguna computadora está recibiendo.', 409, 'sale.no_scan_listener')), 'Ninguna computadora está recibiendo.')
 })
