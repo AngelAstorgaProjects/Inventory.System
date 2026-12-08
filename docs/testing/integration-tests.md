@@ -1,6 +1,6 @@
 # Pruebas de integración
 
-Comprueban la API junto con una base PostgreSQL real: permisos, validación, funciones SQL, transacciones y bloqueos. Son 122 pruebas que generan 196 casos. En la ejecución del 2026-12-07 se aprobaron todos.
+Comprueban la API junto con una base PostgreSQL real: permisos, validación, funciones SQL, transacciones y bloqueos. Son 138 pruebas que generan 233 casos. En la ejecución del 2026-12-07 se aprobaron todos.
 
 Las pruebas de piezas aisladas están en [Pruebas unitarias](unit-tests.md).
 
@@ -31,11 +31,12 @@ También se ejecutan en GitHub Actions con el workflow [Backend CI](../../.githu
 | Autenticación | 11 | 14 |
 | Usuarios | 20 | 33 |
 | Productos | 20 | 30 |
-| Inventario | 22 | 41 |
+| Inventario | 25 | 49 |
 | Caja | 23 | 38 |
 | Ventas | 20 | 32 |
+| Discrepancias | 13 | 29 |
 | Notificaciones | 6 | 8 |
-| **Total** | **122** | **196** |
+| **Total** | **138** | **233** |
 
 ## Autenticación
 
@@ -146,15 +147,18 @@ Entradas, ajustes e historial de movimientos. Solo el administrador tiene acceso
 | `Entry_WithAnInactiveProduct_Returns409_AndSavesNoLine` | Si un producto está desactivado, no se guarda nada. | 1 |
 | `Entry_WhenAMovementFailsAfterTheStockUpdate_RollsBackEveryLine` | Si falla el registro del movimiento después de cambiar las existencias, se revierte toda la entrada. | 1 |
 | `Adjust_SetsTheActualStock_AndRecordsTheMovement` | Un ajuste deja las existencias en la cantidad real y registra el movimiento. | 1 |
+| `Adjust_SeveralProducts_SetsEachActualStock` | Un ajuste con varios productos deja cada uno en su cantidad real. | 1 |
+| `Adjust_WithOneLineWithoutChange_Returns409_AndSavesNoLine` | Si un producto del ajuste no cambia, no se guarda ninguno. | 1 |
 | `Adjust_KeepsThePreviousMovements` | Un ajuste conserva los movimientos anteriores. | 1 |
 | `Adjust_ToTheRecordedStock_Returns409` | Un ajuste que no cambia las existencias se rechaza con `409`. | 1 |
-| `Adjust_WithInvalidData_Returns400` | Se rechazan las existencias negativas o faltantes, el motivo vacío, en blanco, faltante o demasiado largo, y el producto faltante. | 7 |
+| `Adjust_WithInvalidData_Returns400` | Se rechazan el ajuste sin productos, las existencias negativas o faltantes, el producto faltante o repetido, una línea nula, el motivo vacío, en blanco, faltante o demasiado largo, y el exceso de productos. | 12 |
 | `Adjust_AMissingProduct_Returns404` | Ajustar un producto inexistente responde `404`. | 1 |
 | `Adjust_AnInactiveProduct_Returns409` | Ajustar un producto desactivado responde `409`. | 1 |
 | `Entries_AtTheSameTime_OnTheSameProduct_ChainTheirMovements` | Ocho entradas simultáneas del mismo producto suman bien, y sus movimientos quedan encadenados. | 1 |
 | `EntryAndAdjustment_AtTheSameTime_ChainTheirMovements` | Una entrada y un ajuste simultáneos dejan movimientos encadenados. | 1 |
 | `UpdateProductStock_WithAStalePreviousStock_ChangesNothing` | La función SQL no actualiza si las existencias anteriores ya no coinciden. | 1 |
 | `List_FiltersBySearchTypeAndDates_NewestFirst` | El historial filtra por texto, tipo y fechas, con lo más reciente primero. | 1 |
+| `List_FiltersByProductId_WhenAnotherNameContainsTheSameText` | El historial de un producto no incluye otros con nombre parecido. | 1 |
 | `List_ShowsMovementsOfInactiveProducts` | El historial incluye movimientos de productos desactivados. | 1 |
 | `List_WithInvalidQuery_Returns400` | Se rechazan un tipo u orden inexistente, la página 0, más de 100 elementos por página y un rango de fechas invertido. | 5 |
 | `GetById_WhenMissing_Returns404` | Consultar un movimiento inexistente responde `404`. | 1 |
@@ -221,6 +225,28 @@ Registro de ventas, historial y detalle. Es el flujo que une caja, productos e i
 | `Detail_WhenMissing_Returns404` | Consultar una venta inexistente responde `404`. | 1 |
 | `HistoryAndDetail_AsClerk_Return403` | El encargado no puede ver el historial ni el detalle. | 1 |
 | `Sales_WithoutSession_Return401` | Sin sesión se responde `401`. | 1 |
+
+## Discrepancias
+
+Conteos físicos, sus diferencias y su resolución. Comparten colección con Caja y Ventas porque necesitan la caja cerrada.
+
+**Archivo:** [StockCountsTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Integration/StockCounts/StockCountsTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `Register_SavesEachDifference_AndChangesNoStock` | El conteo guarda cada diferencia y no cambia existencias. | 1 |
+| `Register_WithAnOpenShift_Returns409_AndSavesNothing` | Con un turno abierto no se guarda el conteo. | 1 |
+| `Register_WithAnInactiveOrMissingProduct_SavesNothing` | Un producto inactivo o inexistente rechaza todo el conteo. | 1 |
+| `Register_WithInvalidData_Returns400` | Se rechazan conteos vacíos, incompletos, negativos, con decimales o con productos repetidos. | 8 |
+| `Resolve_WithAndWithoutAdjustment_ChangesOnlyTheAdjustedStock_AndKeepsTheDifference` | Solo cambia las existencias ajustadas, registra el movimiento de tipo resolución, lo enlaza con su conteo en ambos sentidos y conserva la diferencia original. | 1 |
+| `Resolve_WithOneInvalidLine_Returns409_AndResolvesNoLine` | Si una línea no tiene diferencia pendiente, no se resuelve ninguna. | 1 |
+| `Resolve_TheSameDifferenceAtTheSameTime_AdjustsOnce` | Tres resoluciones simultáneas de la misma diferencia registran un solo ajuste. | 1 |
+| `Resolve_AMissingCountOrAProductOutsideIt_Returns404` | Un conteo inexistente o un producto que no se contó responde `404`. | 1 |
+| `Resolve_WithInvalidData_Returns400` | Se rechazan resoluciones vacías, incompletas, repetidas o sin motivo válido. | 7 |
+| `List_FiltersByProductPendingAndDates_NewestFirst_WithItsTotals` | La lista filtra por producto, pendientes y fechas, del más reciente al más antiguo, con sus totales. | 1 |
+| `List_WithInvalidQuery_Returns400` | Se rechazan filtros no válidos. | 4 |
+| `GetById_WhenMissing_Returns404` | Un conteo inexistente responde `404`. | 1 |
+| `EveryEndpoint_AsClerk_Returns403_AndSavesNothing` | El encargado no puede usar ningún endpoint. | 1 |
 
 ## Notificaciones
 

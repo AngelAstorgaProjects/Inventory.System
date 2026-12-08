@@ -1,6 +1,6 @@
 # Pruebas unitarias
 
-Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 165 pruebas que generan 216 casos, y el frontend tiene 89 pruebas. En la ejecución del 2026-12-07 se aprobaron todas.
+Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 179 pruebas que generan 231 casos, y el frontend tiene 101 pruebas. En la ejecución del 2026-12-07 se aprobaron todas.
 
 Las pruebas de la API con PostgreSQL están en [Pruebas de integración](integration-tests.md).
 
@@ -35,12 +35,13 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | Autenticación | 5 | 7 |
 | Usuarios | 30 | 39 |
 | Productos | 29 | 35 |
-| Inventario | 33 | 40 |
+| Inventario | 35 | 42 |
 | Caja | 31 | 46 |
 | Ventas | 32 | 38 |
+| Discrepancias | 12 | 13 |
 | Notificaciones | 4 | 5 |
 | Persistencia | 1 | 6 |
-| **Total** | **165** | **216** |
+| **Total** | **179** | **231** |
 
 ### Autenticación
 
@@ -177,7 +178,8 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `Entry_WithAnInvalidLine_ThrowsBeforeSavingAnyLine` | Una línea inválida detiene la entrada antes de guardar. | 1 |
 | `Entry_WhenTheStockChangedWithoutLock_ThrowsBeforeSavingTheMovement` | Si las existencias cambiaron sin bloqueo, falla antes de guardar el movimiento. | 1 |
 | `Adjust_SetsTheActualStock_FromTheLockedStock` | El ajuste se calcula con las existencias bloqueadas. | 1 |
-| `Adjust_ToTheRecordedStock_ReturnsAdjustmentWithoutChange` | Un ajuste sin cambios devuelve su error. | 1 |
+| `Adjust_SeveralProducts_SavesOneMovementPerLine_InOneTransaction` | Un ajuste guarda un movimiento por producto en una sola transacción. | 1 |
+| `Adjust_WithALineAtTheRecordedStock_ReturnsAdjustmentWithoutChange_AndSavesNothing` | Si un producto no cambia, se devuelve su error y no se guarda nada. | 1 |
 | `Adjust_WhenProductMissing_ReturnsNotFound` | Ajustar un producto inexistente devuelve "no encontrado". | 1 |
 | `Adjust_WhenProductInactive_ReturnsProductInactive` | Ajustar un producto desactivado devuelve su error. | 1 |
 | `GetById_WhenMovementExists_ReturnsTheDetail` | Se devuelve el detalle de un movimiento existente. | 1 |
@@ -192,8 +194,9 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `RegisterEntryRequest_WithARepeatedProduct_ReturnsAnError` | Se rechaza un producto repetido. | 1 |
 | `RegisterEntryRequest_WithANullLine_ReturnsAnError` | Se rechaza una línea nula. | 1 |
 | `EntryLineRequest_WithoutAField_FailsToDeserialize` | El producto y la cantidad son obligatorios. | 2 |
-| `AdjustStockRequest_ToCommand_CopiesEveryField` | Los datos del ajuste se copian completos. | 1 |
-| `AdjustStockRequest_WithoutAField_FailsToDeserialize` | El producto y las existencias reales son obligatorios. | 2 |
+| `AdjustStockRequest_ToCommand_CopiesEveryLineInOrder` | Las líneas del ajuste se copian completas y en orden. | 1 |
+| `AdjustStockRequest_WithARepeatedProductOrANullLine_ReturnsAnError` | Se rechazan un producto repetido y una línea nula. | 1 |
+| `AdjustmentLineRequest_WithoutAField_FailsToDeserialize` | El producto y las existencias reales son obligatorios. | 2 |
 | `GetStockMovementsQuery_ToFilters_CopiesEveryField` | Los filtros del historial se copian completos. | 1 |
 | `GetStockMovementsQuery_WithFromAfterTo_ReturnsAnError` | Se rechaza un rango de fechas invertido. | 1 |
 
@@ -294,6 +297,30 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `RegisterSaleRequest_WithoutARequiredValue_FailsToDeserialize` | El importe recibido, el total esperado y la cantidad son obligatorios. | 3 |
 | `GetSalesQuery_WithFromAfterTo_ReturnsAnError` | Se rechaza un rango de fechas invertido. | 1 |
 
+### Discrepancias
+
+**Archivo:** [StockCountTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/StockCounts/StockCountTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `StockCount_WithoutProducts_Throws` | Un conteo necesita al menos un producto. | 1 |
+| `StockCount_WithMoreProductsThanTheLimit_Throws` | No se superan los 5,000 productos por conteo. | 1 |
+| `StockCount_WithARepeatedProduct_Throws` | Un producto no se repite en el conteo. | 1 |
+| `StockCountItem_WithANegativeStock_Throws` | Las cantidades no pueden ser negativas. | 2 |
+
+**Archivo:** [StockCountServiceTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/StockCounts/StockCountServiceTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `Register_LocksTheRegisterBeforeCheckingTheShift_AndSavesTheLockedStockAsExpected` | Se bloquea la caja antes de revisar el turno y se comparan las existencias bloqueadas. | 1 |
+| `Register_WithAnOpenShift_ReturnsConflict_AndLocksNoProduct` | Con un turno abierto no se bloquean productos ni se guarda nada. | 1 |
+| `Register_WithAMissingOrInactiveProduct_Fails_AndSavesNothing` | Un producto inexistente o inactivo rechaza el conteo. | 1 |
+| `Resolve_WithAndWithoutAdjustment_LinksEachMovementToItsItem_InOneTransaction` | Cada ajuste queda enlazado a su diferencia en una sola transacción. | 1 |
+| `Resolve_WithAnInvalidLine_ReturnsItsError_AndWritesNothing` | Una línea sin diferencia pendiente o no contada rechaza todas. | 1 |
+| `Resolve_WhenTheAdjustmentIsRejected_ReturnsItsError_AndResolvesNothing` | Si el ajuste se rechaza, la diferencia sigue pendiente. | 1 |
+| `Resolve_WhenTheItemChangedWithoutLock_Throws_SoTheAdjustmentIsRolledBack` | Si la diferencia cambió, se lanza un error que revierte el ajuste. | 1 |
+| `Resolve_AMissingCount_ReturnsNotFound` | Un conteo inexistente se informa. | 1 |
+
 ### Notificaciones
 
 **Archivo:** [WebPushNotifierTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Notifications/WebPushNotifierTests.cs)
@@ -322,12 +349,13 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | Sesión y peticiones | 13 |
 | Usuarios | 7 |
 | Productos y listas | 16 |
-| Inventario | 11 |
+| Inventario | 13 |
 | Caja | 13 |
 | Ventas | 14 |
+| Discrepancias | 10 |
 | Notificaciones | 3 |
 | Prototipo | 12 |
-| **Total** | **89** |
+| **Total** | **101** |
 
 ### Sesión y peticiones
 
@@ -412,12 +440,14 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `getStockMovements sends the filters in the URL and leaves out empty ones` | El historial envía los filtros y omite los vacíos. |
 | `getStockMovement asks for one movement by id` | Se consulta un movimiento por su identificador. |
 | `entries and adjustments are posted as JSON` | Las entradas y los ajustes se envían como JSON. |
-| `an adjustment without change keeps the API code so the form can mark the field` | Un ajuste sin cambios conserva su código para marcar el campo. |
+| `an adjustment without change keeps the API code and message` | Un ajuste sin cambios conserva el código y el mensaje con el producto. |
 | `a 403 explains the missing permission` | Un `403` explica que falta permiso. |
 | `a new product adds a line with one unit` | Un producto nuevo agrega una línea con una unidad. |
 | `a product already in the entry gets one more unit instead of a second line` | Repetir un producto suma una unidad en lugar de otra línea. |
 | `the quantity does not pass the API limit when scanning again` | La cantidad no supera el límite al escanear de nuevo. |
 | `the entry request drops the product names and a blank reason` | La solicitud no incluye los nombres ni un motivo en blanco. |
+| `a product already in the adjustment keeps its line and what was typed` | Repetir un producto en el ajuste conserva su línea y lo escrito. |
+| `the adjustment request sends only the product and its actual stock, zero included` | La solicitud del ajuste solo incluye el producto y su cantidad real, aunque sea cero. |
 
 ### Caja
 
@@ -459,6 +489,23 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `getSales sends the filters and the days as instants, with the last day exclusive` | El historial envía los filtros y las fechas. |
 | `getSales leaves out an empty user` | Un usuario vacío se omite. |
 | `getSale asks for one sale by id, and a clerk gets the permission message` | Se consulta una venta por su identificador, y sin permiso se muestra el mensaje correspondiente. |
+
+### Discrepancias
+
+**Archivo:** [stockCounts.test.mjs](../../Inventory.System.Frontend/tests/stockCounts.test.mjs)
+
+| Prueba | Qué comprueba |
+| --- | --- |
+| `an empty quantity is not counted, and zero is` | Un campo vacío no cuenta como cero. |
+| `the summary and the request only include the counted products still listed` | El resumen y la solicitud solo incluyen productos contados que siguen activos. |
+| `products are searched by name without accents or by barcode` | Se busca por nombre sin acentos o por código. |
+| `a damaged draft is ignored` | Un borrador dañado se ignora. |
+| `getActiveProducts asks for every page and lists each product once` | Se cargan todas las páginas sin repetir productos. |
+| `the list of counts sends its filters, false included` | La lista envía sus filtros, incluido el valor falso. |
+| `counts and resolutions are posted as JSON` | Los conteos y las resoluciones se envían como JSON. |
+| `the suggested stock applies the difference to the current stock and never goes below zero` | La cantidad sugerida aplica la diferencia a las existencias actuales y nunca es negativa. |
+| `resolving without an adjustment sends an explicit null` | Resolver sin ajuste envía un nulo explícito. |
+| `the status of an item comes from its difference and its resolution` | El estado se deriva de la diferencia y su resolución. |
 
 ### Notificaciones
 

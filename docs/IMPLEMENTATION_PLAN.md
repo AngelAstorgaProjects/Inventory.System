@@ -35,7 +35,7 @@ Los conteos se guardan en `stock_counts` y sus partidas en `stock_count_items` (
 
 Las diferencias de arqueo quedan fuera de este módulo: ya se calculan al cerrar el turno (RF-023) y se consultan en el historial de Caja.
 
-La pantalla actual de Discrepancias es de la demo y se reconstruye sobre la API.
+La API es `/api/stock-counts` y la pantalla ya la usa en lugar de los datos de la demo.
 
 Pendiente para después: el conteo exige que no haya turnos de caja abiertos al iniciarlo y al guardarlo, pero las existencias todavía pueden cambiar entre ambos momentos y producir una diferencia falsa en dos casos:
 

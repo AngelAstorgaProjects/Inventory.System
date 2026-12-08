@@ -378,8 +378,8 @@ Usuario autorizado.
 **Descripción:**
 
 El sistema deberá permitir que el administrador ajuste las existencias
-registradas de un producto cuando exista una diferencia entre la
-cantidad registrada y la cantidad real.
+registradas de uno o varios productos cuando exista una diferencia entre
+la cantidad registrada y la cantidad real.
 
 **Actor:**
 
@@ -387,9 +387,14 @@ Usuario administrador.
 
 **Criterios de aceptación:**
 
-- El producto deberá existir y encontrarse activo.
-- El administrador deberá indicar la cantidad real de existencias.
-- El administrador deberá proporcionar el motivo del ajuste.
+- Cada producto deberá existir, encontrarse activo y aparecer una sola vez
+  en el ajuste.
+- El administrador deberá indicar la cantidad real de existencias de cada
+  producto.
+- El administrador deberá proporcionar el motivo del ajuste, que se aplica a
+  todos sus productos.
+- El sistema deberá guardar un movimiento por producto. Si uno no puede
+  ajustarse, no se guardará ninguno.
 - El sistema deberá calcular la diferencia entre las existencias
   registradas y las existencias indicadas.
 - El sistema deberá registrar las existencias anteriores y posteriores
@@ -734,8 +739,12 @@ Usuario administrador.
   indicando el motivo.
 - El sistema deberá conservar el usuario, la fecha y hora y el motivo de la
   resolución y, cuando exista, el ajuste relacionado.
-- El administrador deberá poder consultar los conteos anteriores y filtrar
-  las discrepancias por periodo, producto y estado.
+- El administrador deberá poder resolver varias diferencias del mismo
+  conteo a la vez, con el mismo motivo. Si una no se puede resolver, no se
+  resuelve ninguna.
+- El administrador deberá poder consultar los conteos anteriores y
+  filtrarlos por periodo, producto contado y si tienen diferencias
+  pendientes.
 - Guardar un conteo no deberá modificar las existencias. Un conteo guardado
   no podrá editarse ni eliminarse.
 
@@ -1076,9 +1085,9 @@ Corregir las existencias registradas cuando exista una diferencia con las existe
 
 **Flujo principal:**
 
-1. El administrador selecciona el producto que desea ajustar.
-2. El sistema muestra las existencias actualmente registradas.
-3. El administrador indica la cantidad real encontrada.
+1. El administrador selecciona uno o varios productos que desea ajustar.
+2. El sistema muestra las existencias actualmente registradas de cada uno.
+3. El administrador indica la cantidad real encontrada de cada producto.
 4. El administrador proporciona el motivo del ajuste.
 5. El administrador confirma el ajuste.
 6. El sistema valida los datos proporcionados.
@@ -1315,6 +1324,47 @@ caja quedó cuadrada, con faltante o con sobrante.
 
 Si el campo está vacío, contiene un valor no numérico o el monto es
 negativo, el sistema solicita corregirlo y no abre el turno.
+
+---
+
+### CU-008 — Registrar conteo físico y resolver diferencias
+
+**Actor:** Usuario administrador.
+
+**Requisitos relacionados:** RF-013 y RF-025.
+
+**Precondición:** No hay ningún turno de caja abierto.
+
+**Flujo principal:**
+
+1. El administrador selecciona **Nuevo conteo** en Discrepancias.
+2. El sistema comprueba que la caja esté cerrada y muestra todos los
+   productos activos con sus existencias registradas.
+3. El administrador captura la cantidad real de cada producto que cuenta o
+   marca **Cuadra** si coincide con la registrada. Puede buscar o escanear
+   un producto, y los que deje vacíos no forman parte del conteo.
+4. El sistema señala cada diferencia y permite consultar los movimientos
+   de ese producto sin perder lo capturado.
+5. El administrador selecciona **Terminar conteo** y confirma.
+6. El sistema vuelve a comprobar que la caja esté cerrada, compara las
+   cantidades con las existencias de ese momento, guarda el conteo y, si
+   hay diferencias, muestra el formulario para resolverlas. El
+   administrador puede cerrarlo y resolverlas después desde el detalle.
+7. El administrador resuelve una o varias diferencias con un ajuste de
+   existencias o sin ajuste, e indica el motivo.
+
+El avance se guarda en el navegador hasta terminar el conteo, así que solo
+se puede continuar en el mismo dispositivo y con el mismo usuario.
+
+**Flujo alternativo — Caja abierta:**
+
+Si hay un turno abierto al iniciar o al terminar, el sistema pide cerrar la
+caja y no guarda el conteo. Lo capturado se conserva en el navegador.
+
+**Flujo alternativo — Diferencia ya resuelta:**
+
+Si otro administrador ya resolvió la diferencia, el sistema lo informa y no
+registra otro ajuste.
 
 ---
 
@@ -1616,7 +1666,7 @@ classDiagram
 | `products`         | Almacena los productos registrados, su precio actual, existencias y estado.                                                                               |
 | `sales`            | Almacena las ventas realizadas. El diseño incluye `cash_shift_id` para identificar el turno de cada venta, además del folio, método de pago, total, importe recibido, cambio, fecha y usuario responsable. |
 | `sale_items`       | Almacena las líneas de cada venta con un identificador UUID, el producto, la cantidad y el precio unitario aplicado en el campo `price`. |
-| `stock_movements`  | Almacena el historial de cambios en las existencias de los productos, incluyendo entradas, salidas por venta y ajustes de inventario.                     |
+| `stock_movements`  | Almacena el historial de cambios en las existencias de los productos, incluyendo entradas, salidas por venta, ajustes de inventario y resoluciones de conteos.                     |
 | `cash_shifts`      | Almacena el monto inicial, el usuario responsable y la fecha y hora de apertura. |
 | `cash_closings`    | Almacena el turno cerrado, efectivo contado, usuario responsable y fecha del cierre. El efectivo esperado y la diferencia se derivan. |
 | `stock_counts`     | Almacena los conteos físicos de inventario, con su usuario responsable y fecha. |
@@ -1847,7 +1897,7 @@ que actualice la restricción.
 | --- | --- | --- |
 | `users.role` | `0` Administrador, `1` Encargado | `ck_users_role_valid` |
 | `sales.payment_method` | `0` Efectivo | `ck_sales_payment_method_valid` |
-| `stock_movements.movement_type` | `0` Entrada, `1` Ajuste, `2` Venta | `ck_stock_movements_movement_type_valid` |
+| `stock_movements.movement_type` | `0` Entrada, `1` Ajuste, `2` Venta, `3` Resolución (ajuste que resuelve una diferencia de un conteo) | `ck_stock_movements_movement_type_valid` |
 
 #### Marcas de tiempo y estado
 
@@ -2101,6 +2151,12 @@ Las medidas descritas en esta sección son el diseño acordado; varias aún requ
   el movimiento correspondiente como una sola operación.
 - **Ajustar existencias:** comprobar que el stock no haya cambiado,
   actualizarlo y guardar el movimiento del ajuste como una sola operación.
+- **Registrar un conteo físico:** bloquear la apertura de turnos, validar que
+  no haya uno abierto, leer las existencias con los productos bloqueados y
+  guardar el conteo con sus partidas como una sola operación.
+- **Resolver diferencias de un conteo:** bloquear el conteo, validar que las
+  diferencias sigan pendientes, ajustar las existencias que correspondan y
+  guardar la resolución como una sola operación.
 - **Registrar un cierre de caja:** validar que el turno siga abierto,
   calcular los importes con su monto inicial y sus ventas en efectivo, y
   registrar el cierre como una sola operación.
