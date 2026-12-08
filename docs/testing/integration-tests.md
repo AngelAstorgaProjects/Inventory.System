@@ -1,6 +1,6 @@
 # Pruebas de integración
 
-Comprueban la API junto con una base PostgreSQL real: permisos, validación, funciones SQL, transacciones y bloqueos. Son 138 pruebas que generan 233 casos. En la ejecución del 2026-12-07 se aprobaron todos.
+Comprueban la API junto con una base PostgreSQL real: permisos, validación, funciones SQL, transacciones y bloqueos. Son 145 pruebas que generan 249 casos. En la ejecución del 2026-12-08 se aprobaron todos.
 
 Las pruebas de piezas aisladas están en [Pruebas unitarias](unit-tests.md).
 
@@ -10,6 +10,7 @@ Las pruebas de piezas aisladas están en [Pruebas unitarias](unit-tests.md).
 - La base se crea con las migraciones de Flyway. Fuera de CI su nombre debe terminar en `_test`; si no, las pruebas se niegan a correr.
 - Cada prueba crea los datos que necesita y los borra al terminar.
 - Las pruebas de caja y ventas no corren al mismo tiempo, porque solo puede haber un turno abierto.
+- Las de inicio corren solas, porque el resumen cuenta todas las ventas y productos de la base. Desactivan los productos que hayan dejado otras ejecuciones.
 - No se envían notificaciones ni datos de monitoreo.
 
 ## Cómo ejecutarlas
@@ -36,7 +37,8 @@ También se ejecutan en GitHub Actions con el workflow [Backend CI](../../.githu
 | Ventas | 21 | 33 |
 | Discrepancias | 13 | 29 |
 | Notificaciones | 6 | 8 |
-| **Total** | **140** | **240** |
+| Inicio | 5 | 9 |
+| **Total** | **145** | **249** |
 
 ## Autenticación
 
@@ -264,3 +266,17 @@ Suscripciones a los avisos de productos agotados.
 | `Unsubscribe_RemovesOnlyTheCallersOwnSubscription` | Cada usuario solo puede borrar su propia suscripción. | 1 |
 | `SubscribeAndPublicKey_AsClerk_Return403` | El encargado no puede suscribirse ni obtener la clave pública. | 1 |
 | `PublicKey_WithoutPushKeys_IsNull` | Sin claves configuradas, la clave pública es nula. | 1 |
+
+## Inicio
+
+Resumen de ventas y existencias de la pantalla de inicio.
+
+**Archivo:** [DashboardTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Integration/Dashboard/DashboardTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `Summary_GroupsTheSalesByLocalDay` | Las ventas se suman por día local en tres zonas horarias, también junto a la medianoche, y los días sin ventas aparecen en cero. | 3 |
+| `Summary_CountsProducts_AndListsTheLowestStockFirst` | Cuenta los productos, ignora los desactivados en las existencias bajas y lista primero los que tienen menos. | 1 |
+| `Summary_ListsOnly8LowStockProducts_ButCountsThemAll` | La lista muestra 8 productos como máximo, pero el conteo los incluye a todos. | 1 |
+| `Summary_WithoutAValidTimeZone_Returns400` | Se rechaza una zona horaria vacía, inexistente o con nombre de Windows. | 3 |
+| `Summary_WithoutSession_Returns401_AndAsClerk_Returns403` | Sin sesión responde `401` y a un encargado, `403`. | 1 |

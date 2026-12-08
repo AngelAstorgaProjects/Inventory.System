@@ -1,6 +1,6 @@
 # Pruebas unitarias
 
-Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 179 pruebas que generan 231 casos, y el frontend tiene 101 pruebas. En la ejecución del 2026-12-07 se aprobaron todas.
+Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 184 pruebas que generan 236 casos, y el frontend tiene 95 pruebas. En la ejecución del 2026-12-08 se aprobaron todas.
 
 Las pruebas de la API con PostgreSQL están en [Pruebas de integración](integration-tests.md).
 
@@ -365,8 +365,8 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | Discrepancias | 10 |
 | Notificaciones | 3 |
 | Colores | 3 |
-| Prototipo | 12 |
-| **Total** | **106** |
+| Inicio | 1 |
+| **Total** | **95** |
 
 ### Sesión y peticiones
 
@@ -540,28 +540,10 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `every color variable used in the styles exists, and every color is used` | Los estilos solo usan colores definidos y no sobra ninguno. |
 | `the browser bar and the installed app use the colors of the theme` | `index.html` y el manifest coinciden con el tema. |
 
-### Prototipo
+### Inicio
 
-Estas 12 pruebas revisan la lógica de demostración de `src/data/`, que guarda los datos en el navegador y no usa la API.
-
-**Archivo:** [inventory.test.mjs](../../Inventory.System.Frontend/tests/inventory.test.mjs)
+**Archivo:** [dashboard.test.mjs](../../Inventory.System.Frontend/tests/dashboard.test.mjs)
 
 | Prueba | Qué comprueba |
 | --- | --- |
-| `demo ledger reconciles with every product balance and recorded sale` | Los movimientos de demostración coinciden con las existencias y las ventas. |
-| `sale atomically combines repeated products and records the actor and stock change` | Una venta combina productos repetidos y registra el usuario y el cambio de existencias. |
-| `invalid sale cannot partially decrement another product` | Una venta inválida no descuenta otros productos. |
-| `inactive users and sellers cannot perform administration` | Los usuarios desactivados y los vendedores no pueden administrar. |
-| `product editing preserves stock, barcode uniqueness and historical sale prices` | Editar conserva las existencias, los códigos únicos y los precios históricos. |
-| `stock entries and adjustments require reasons and prevent negative balances` | Las entradas y los ajustes exigen motivo e impiden existencias negativas. |
-| `discrepancy resolution uses a confirmed recount against current stock` | Una discrepancia se resuelve con un reconteo confirmado. |
-| `sales folios restart the sequence for a new year` | Los folios se reinician cada año. |
-| `cash requires explicit funding and rejects sales outside the selected open shift` | La caja exige un monto inicial y rechaza ventas fuera del turno abierto. |
-| `cash cut groups product quantities and keeps historical prices` | El corte agrupa por producto y conserva los precios históricos. |
-
-**Archivo:** [sessionActor.test.mjs](../../Inventory.System.Frontend/tests/sessionActor.test.mjs)
-
-| Prueba | Qué comprueba |
-| --- | --- |
-| `a signed-in user acts without being saved into the demo users` | El usuario con sesión opera sin guardarse entre los usuarios de demostración. |
-| `the signed-in role limits what the demo allows` | El rol limita lo que permite la demostración. |
+| `the summary is requested with the time zone of the browser` | El resumen se pide con la zona horaria del navegador. |
