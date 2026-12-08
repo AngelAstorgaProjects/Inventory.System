@@ -107,7 +107,7 @@ Lo que debe hacer el dueño:
 
 Lo que debe hacer el dueño:
 
-- Desplegar y comprobar que el proxy de Render entrega los códigos al momento ([pasos](superpowers/plans/2026-12-08-phone-scanner.md#control-sse-en-render)).
+- En el sitio estático de Render, definir `VITE_SCANS_ORIGIN=https://inventory-system-w83p.onrender.com`, porque su proxy retiene los códigos. Desplegar primero la API y después el frontend, y comprobar que los códigos llegan al momento.
 - En un Android y en un iPhone:
   - Escanear varios productos, repetir uno y cobrar en la computadora.
   - Dejar un código quieto frente a la cámara: se agrega una sola vez.

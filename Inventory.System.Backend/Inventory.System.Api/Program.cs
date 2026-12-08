@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Inventory.System.Api.Middleware;
 using Inventory.System.Api.Options;
 using Inventory.System.Api.Extensions;
+using Inventory.System.Api.Streaming;
 using Inventory.System.Application;
 using Inventory.System.Infrastructure;
 using Inventory.System.Infrastructure.Options;
@@ -67,14 +68,23 @@ builder.Services.AddOptions<ReportRunOptions>()
     .ValidateOnStart();
 
 // ADR-006: CORS only in development; production serves frontend and API from one origin (ADR-005).
-if (builder.Environment.IsDevelopment())
+// The exception is listening to scans, for hosts whose proxy holds the events (ADR-029).
+builder.Services.AddCors(options =>
 {
-    builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    options.AddPolicy(ScanStream.CorsPolicy, policy => policy
         .WithOrigins(allowedOrigins)
-        .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
-        .WithHeaders("Content-Type", "Authorization", "X-CSRF-Protection")
-        .AllowCredentials()));
-}
+        .WithMethods("GET")
+        .WithHeaders("Authorization"));
+
+    if (builder.Environment.IsDevelopment())
+    {
+        options.AddDefaultPolicy(policy => policy
+            .WithOrigins(allowedOrigins)
+            .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE")
+            .WithHeaders("Content-Type", "Authorization", "X-CSRF-Protection")
+            .AllowCredentials());
+    }
+});
 
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
@@ -90,11 +100,7 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-if (app.Environment.IsDevelopment())
-{
-    app.UseCors();
-}
-
+app.UseCors();
 app.UseAuthentication();
 app.UseRateLimiter();
 app.UseAuthorization();

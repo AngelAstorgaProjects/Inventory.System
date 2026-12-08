@@ -22,6 +22,7 @@ con credenciales.
 * La lista de orígenes de desarrollo será explícita y configurable.
 * El navegador impedirá que JavaScript de un origen no autorizado lea la respuesta. CORS no sustituye autenticación, autorización ni protección CSRF; tampoco garantiza que la solicitud no llegue a ejecutarse en el servidor.
 * La topología de producción deberá cumplir ADR-005.
+* Excepción del 2026-12-08: `GET /api/sales/scans` permite CORS en producción, solo al origen del frontend y sin cookies ([ADR-029](ADR-029-telefono-como-lector-con-sse.md)).
 
 ## Referencias
 

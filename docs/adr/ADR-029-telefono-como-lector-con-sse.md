@@ -31,7 +31,7 @@ Se usa la primera opción:
 
 * "Enviado" significa que la API entregó el código a la conexión, no que el producto se agregó. Un código inexistente se avisa en la computadora, y uno enviado justo cuando ella pierde la red puede perderse.
 * Con más de una instancia de la API hará falta un canal compartido, como `LISTEN/NOTIFY` de PostgreSQL.
-* El proxy de entrada debe entregar los eventos sin retenerlos. Falta comprobarlo en Render.
+* El proxy de entrada debe entregar los eventos sin retenerlos. El de los sitios estáticos de Render no lo hace: el 2026-12-08 no entregó ni las cabeceras en 45 segundos. Para esos casos, `VITE_SCANS_ORIGIN` hace que la computadora escuche directamente en la API. Solo `GET /api/sales/scans` permite CORS, para los orígenes de `Auth:AllowedOrigins` y sin cookies. Con un proxy que no retenga los eventos, la variable se deja vacía. Falta comprobar la conexión directa en Render.
 * Las conexiones abiertas no cuentan en las métricas de duración HTTP.
 
 ## Referencias

@@ -2197,7 +2197,7 @@ Se validarán los datos en la API, en los casos de uso de Application y mediante
 
 ### CORS
 
-En producción, React y la API se expondrán bajo el mismo origen mediante enrutamiento por ruta (por ejemplo, `/` para React y `/api/*` para la API). Por ello, el navegador no necesitará CORS para las llamadas de la aplicación y no se habilitará CORS en producción. En desarrollo local, si frontend y API usan puertos distintos, CORS permitirá solo el origen local exacto del frontend y únicamente los métodos y encabezados necesarios; se permitirán cookies solo para el flujo que las use. No se permitirá cualquier origen (`*`) junto con cookies. Véanse [ADR-005](adr/ADR-005-despliegue-bajo-un-origen.md), [ADR-006](adr/ADR-006-cors-y-origen-unico.md) y [ADR-008](adr/ADR-008-proteccion-csrf-refresh.md).
+En producción, React y la API se expondrán bajo el mismo origen mediante enrutamiento por ruta (por ejemplo, `/` para React y `/api/*` para la API). Por ello, el navegador no necesitará CORS para las llamadas de la aplicación y no se habilitará CORS en producción, salvo en `GET /api/sales/scans`, sin cookies y solo para el origen del frontend ([ADR-029](adr/ADR-029-telefono-como-lector-con-sse.md)). En desarrollo local, si frontend y API usan puertos distintos, CORS permitirá solo el origen local exacto del frontend y únicamente los métodos y encabezados necesarios; se permitirán cookies solo para el flujo que las use. No se permitirá cualquier origen (`*`) junto con cookies. Véanse [ADR-005](adr/ADR-005-despliegue-bajo-un-origen.md), [ADR-006](adr/ADR-006-cors-y-origen-unico.md) y [ADR-008](adr/ADR-008-proteccion-csrf-refresh.md).
 
 ### Rate limiting
 

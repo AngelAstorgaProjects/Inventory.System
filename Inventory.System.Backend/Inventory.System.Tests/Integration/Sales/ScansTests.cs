@@ -4,6 +4,7 @@ using System.Net.ServerSentEvents;
 using System.Text.Json;
 using Inventory.System.Domain.Enums;
 using Inventory.System.Tests.Integration.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
 
 namespace Inventory.System.Tests.Integration.Sales;
 
@@ -86,5 +87,26 @@ public sealed class ScansTests : IntegrationTest
         var response = await PublishAsync(await ClerkClientAsync(), new string('7', length));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    // The computer may listen from another origin, when the proxy of the host holds the events (ADR-029)
+    [Theory]
+    [InlineData("GET", ApiFactory.AllowedOrigin, true)]
+    [InlineData("GET", "https://other.example", false)]
+    [InlineData("POST", ApiFactory.AllowedOrigin, false)]
+    public async Task Scans_FromAnotherOrigin_OnlyTheFrontendCanListen(string method, string origin, bool allowed)
+    {
+        // As in production, where no other endpoint has CORS
+        await using var factory = new ApiFactory();
+        await using var production = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        var request = new HttpRequestMessage(HttpMethod.Options, "https://localhost" + Url);
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Access-Control-Request-Method", method);
+        request.Headers.Add("Access-Control-Request-Headers", "authorization");
+
+        var response = await production.CreateClient().SendAsync(request);
+
+        Assert.Equal(allowed, response.Headers.Contains("Access-Control-Allow-Origin"));
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
     }
 }

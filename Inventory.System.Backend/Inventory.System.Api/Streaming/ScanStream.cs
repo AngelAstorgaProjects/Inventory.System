@@ -7,6 +7,8 @@ namespace Inventory.System.Api.Streaming;
 
 public static class ScanStream
 {
+    public const string CorsPolicy = "ScanStream";
+
     // "ready" once it listens, with the openedAt to send when connecting again, "scan" with each barcode and "ping" while nothing is scanned, so a dead connection is noticed.
     // Ends without an error when its lifetime ends, the client leaves or the API stops.
     public static async IAsyncEnumerable<SseItem<string>> ReadAsync(
