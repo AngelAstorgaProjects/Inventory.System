@@ -142,6 +142,8 @@ export function StockCountForm({ onSaved, onClose }: { onSaved: (id: string) => 
   const matchesCheck = (product: ProductListItem) => (
     <Checkbox
       aria-label={`${product.name} cuadra`}
+      // Negative stock cannot be what was counted
+      disabled={product.stockQuantity < 0}
       checked={differenceOf(draft, product) === 0}
       onChange={(event) => edit(setCounted(draft, product.id, event.target.checked ? product.stockQuantity : null))}
     >

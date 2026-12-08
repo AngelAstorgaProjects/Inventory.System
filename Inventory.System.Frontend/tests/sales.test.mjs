@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { getSale, getSales, registerSale } from '../src/features/sales/salesApi.ts'
 import {
-  addSaleLine, changeOf, exceedsStock, lineSubtotal, refreshLines, removeSaleLine, saleError, saleTotal, setLineQuantity, toSaleRequest,
+  addSaleLine, changeOf, exceedsStock, lineSubtotal, refreshLines, removeSaleLine, saleError, saleText, saleTotal, setLineQuantity, toSaleRequest,
 } from '../src/features/sales/register/config.ts'
 import { ApiError } from '../src/shared/api/apiRequest.ts'
 import { setAccessToken } from '../src/shared/api/session.ts'
@@ -43,6 +43,11 @@ test('a quantity above the known stock is flagged', () => {
   const [line] = setLineQuantity(addSaleLine([], water), 4, 4)
   assert.equal(exceedsStock(line), true)
   assert.equal(exceedsStock({ ...line, quantity: 3 }), false)
+})
+
+test('a negative stock is shown as nothing left to sell', () => {
+  assert.equal(saleText.overStock(-2), 'Solo hay 0 uds. registradas.')
+  assert.equal(saleText.overStock(3), 'Solo hay 3 uds. registradas.')
 })
 
 // --- Total and change in cents ---

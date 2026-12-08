@@ -84,12 +84,6 @@ public sealed class SaleEntitiesTests
     }
 
     [Fact]
-    public void StockMovementSale_BelowZero_Throws()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => StockMovement.Sale(3, 1, Guid.NewGuid(), 2, 3));
-    }
-
-    [Fact]
     public void EntryAndAdjustment_HaveNoSale()
     {
         Assert.Null(StockMovement.Entry(3, 1, 0, 1, null).SaleId);

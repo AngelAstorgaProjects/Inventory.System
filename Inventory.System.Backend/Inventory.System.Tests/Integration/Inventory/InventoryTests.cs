@@ -194,6 +194,21 @@ public sealed class InventoryTests : IntegrationTest
     }
 
     [Fact]
+    public async Task EntryAndAdjustment_FixNegativeStock()
+    {
+        var entered = await Database.CreateProductAsync(stockQuantity: -2);
+        var stillNegative = await Database.CreateProductAsync(stockQuantity: -5);
+        var adjusted = await Database.CreateProductAsync(stockQuantity: -2);
+        var admin = await AdminClientAsync();
+
+        var entry = await admin.PostAsJsonAsync("/api/inventory/entries", EntryOf((entered, 10), (stillNegative, 3)));
+        var adjustment = await admin.PostAsJsonAsync("/api/inventory/adjustments", AdjustmentOf("Conteo", (adjusted, 5)));
+
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Created), (entry.StatusCode, adjustment.StatusCode));
+        Assert.Equal((8, -2, 5), (await StockOf(entered), await StockOf(stillNegative), await StockOf(adjusted)));
+    }
+
+    [Fact]
     public async Task Adjust_SeveralProducts_SetsEachActualStock()
     {
         var first = await Database.CreateProductAsync(stockQuantity: 10);

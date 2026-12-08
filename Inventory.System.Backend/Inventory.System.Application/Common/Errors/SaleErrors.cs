@@ -24,5 +24,5 @@ public static class SaleErrors
         new("sale.product_inactive", $"{productName} está inactivo y no se puede vender.", ErrorType.Conflict);
 
     public static Error InsufficientStock(string productName, int available) =>
-        new("sale.insufficient_stock", $"No hay existencias suficientes de {productName}: quedan {available} uds.", ErrorType.Conflict);
+        new("sale.insufficient_stock", $"No hay existencias suficientes de {productName}: quedan {Math.Max(available, 0)} uds.", ErrorType.Conflict);
 }

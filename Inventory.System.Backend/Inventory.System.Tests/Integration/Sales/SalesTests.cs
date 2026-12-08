@@ -409,6 +409,23 @@ public sealed class SalesTests : IntegrationTest
         await AssertNothingSaved(adminUser.Id, (active, 2), (inactive, 5));
     }
 
+    // The database no longer forbids negative stock: only this check keeps an online sale from selling what is not there
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-2)]
+    public async Task Register_Online_WithoutStock_Returns409_AndSavesNothing(int stock)
+    {
+        var productId = await Database.CreateProductAsync(unitPrice: 10m, stockQuantity: stock);
+        var (adminUser, admin) = await SignInAsync(UserRole.Administrator);
+        await OpenShiftAsync(admin);
+
+        var response = await SellAsync(admin, 10m, 10m, (productId, 1));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("quedan 0 uds.", (await BodyOf(response)).GetProperty("title").GetString());
+        await AssertNothingSaved(adminUser.Id, (productId, stock));
+    }
+
     [Fact]
     public async Task Register_WhenAStepFailsAfterTheFirstWrites_RollsBackEverything()
     {
