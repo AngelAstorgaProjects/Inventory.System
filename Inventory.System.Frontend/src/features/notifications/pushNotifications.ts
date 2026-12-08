@@ -16,8 +16,8 @@ export async function enablePushNotifications() {
   if ((await Notification.requestPermission()) !== "granted")
     throw new Error("Permite las notificaciones de este sitio en la configuración del navegador.");
 
-  const registration = await navigator.serviceWorker.register("/sw.js");
-  await navigator.serviceWorker.ready;
+  await navigator.serviceWorker.register("/sw.js");
+  const registration = await navigator.serviceWorker.ready;
   const subscription =
     (await registration.pushManager.getSubscription()) ??
     (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(publicKey) }));

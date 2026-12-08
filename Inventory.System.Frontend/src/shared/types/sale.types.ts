@@ -20,8 +20,18 @@ export type SaleFilters = PaginationFilters & {
   orderDirection?: SortDirection;
 };
 
+// What an administrator should review of a sale made without a connection.
+// syncedAt is null, and every mark false, for a sale registered online. isLate: it arrived after its shift closed.
+export type SaleMarks = {
+  syncedAt: string | null;
+  isLate: boolean;
+  hasPriceChange: boolean;
+  hasInactiveProduct: boolean;
+  soldAtAdjusted: boolean;
+};
+
 // itemCount is the number of units sold
-export type SaleListItem = {
+export type SaleListItem = SaleMarks & {
   id: string;
   saleNumber: string;
   userId: number;
@@ -31,19 +41,20 @@ export type SaleListItem = {
   createdAt: string;
 };
 
-// Each item with the sale movement it generated
+// Each item with the sale movement it generated. catalogPrice is the price when an offline sale arrived, null online.
 export type SaleDetailItem = {
   productId: number;
   productName: string;
   quantity: number;
   price: number;
+  catalogPrice: number | null;
   subtotal: number;
   stockMovementId: string | null;
   previousStock: number | null;
   newStock: number | null;
 };
 
-export type SaleDetail = {
+export type SaleDetail = SaleMarks & {
   id: string;
   saleNumber: string;
   userId: number;
@@ -63,7 +74,9 @@ export type SaleItemRequest = {
 };
 
 // No prices: the API charges the price of each product. expectedTotal is the total shown when charging.
+// id is made here: the same sale sent twice is registered once.
 export type RegisterSaleRequest = {
+  id: string;
   items: SaleItemRequest[];
   expectedTotal: number;
   amountReceived: number;

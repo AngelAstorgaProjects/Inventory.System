@@ -154,7 +154,9 @@ public class CashRepository : ICashRepository
             reader.GetDecimal(reader.GetOrdinal("cash_sales_total")),
             reader.IsDBNull(countedCash) ? null : reader.GetDecimal(countedCash),
             reader.IsDBNull(closedBy) ? null : reader.GetString(closedBy),
-            reader.IsDBNull(closedAt) ? null : reader.GetFieldValue<DateTimeOffset>(closedAt)
+            reader.IsDBNull(closedAt) ? null : reader.GetFieldValue<DateTimeOffset>(closedAt),
+            (int)reader.GetInt64(reader.GetOrdinal("late_sales_count")),
+            reader.GetDecimal(reader.GetOrdinal("late_sales_total"))
         );
     }
 }

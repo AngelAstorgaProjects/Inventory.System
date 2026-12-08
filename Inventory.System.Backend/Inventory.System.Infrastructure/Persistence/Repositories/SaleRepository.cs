@@ -22,14 +22,20 @@ public class SaleRepository : ISaleRepository
     {
         var connection = await _dbSession.GetConnectionAsync();
         await using var command = new NpgsqlCommand(
-            "SELECT * FROM create_sale(@user_id, @cash_shift_id, @payment_method, @total_amount, @amount_received, @change_given)",
+            "SELECT * FROM create_sale(@id, @user_id, @cash_shift_id, @payment_method, @total_amount, @amount_received, @change_given, " +
+            "@sold_at, @has_inactive_product, @sold_at_adjusted)",
             connection, _dbSession.Transaction);
+        command.Parameters.AddWithValue("id", sale.Id);
         command.Parameters.AddWithValue("user_id", sale.UserId);
         command.Parameters.AddWithValue("cash_shift_id", sale.CashShiftId);
         command.Parameters.AddWithValue("payment_method", (short)sale.PaymentMethod);
         command.Parameters.AddWithValue("total_amount", sale.Total);
         command.Parameters.AddWithValue("amount_received", sale.AmountReceived);
         command.Parameters.AddWithValue("change_given", sale.Change);
+        // Npgsql only writes TIMESTAMPTZ values in UTC
+        command.Parameters.Add(new NpgsqlParameter<DateTimeOffset?>("sold_at", sale.Offline?.SoldAt.ToUniversalTime()));
+        command.Parameters.AddWithValue("has_inactive_product", sale.Offline?.HasInactiveProduct ?? false);
+        command.Parameters.AddWithValue("sold_at_adjusted", sale.Offline?.SoldAtAdjusted ?? false);
         await using var reader = await command.ExecuteReaderAsync();
         await reader.ReadAsync();
 
@@ -43,11 +49,12 @@ public class SaleRepository : ISaleRepository
     {
         var connection = await _dbSession.GetConnectionAsync();
         await using var command = new NpgsqlCommand(
-            "SELECT create_sale_item(@sale_id, @product_id, @quantity, @price)", connection, _dbSession.Transaction);
+            "SELECT create_sale_item(@sale_id, @product_id, @quantity, @price, @catalog_price)", connection, _dbSession.Transaction);
         command.Parameters.AddWithValue("sale_id", saleId);
         command.Parameters.AddWithValue("product_id", item.ProductId);
         command.Parameters.AddWithValue("quantity", item.Quantity);
         command.Parameters.AddWithValue("price", item.Price);
+        command.Parameters.Add(new NpgsqlParameter<decimal?>("catalog_price", item.CatalogPrice));
         return (Guid)(await command.ExecuteScalarAsync())!;
     }
 
@@ -61,6 +68,7 @@ public class SaleRepository : ISaleRepository
             await using var itemsReader = await itemsCommand.ExecuteReaderAsync();
             while (await itemsReader.ReadAsync())
             {
+                var catalogPrice = itemsReader.GetOrdinal("catalog_price");
                 var movementId = itemsReader.GetOrdinal("stock_movement_id");
                 var previousStock = itemsReader.GetOrdinal("previous_stock");
                 var newStock = itemsReader.GetOrdinal("new_stock");
@@ -69,6 +77,7 @@ public class SaleRepository : ISaleRepository
                     itemsReader.GetString(itemsReader.GetOrdinal("product_name")),
                     itemsReader.GetInt32(itemsReader.GetOrdinal("quantity")),
                     itemsReader.GetDecimal(itemsReader.GetOrdinal("price")),
+                    itemsReader.IsDBNull(catalogPrice) ? null : itemsReader.GetDecimal(catalogPrice),
                     itemsReader.IsDBNull(movementId) ? null : itemsReader.GetGuid(movementId),
                     itemsReader.IsDBNull(previousStock) ? null : itemsReader.GetInt32(previousStock),
                     itemsReader.IsDBNull(newStock) ? null : itemsReader.GetInt32(newStock)
@@ -96,6 +105,11 @@ public class SaleRepository : ISaleRepository
             reader.GetDecimal(reader.GetOrdinal("amount_received")),
             reader.GetDecimal(reader.GetOrdinal("change_given")),
             reader.GetFieldValue<DateTimeOffset>(reader.GetOrdinal("created_at")),
+            SyncedAtOf(reader),
+            reader.GetBoolean(reader.GetOrdinal("is_late")),
+            reader.GetBoolean(reader.GetOrdinal("has_price_change")),
+            reader.GetBoolean(reader.GetOrdinal("has_inactive_product")),
+            reader.GetBoolean(reader.GetOrdinal("sold_at_adjusted")),
             items
         );
     }
@@ -128,10 +142,21 @@ public class SaleRepository : ISaleRepository
                 reader.GetString(reader.GetOrdinal("user_full_name")),
                 reader.GetInt64(reader.GetOrdinal("item_count")),
                 reader.GetDecimal(reader.GetOrdinal("total_amount")),
-                reader.GetFieldValue<DateTimeOffset>(reader.GetOrdinal("created_at"))
+                reader.GetFieldValue<DateTimeOffset>(reader.GetOrdinal("created_at")),
+                SyncedAtOf(reader),
+                reader.GetBoolean(reader.GetOrdinal("is_late")),
+                reader.GetBoolean(reader.GetOrdinal("has_price_change")),
+                reader.GetBoolean(reader.GetOrdinal("has_inactive_product")),
+                reader.GetBoolean(reader.GetOrdinal("sold_at_adjusted"))
             ));
         }
 
         return new PaginationResult<SaleListItem>(items, filters.Page, filters.PageSize, total);
+    }
+
+    private static DateTimeOffset? SyncedAtOf(NpgsqlDataReader reader)
+    {
+        var syncedAt = reader.GetOrdinal("synced_at");
+        return reader.IsDBNull(syncedAt) ? null : reader.GetFieldValue<DateTimeOffset>(syncedAt);
     }
 }

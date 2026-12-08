@@ -55,5 +55,6 @@ export const cashFormText = {
   closeTitle: "Cerrar turno",
   closeButton: "Confirmar cierre",
   closed: (text: string) => `Cierre registrado: ${text}.`,
+  pendingSales: "Este dispositivo tiene ventas de este turno sin sincronizar. Envíalas antes de cerrar.",
   closeNote: "El cierre es definitivo y guarda tu usuario y la fecha.",
 };

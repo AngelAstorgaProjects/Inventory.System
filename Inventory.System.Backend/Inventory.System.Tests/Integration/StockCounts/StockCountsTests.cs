@@ -65,6 +65,21 @@ public sealed class StockCountsTests : IntegrationTest
     }
 
     [Fact]
+    public async Task Register_AndResolve_AProductWithNegativeStock()
+    {
+        var productId = await Database.CreateProductAsync(stockQuantity: -2);
+        var admin = await AdminClientAsync();
+
+        var id = await CountAsync(admin, (productId, 0));
+
+        var item = await ItemOf(admin, id, productId);
+        Assert.Equal((-2, 2), (item.GetProperty("expectedStock").GetInt32(), item.GetProperty("difference").GetInt32()));
+        var resolved = await admin.PostAsJsonAsync($"{Url}/{id}/resolutions", ResolutionOf((productId, 0)));
+        Assert.True(resolved.IsSuccessStatusCode, await resolved.Content.ReadAsStringAsync());
+        Assert.Equal(0, await StockOf(productId));
+    }
+
+    [Fact]
     public async Task Register_WithAnOpenShift_Returns409_AndSavesNothing()
     {
         var productId = await Database.CreateProductAsync(stockQuantity: 10);

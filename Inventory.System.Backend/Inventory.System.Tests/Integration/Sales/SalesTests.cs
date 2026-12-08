@@ -35,8 +35,13 @@ public sealed class SalesTests : IntegrationTest
 
     private static Task<HttpResponseMessage> SellAsync(HttpClient client, decimal expectedTotal, decimal amountReceived,
         params (int ProductId, int Quantity)[] items) =>
+        SellWithIdAsync(client, Guid.NewGuid(), expectedTotal, amountReceived, items);
+
+    private static Task<HttpResponseMessage> SellWithIdAsync(HttpClient client, Guid id, decimal expectedTotal, decimal amountReceived,
+        params (int ProductId, int Quantity)[] items) =>
         client.PostAsJsonAsync("/api/sales", new
         {
+            id,
             items = items.Select(item => new { productId = item.ProductId, quantity = item.Quantity }),
             expectedTotal,
             amountReceived
@@ -236,7 +241,7 @@ public sealed class SalesTests : IntegrationTest
 
     [Theory]
     [InlineData("""{"items":[],"expectedTotal":0,"amountReceived":0}""")]
-    [InlineData("""{"expectedTotal":10,"amountReceived":10}""")]
+    [InlineData("""{"id":"0a0f5b4e-5d55-4c1d-9a0e-3f6f3f1f2a10","expectedTotal":10,"amountReceived":10}""")]
     [InlineData("""{"items":[{"productId":PID,"quantity":0}],"expectedTotal":0,"amountReceived":0}""")]
     [InlineData("""{"items":[{"productId":PID,"quantity":10000000}],"expectedTotal":10,"amountReceived":10}""")]
     [InlineData("""{"items":[{"productId":PID}],"expectedTotal":10,"amountReceived":10}""")]
@@ -252,10 +257,110 @@ public sealed class SalesTests : IntegrationTest
         await OpenShiftAsync(admin);
 
         var response = await admin.PostAsync("/api/sales",
-            new StringContent(body.Replace("PID", productId.ToString()), Encoding.UTF8, "application/json"));
+            new StringContent(body.Replace("PID", productId.ToString()).Replace("{\"items\"", $"{{\"id\":\"{Guid.NewGuid()}\",\"items\""),
+                Encoding.UTF8, "application/json"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         await AssertNothingSaved(adminUser.Id, (productId, 5));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\"id\":\"00000000-0000-0000-0000-000000000000\",")]
+    public async Task Register_WithoutAnId_Returns400_AndSavesNothing(string id)
+    {
+        var productId = await Database.CreateProductAsync(unitPrice: 10m, stockQuantity: 5);
+        var (adminUser, admin) = await SignInAsync(UserRole.Administrator);
+        await OpenShiftAsync(admin);
+
+        var response = await admin.PostAsync("/api/sales", new StringContent(
+            $$"""{{{id}}"items":[{"productId":{{productId}},"quantity":1}],"expectedTotal":10,"amountReceived":10}""",
+            Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        await AssertNothingSaved(adminUser.Id, (productId, 5));
+    }
+
+    // --- The same sale sent again, because its answer was lost ---
+
+    [Fact]
+    public async Task Register_TheSameIdTwice_ReturnsTheFirstSale_AndChargesOnce()
+    {
+        var first = await Database.CreateProductAsync(unitPrice: 10m, stockQuantity: 1);
+        var second = await Database.CreateProductAsync(unitPrice: 5m, stockQuantity: 5);
+        var (clerkUser, clerk) = await SignInAsync(UserRole.Clerk);
+        await OpenShiftAsync(clerk);
+        var id = Guid.NewGuid();
+
+        var original = await SellWithIdAsync(clerk, id, 15m, 20m, (first, 1), (second, 1));
+        // The order of the items does not make it another sale, and the stock it took is not missing
+        var again = await SellWithIdAsync(clerk, id, 15m, 20m, (second, 1), (first, 1));
+
+        Assert.Equal((HttpStatusCode.Created, HttpStatusCode.Created), (original.StatusCode, again.StatusCode));
+        var sale = await BodyOf(original);
+        Assert.Equal(id, sale.GetProperty("id").GetGuid());
+        var repeated = await BodyOf(again);
+        Assert.Equal((id, sale.GetProperty("saleNumber").GetString(), 15m, 20m, 5m),
+            (repeated.GetProperty("id").GetGuid(), repeated.GetProperty("saleNumber").GetString(), repeated.GetProperty("total").GetDecimal(),
+                repeated.GetProperty("amountReceived").GetDecimal(), repeated.GetProperty("change").GetDecimal()));
+        Assert.Equal(1, await SaleCountOf(clerkUser.Id));
+        Assert.Equal((0, 4), (await StockOf(first), await StockOf(second)));
+    }
+
+    [Fact]
+    public async Task Register_TheSameIdAtTheSameTime_ChargesOnce()
+    {
+        var productId = await Database.CreateProductAsync(unitPrice: 10m, stockQuantity: 5);
+        var (clerkUser, clerk) = await SignInAsync(UserRole.Clerk);
+        await OpenShiftAsync(clerk);
+        var id = Guid.NewGuid();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => SellWithIdAsync(clerk, id, 10m, 10m, (productId, 1))));
+
+        Assert.All(responses, response => Assert.Equal(HttpStatusCode.Created, response.StatusCode));
+        Assert.Equal(1, await SaleCountOf(clerkUser.Id));
+        Assert.Equal(4, await StockOf(productId));
+    }
+
+    [Fact]
+    public async Task Register_TheSameIdAfterTheShiftClosed_ReturnsTheFirstSale()
+    {
+        var productId = await Database.CreateProductAsync(unitPrice: 10m, stockQuantity: 5);
+        var (_, clerk) = await SignInAsync(UserRole.Clerk);
+        var shiftId = await OpenShiftAsync(clerk);
+        var id = Guid.NewGuid();
+        var sale = await BodyOf(await SellWithIdAsync(clerk, id, 10m, 10m, (productId, 1)));
+        await clerk.PostAsJsonAsync($"/api/cash/shifts/{shiftId}/closing", new { countedCash = 110m });
+
+        var again = await SellWithIdAsync(clerk, id, 10m, 10m, (productId, 1));
+
+        Assert.Equal(HttpStatusCode.Created, again.StatusCode);
+        Assert.Equal(sale.GetProperty("saleNumber").GetString(), (await BodyOf(again)).GetProperty("saleNumber").GetString());
+    }
+
+    [Fact]
+    public async Task Register_TheSameIdWithOtherData_Returns409_AndSavesNothingElse()
+    {
+        var productId = await Database.CreateProductAsync(unitPrice: 10m, stockQuantity: 5);
+        var other = await Database.CreateProductAsync(unitPrice: 10m, stockQuantity: 5);
+        var (_, clerk) = await SignInAsync(UserRole.Clerk);
+        var (adminUser, admin) = await SignInAsync(UserRole.Administrator);
+        await OpenShiftAsync(clerk);
+        var id = Guid.NewGuid();
+        await SellWithIdAsync(clerk, id, 10m, 10m, (productId, 1));
+
+        var otherProduct = await SellWithIdAsync(clerk, id, 10m, 10m, (other, 1));
+        var otherQuantity = await SellWithIdAsync(clerk, id, 20m, 20m, (productId, 2));
+        var otherSeller = await SellWithIdAsync(admin, id, 10m, 10m, (productId, 1));
+
+        foreach (var response in new[] { otherProduct, otherQuantity, otherSeller })
+        {
+            Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+            Assert.Equal("sale.id_already_used", await CodeOf(response));
+        }
+
+        Assert.Equal((4, 5), (await StockOf(productId), await StockOf(other)));
+        Assert.Equal(0, await SaleCountOf(adminUser.Id));
     }
 
     [Fact]
@@ -302,6 +407,23 @@ public sealed class SalesTests : IntegrationTest
         Assert.Contains("Agua", insufficient.GetProperty("title").GetString());
         Assert.Equal("sale.amount_received_too_low", await CodeOf(tooLittle));
         await AssertNothingSaved(adminUser.Id, (active, 2), (inactive, 5));
+    }
+
+    // The database no longer forbids negative stock: only this check keeps an online sale from selling what is not there
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-2)]
+    public async Task Register_Online_WithoutStock_Returns409_AndSavesNothing(int stock)
+    {
+        var productId = await Database.CreateProductAsync(unitPrice: 10m, stockQuantity: stock);
+        var (adminUser, admin) = await SignInAsync(UserRole.Administrator);
+        await OpenShiftAsync(admin);
+
+        var response = await SellAsync(admin, 10m, 10m, (productId, 1));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Contains("quedan 0 uds.", (await BodyOf(response)).GetProperty("title").GetString());
+        await AssertNothingSaved(adminUser.Id, (productId, stock));
     }
 
     [Fact]

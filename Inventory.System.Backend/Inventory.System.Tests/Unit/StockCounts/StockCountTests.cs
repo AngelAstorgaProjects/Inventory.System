@@ -24,11 +24,10 @@ public sealed class StockCountTests
         Assert.Throws<ArgumentException>(() => new StockCount(1, [new StockCountItem(1, 5, 5), new StockCountItem(1, 5, 4)]));
     }
 
-    [Theory]
-    [InlineData(-1, 0)]
-    [InlineData(0, -1)]
-    public void StockCountItem_WithANegativeStock_Throws(int expected, int counted)
+    [Fact]
+    public void StockCountItem_CanExpectNegativeStock_ButNotCountIt()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new StockCountItem(1, expected, counted));
+        Assert.Equal(-2, new StockCountItem(1, -2, 0).ExpectedStock);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new StockCountItem(1, 0, -1));
     }
 }

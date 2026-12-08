@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Tabs } from "antd";
 import { useIsAdmin } from "../auth/session/useSession";
 import { PageHeading } from "../../shared/ui/atoms/PageHeading";
+import { PendingSales } from "../offline/PendingSales";
 import { SalesPanel } from "./list/SalesPanel";
 import { SaleRegister } from "./register/SaleRegister";
 
@@ -15,6 +16,7 @@ export function SalesPage() {
   return (
     <>
       <PageHeading title="Ventas" subtitle="Registra ventas en efectivo en el turno abierto." />
+      <PendingSales />
       {isAdmin ? (
         <Tabs
           items={[

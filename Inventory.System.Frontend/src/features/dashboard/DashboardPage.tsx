@@ -127,8 +127,12 @@ function LowStock({ summary: { products, lowStockProducts, lowStockMax } }: { su
         {lowStockProducts.map((product) => (
           <li key={product.id}>
             <span>{product.name}</span>
-            <strong className={product.stockQuantity === 0 ? "negative" : undefined}>
-              {product.stockQuantity === 0 ? "Agotado" : count(product.stockQuantity, "unidad", "unidades")}
+            <strong className={product.stockQuantity <= 0 ? "negative" : undefined}>
+              {product.stockQuantity < 0
+                ? `Por revisar (${product.stockQuantity})`
+                : product.stockQuantity === 0
+                  ? "Agotado"
+                  : count(product.stockQuantity, "unidad", "unidades")}
             </strong>
           </li>
         ))}

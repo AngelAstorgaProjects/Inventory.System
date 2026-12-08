@@ -26,7 +26,7 @@ public sealed class SaleServiceTests
         // One log for every repository, to check the order of locks and writes
         _inventory = new FakeInventoryRepository { Log = _cash.Calls };
         _sales = new FakeSaleRepository(_cash.Calls);
-        _service = new SaleService(_sales, _cash, _inventory, _unitOfWork, _notifier, NullLogger<SaleService>.Instance);
+        _service = new SaleService(_sales, _cash, _inventory, _unitOfWork, _notifier, TimeProvider.System, NullLogger<SaleService>.Instance);
 
         _cash.OpenShift = FakeCashRepository.Detail(_shiftId);
         _cash.Shifts[_shiftId] = new LockedCashShift(9, 100m, false, 0m);
@@ -34,7 +34,7 @@ public sealed class SaleServiceTests
 
     private Task<Result<RegisteredSale>> RegisterAsync(decimal expectedTotal, decimal amountReceived, params (int ProductId, int Quantity)[] lines) =>
         _service.RegisterSaleAsync(
-            new RegisterSaleCommand(lines.Select(line => new SaleLine(line.ProductId, line.Quantity)).ToList(), expectedTotal, amountReceived), UserId);
+            new RegisterSaleCommand(Guid.NewGuid(), lines.Select(line => new SaleLine(line.ProductId, line.Quantity)).ToList(), expectedTotal, amountReceived), UserId);
 
     private bool WroteAnything => _cash.Calls.Any(call => call is "sale" || call.StartsWith("item:") || call.StartsWith("stock:") || call.StartsWith("movement:"));
 
@@ -206,6 +206,45 @@ public sealed class SaleServiceTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => RegisterAsync(10m, 10m, (1, 1)));
 
         Assert.Empty(_inventory.Created);
+    }
+
+    // --- Sales made offline ---
+
+    private Task<Result<RegisteredSale>> RegisterOfflineAsync(int currentUserId, params OfflineSaleLine[] lines) =>
+        _service.RegisterOfflineSaleAsync(
+            new RegisterOfflineSaleCommand(Guid.NewGuid(), _shiftId, UserId, DateTimeOffset.UtcNow, lines, 1000m), currentUserId, false);
+
+    [Fact]
+    public async Task RegisterOffline_LocksTheShiftThenTheProducts_EvenIfTheShiftClosed()
+    {
+        _cash.Shifts[_shiftId] = new LockedCashShift(9, 100m, true, 0m);
+        _inventory.AddProduct(1, 10);
+
+        var result = await RegisterOfflineAsync(UserId, new OfflineSaleLine(1, 1, 10m));
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["lock-shift", "lock-products", "sale", "item:1", "stock:1", "movement:1"], _cash.Calls);
+    }
+
+    [Fact]
+    public async Task RegisterOffline_OfAnotherSeller_WithoutBeingAdministrator_LocksNothing()
+    {
+        _inventory.AddProduct(1, 10);
+
+        Assert.Equal(SaleErrors.NotSeller, (await RegisterOfflineAsync(99, new OfflineSaleLine(1, 1, 10m))).Error);
+        Assert.Empty(_cash.Calls);
+    }
+
+    [Fact]
+    public async Task RegisterOffline_NotifiesTheProductsItRanOutOf_NotTheOnesAlreadyOut()
+    {
+        _inventory.AddProduct(1, 1);
+        _inventory.AddProduct(2, 0);
+        _inventory.AddProduct(3, 5);
+
+        await RegisterOfflineAsync(UserId, new OfflineSaleLine(1, 3, 10m), new OfflineSaleLine(2, 1, 10m), new OfflineSaleLine(3, 1, 10m));
+
+        Assert.Equal("Producto 1 se quedó sin existencias con la venta V-00000001.", Assert.Single(_notifier.Sent).Body);
     }
 
     [Fact]

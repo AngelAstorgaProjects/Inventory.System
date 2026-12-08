@@ -517,6 +517,14 @@ Usuario autorizado.
   quedar registrada como movimiento de inventario.
 - Si la venta no puede completarse, no deberán aplicarse parcialmente
   sus modificaciones de inventario.
+- Repetir el envío de una venta no deberá registrarla dos veces.
+- Sin conexión, el usuario deberá poder vender en un turno que el
+  dispositivo ya conocía como abierto. La venta quedará pendiente en el
+  dispositivo y se enviará al volver la conexión.
+- Una venta cobrada sin conexión deberá registrarse con el precio cobrado y
+  en su turno original, aunque el precio, las existencias, el estado del
+  producto o el turno hayan cambiado. El sistema deberá marcar lo que un
+  administrador deba revisar ([ADR-028](adr/ADR-028-ventas-sin-conexion.md)).
 
 ---
 
@@ -687,7 +695,12 @@ Administrador o Encargado.
   con sobrante, según el signo de la diferencia.
 - El cierre deberá registrar al usuario que lo realizó y la fecha y hora.
 - El sistema deberá marcar el turno como cerrado al confirmar el cierre.
-  Un turno cerrado no admite nuevas ventas ni otro cierre.
+  Un turno cerrado no admite nuevas ventas ni otro cierre, salvo las ventas
+  cobradas sin conexión durante el turno que se sincronicen después. Esas
+  ventas cambian el efectivo esperado y la diferencia, y el turno deberá
+  mostrar su número y su total.
+- El sistema no deberá permitir el cierre desde un dispositivo con ventas
+  de ese turno pendientes de sincronizar.
 
 ---
 
@@ -939,6 +952,10 @@ deba ser único, estén activos o inactivos.
 Las existencias disponibles de un producto no podrán ser inferiores a
 cero.
 
+Excepción: una venta cobrada sin conexión se registra aunque falten
+existencias y puede dejarlas negativas. El sistema las muestra como "Por
+revisar" y se corrigen con una entrada, un ajuste o un conteo ([ADR-028](adr/ADR-028-ventas-sin-conexion.md)).
+
 ---
 
 ### Ventas
@@ -947,6 +964,10 @@ cero.
 
 La cantidad vendida de un producto no podrá superar sus existencias
 disponibles.
+
+Sin conexión se aplica a las existencias guardadas en el dispositivo, menos
+sus ventas pendientes. Al sincronizar, la venta ya no se rechaza por falta
+de existencias.
 
 ---
 
@@ -994,6 +1015,8 @@ Una vez registrada una venta, esta no podrá ser cancelada ni eliminada.
 #### RN-008 --- Turno de caja obligatorio para vender
 
 Cada venta debe pertenecer a un turno abierto al momento de confirmarla.
+Una venta cobrada sin conexión conserva su turno aunque se sincronice
+después del cierre.
 El monto inicial se captura en la apertura, es obligatorio y puede ser
 de $0.00. El cierre usa ese monto sin volver a capturarlo.
 
@@ -1788,6 +1811,9 @@ erDiagram
         decimal amount_received
         decimal change_given
         timestamptz created_at
+        timestamptz synced_at
+        boolean has_inactive_product
+        boolean sold_at_adjusted
     }
 
     SALE_ITEMS {
@@ -1797,6 +1823,7 @@ erDiagram
         int quantity
         decimal price
         timestamptz created_at
+        decimal catalog_price
     }
 
     STOCK_MOVEMENTS {
@@ -1893,6 +1920,19 @@ La columna es UUID y obligatoria.
 Al confirmar una venta, el sistema valida que su turno siga abierto. El corte
 y el cierre consultan las ventas por `cash_shift_id`; para calcular el efectivo
 esperado, suman las ventas en efectivo de ese turno al monto inicial.
+
+#### Ventas sin conexión
+
+`sales.created_at` guarda la hora de la venta y `synced_at` la hora en que
+llegó al servidor; es nulo en las ventas con conexión. `has_inactive_product` y
+`sold_at_adjusted` marcan un producto inactivo al sincronizar y una hora
+ajustada a los límites del turno. `sale_items.catalog_price` guarda el precio
+del servidor al sincronizar, para compararlo con `price`. La marca de tardía no
+se almacena: se deriva de `synced_at` y la hora del cierre.
+
+`products.stock_quantity` puede ser negativo. En `stock_movements`, solo las
+ventas y las entradas pueden dejar `new_stock` negativo
+(`ck_stock_movements_new_stock_valid`).
 
 #### Conteos físicos
 
@@ -1993,7 +2033,7 @@ si tienen historial relacionado.
 
 #### Concurrencia
 
-Las operaciones que modifican las existencias deben evitar que operaciones concurrentes produzcan existencias negativas o inconsistentes.
+Las operaciones que modifican las existencias deben evitar que operaciones concurrentes produzcan existencias negativas o inconsistentes. Solo una venta sin conexión puede dejarlas negativas (RN-003).
 
 #### Índices
 
@@ -2207,7 +2247,8 @@ Las medidas descritas en esta sección son el diseño acordado; varias aún requ
 - **Registrar una venta:** validar que el turno esté abierto, validar y descontar el stock de todos los
   productos, guardar la venta y sus detalles, y registrar los movimientos
   de inventario. Si no se puede descontar el stock de algún producto, se
-  revierte la operación completa.
+  revierte la operación completa. Una venta sin conexión no exige el turno
+  abierto ni existencias suficientes ([ADR-028](adr/ADR-028-ventas-sin-conexion.md)).
 - **Registrar una entrada de inventario:** incrementar el stock y guardar
   el movimiento correspondiente como una sola operación.
 - **Ajustar existencias:** comprobar que el stock no haya cambiado,
@@ -2415,6 +2456,7 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-025](adr/ADR-025-notificaciones-push-de-productos-agotados.md) | Notificaciones push de productos agotados a administradores, con un service worker solo para push | Accepted |
 | [ADR-026](adr/ADR-026-monitoreo-con-opentelemetry-y-grafana.md) | Monitoreo con OpenTelemetry y Grafana: registros, métricas y trazas de la API | Accepted |
 | [ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md) | Reportes programados que inicia GitHub Actions y la API envía por correo con Brevo | Accepted |
+| [ADR-028](adr/ADR-028-ventas-sin-conexion.md) | Ventas sin conexión con una cola en el dispositivo, reenvío sin duplicados y existencias negativas | Accepted |
 
 ---
 

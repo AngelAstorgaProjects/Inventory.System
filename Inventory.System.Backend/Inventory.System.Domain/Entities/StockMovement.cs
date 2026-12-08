@@ -22,10 +22,9 @@ public class StockMovement
     private StockMovement(int productId, int userId, StockMovementType type, int previousStock, int newStock, string? reason,
         Guid? saleId = null)
     {
-        if (previousStock < 0)
-            throw new ArgumentOutOfRangeException(nameof(previousStock), "Previous stock cannot be negative.");
-
-        if (newStock < 0)
+        // Only a sale made offline takes more than the stock (SaleService), and an entry may not cover it all.
+        // An adjustment sets what is really there, which is never negative
+        if (newStock < 0 && type is not (StockMovementType.Sale or StockMovementType.Entry))
             throw new ArgumentOutOfRangeException(nameof(newStock), "Stock cannot be negative.");
 
         if (newStock == previousStock)

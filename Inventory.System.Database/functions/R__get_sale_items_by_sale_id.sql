@@ -2,7 +2,10 @@
 -- Author: AngelAstorga08
 -- Created at: 2026-12-04T19:05:58Z
 
-CREATE OR REPLACE FUNCTION get_sale_items_by_sale_id(
+-- The return type changed (catalog_price); CREATE OR REPLACE cannot change it
+DROP FUNCTION IF EXISTS get_sale_items_by_sale_id(UUID);
+
+CREATE FUNCTION get_sale_items_by_sale_id(
     p_sale_id UUID
 )
 RETURNS TABLE
@@ -11,6 +14,7 @@ RETURNS TABLE
     product_name VARCHAR(100),
     quantity INT,
     price NUMERIC(10, 2),
+    catalog_price NUMERIC(10, 2),
     stock_movement_id UUID,
     previous_stock INT,
     new_stock INT
@@ -26,6 +30,7 @@ BEGIN
         p.name,
         si.quantity,
         si.price,
+        si.catalog_price,
         m.id,
         m.previous_stock,
         m.new_stock
