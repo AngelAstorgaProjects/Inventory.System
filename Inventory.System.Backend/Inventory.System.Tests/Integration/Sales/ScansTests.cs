@@ -1,0 +1,76 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Net.ServerSentEvents;
+using System.Text.Json;
+using Inventory.System.Domain.Enums;
+using Inventory.System.Tests.Integration.Infrastructure;
+
+namespace Inventory.System.Tests.Integration.Sales;
+
+public sealed class ScansTests : IntegrationTest
+{
+    private const string Url = "/api/sales/scans";
+    private readonly CancellationTokenSource _limit = new(TimeSpan.FromSeconds(30));
+
+    // Returns once the API said it is listening
+    private async Task<IAsyncEnumerator<SseItem<string>>> ListenAsync(HttpClient client)
+    {
+        var response = await client.GetAsync(Url, HttpCompletionOption.ResponseHeadersRead, _limit.Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
+
+        var events = SseParser.Create(await response.Content.ReadAsStreamAsync(_limit.Token))
+            .EnumerateAsync(_limit.Token).GetAsyncEnumerator(_limit.Token);
+        Assert.True(await events.MoveNextAsync());
+        Assert.Equal("ready", events.Current.EventType);
+        return events;
+    }
+
+    private static Task<HttpResponseMessage> PublishAsync(HttpClient client, string barcode) =>
+        client.PostAsJsonAsync(Url, new { barcode });
+
+    [Fact]
+    public async Task Scans_ReachTheListenerOfTheSameUser()
+    {
+        // Two sessions of one clerk, as in the computer and the phone
+        var user = await Database.CreateUserAsync(role: UserRole.Clerk);
+        var computer = await SignedInClientAsync(user);
+        var phone = await SignedInClientAsync(user);
+        await using var events = await ListenAsync(computer);
+
+        var response = await PublishAsync(phone, "7501055300075");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.True(await events.MoveNextAsync());
+        Assert.Equal(("scan", "7501055300075"), (events.Current.EventType, events.Current.Data));
+    }
+
+    [Fact]
+    public async Task Scans_OfAnotherUser_Return409()
+    {
+        await using var events = await ListenAsync(await ClerkClientAsync());
+
+        var response = await PublishAsync(await ClerkClientAsync(), "7501055300075");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("sale.no_scan_listener", body.GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task Scans_WithoutSession_Return401()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await AnonymousClient().GetAsync(Url)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await PublishAsync(AnonymousClient(), "750")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(51)]
+    public async Task Scans_WithAnInvalidBarcode_Return400(int length)
+    {
+        var response = await PublishAsync(await ClerkClientAsync(), new string('7', length));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+}

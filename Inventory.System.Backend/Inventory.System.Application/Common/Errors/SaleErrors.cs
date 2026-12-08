@@ -20,6 +20,9 @@ public static class SaleErrors
     public static readonly Error NotSeller =
         new("sale.not_seller", "Solo quien hizo la venta o un administrador puede sincronizarla.", ErrorType.Forbidden);
 
+    public static readonly Error NoScanListener =
+        new("sale.no_scan_listener", "Ninguna computadora está recibiendo. Abre Ventas en la computadora con tu usuario y un turno de caja abierto.", ErrorType.Conflict);
+
     public static readonly Error SaleNotFound =
         new("sale.not_found", "La venta no se encontró.", ErrorType.NotFound);
 
