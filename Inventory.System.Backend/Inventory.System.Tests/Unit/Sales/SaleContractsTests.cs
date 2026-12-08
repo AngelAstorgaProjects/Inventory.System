@@ -17,12 +17,13 @@ public sealed class SaleContractsTests
         request.Validate(new ValidationContext(request)).ToList();
 
     private static RegisterSaleRequest Request(decimal expectedTotal = 10m, decimal amountReceived = 10m, params SaleItemRequest[] items) =>
-        new(items.Length == 0 ? [new SaleItemRequest(1, 1)] : items, expectedTotal, amountReceived);
+        new(Guid.NewGuid(), items.Length == 0 ? [new SaleItemRequest(1, 1)] : items, expectedTotal, amountReceived);
 
     [Theory]
-    [InlineData("""{"items":[{"productId":1,"quantity":1}],"expectedTotal":10}""")]
-    [InlineData("""{"items":[{"productId":1,"quantity":1}],"amountReceived":10}""")]
-    [InlineData("""{"items":[{"productId":1}],"expectedTotal":10,"amountReceived":10}""")]
+    [InlineData("""{"id":"0a0f5b4e-5d55-4c1d-9a0e-3f6f3f1f2a10","items":[{"productId":1,"quantity":1}],"expectedTotal":10}""")]
+    [InlineData("""{"id":"0a0f5b4e-5d55-4c1d-9a0e-3f6f3f1f2a10","items":[{"productId":1,"quantity":1}],"amountReceived":10}""")]
+    [InlineData("""{"id":"0a0f5b4e-5d55-4c1d-9a0e-3f6f3f1f2a10","items":[{"productId":1}],"expectedTotal":10,"amountReceived":10}""")]
+    [InlineData("""{"items":[{"productId":1,"quantity":1}],"expectedTotal":10,"amountReceived":10}""")]
     public void RegisterSaleRequest_WithoutARequiredValue_FailsToDeserialize(string json)
     {
         // An empty amount is not $0.00
@@ -36,7 +37,7 @@ public sealed class SaleContractsTests
 
         Assert.Empty(Errors(request));
         var command = request.ToCommand();
-        Assert.Equal((25.5m, 30m, 2), (command.ExpectedTotal, command.AmountReceived, command.Lines.Count));
+        Assert.Equal((request.Id, 25.5m, 30m, 2), (command.Id, command.ExpectedTotal, command.AmountReceived, command.Lines.Count));
     }
 
     [Fact]

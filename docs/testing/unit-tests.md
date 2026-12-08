@@ -35,14 +35,14 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | Autenticación | 5 | 7 |
 | Usuarios | 30 | 39 |
 | Productos | 29 | 35 |
-| Inventario | 40 | 47 |
+| Inventario | 42 | 50 |
 | Caja | 31 | 46 |
-| Ventas | 32 | 38 |
-| Discrepancias | 12 | 13 |
+| Ventas | 36 | 49 |
+| Discrepancias | 12 | 12 |
 | Notificaciones | 4 | 5 |
 | Reportes programados | 18 | 29 |
 | Persistencia | 1 | 6 |
-| **Total** | **202** | **265** |
+| **Total** | **208** | **278** |
 
 ### Autenticación
 
@@ -165,7 +165,9 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `Adjustment_ToNegativeStock_Throws` | No se puede ajustar a una cantidad negativa. | 1 |
 | `Adjustment_WithoutChange_Throws` | Se rechaza un ajuste que no cambia nada. | 1 |
 | `Adjustment_WithoutReason_Throws` | En un ajuste el motivo es obligatorio. | 2 |
-| `Movement_WithNegativePreviousStock_Throws` | Las existencias anteriores no pueden ser negativas. | 1 |
+| `Adjustment_OfNegativeStock_SetsTheActualStock` | Un ajuste corrige existencias negativas. | 1 |
+| `Entry_OnNegativeStock_AddsToIt` | Una entrada se suma a existencias negativas, aunque sigan por debajo de cero. | 2 |
+| `Sale_OfMoreThanTheStock_LeavesItNegative` | Una venta mayor que las existencias las deja negativas. | 1 |
 | `Movement_WithReasonTooLong_Throws` | El motivo respeta su longitud máxima. | 1 |
 
 **Archivo:** [InventoryServiceTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Inventory/InventoryServiceTests.cs)
@@ -275,7 +277,8 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `SaleItem_WithQuantityOutOfRange_Throws` | Se rechaza una cantidad cero o mayor al máximo. | 2 |
 | `SaleItem_WithAPriceOfThreeDecimals_Throws` | Se rechaza un precio con tres decimales. | 1 |
 | `StockMovementSale_TakesTheQuantityOut_AndKeepsTheSale` | El movimiento descuenta la cantidad y conserva su venta. | 1 |
-| `StockMovementSale_BelowZero_Throws` | Una venta no puede dejar existencias negativas. | 1 |
+| `Sale_WithoutAnId_Throws` | La venta necesita su identificador. | 1 |
+| `FitToShift_MovesAnImpossibleTimeToTheClosestLimit` | Una hora fuera del turno se mueve al límite más cercano. | 7 |
 | `EntryAndAdjustment_HaveNoSale` | Las entradas y los ajustes no tienen una venta asociada. | 1 |
 
 **Archivo:** [SaleServiceTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Sales/SaleServiceTests.cs)
@@ -296,6 +299,9 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `Register_ThatLeavesOneProductAtZero_NamesIt` | El aviso incluye el nombre del producto agotado. | 1 |
 | `Register_ThatLeavesProductsAtZero_NotifiesTheAdministratorsOnce` | Si se agotan varios productos, se envía un solo aviso. | 1 |
 | `Register_ThatLeavesStock_OrThatFails_NotifiesNobody` | No se avisa si quedan existencias o si la venta falla. | 1 |
+| `RegisterOffline_LocksTheShiftThenTheProducts_EvenIfTheShiftClosed` | La venta sin conexión bloquea el turno y después los productos, aunque el turno esté cerrado. | 1 |
+| `RegisterOffline_NotifiesTheProductsItRanOutOf_NotTheOnesAlreadyOut` | Se avisa de los productos que se agotaron, no de los que ya lo estaban. | 1 |
+| `RegisterOffline_OfAnotherSeller_WithoutBeingAdministrator_LocksNothing` | Sin ser administrador no se envía la venta de otro usuario ni se bloquea nada. | 1 |
 | `GetById_WhenMissing_ReturnsSaleNotFound` | Una venta inexistente devuelve "no encontrado". | 1 |
 
 **Archivo:** [SaleContractsTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Sales/SaleContractsTests.cs)
@@ -305,7 +311,7 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `RegisterSaleRequest_Valid_HasNoErrors_AndMapsToTheCommand` | Una solicitud válida se acepta y se copia al comando. | 1 |
 | `RegisterSaleRequest_WithARepeatedProduct_ReturnsAnError` | Se rechaza un producto repetido. | 1 |
 | `RegisterSaleRequest_WithAnInvalidAmount_ReturnsAnError` | Se rechaza un importe negativo, con tres decimales o mayor al máximo. | 3 |
-| `RegisterSaleRequest_WithoutARequiredValue_FailsToDeserialize` | El importe recibido, el total esperado y la cantidad son obligatorios. | 3 |
+| `RegisterSaleRequest_WithoutARequiredValue_FailsToDeserialize` | El identificador, el importe recibido, el total esperado y la cantidad son obligatorios. | 4 |
 | `GetSalesQuery_WithFromAfterTo_ReturnsAnError` | Se rechaza un rango de fechas invertido. | 1 |
 
 ### Discrepancias
@@ -317,7 +323,7 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `StockCount_WithoutProducts_Throws` | Un conteo necesita al menos un producto. | 1 |
 | `StockCount_WithMoreProductsThanTheLimit_Throws` | No se superan los 5,000 productos por conteo. | 1 |
 | `StockCount_WithARepeatedProduct_Throws` | Un producto no se repite en el conteo. | 1 |
-| `StockCountItem_WithANegativeStock_Throws` | Las cantidades no pueden ser negativas. | 2 |
+| `StockCountItem_CanExpectNegativeStock_ButNotCountIt` | Se pueden esperar existencias negativas, pero no contarlas. | 1 |
 
 **Archivo:** [StockCountServiceTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/StockCounts/StockCountServiceTests.cs)
 
@@ -397,13 +403,14 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | Productos y listas | 16 |
 | Inventario | 15 |
 | Caja | 13 |
-| Ventas | 14 |
+| Ventas | 15 |
+| Ventas sin conexión | 26 |
 | Discrepancias | 10 |
 | Notificaciones | 3 |
 | Colores | 3 |
 | Inicio | 1 |
 | Reportes programados | 5 |
-| **Total** | **100** |
+| **Total** | **127** |
 
 ### Sesión y peticiones
 
@@ -529,6 +536,7 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `a product already in the sale gets one more unit instead of a second line` | Repetir un producto suma una unidad en lugar de otra línea. |
 | `quantities can be set and lines removed` | Se pueden cambiar cantidades y quitar productos. |
 | `a quantity above the known stock is flagged` | Se marca una cantidad mayor a las existencias conocidas. |
+| `a negative stock is shown as nothing left to sell` | Unas existencias negativas se muestran como nada disponible para vender. |
 | `the total is exact even when floating point sums are not` | El total es exacto en centavos. |
 | `the change is received minus total, and null while it does not cover it` | El cambio es lo recibido menos el total, y es nulo si no alcanza. |
 | `the sale is checked with the same rules as the API` | La pantalla valida con las mismas reglas que la API. |
@@ -539,6 +547,44 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `getSales sends the filters and the days as instants, with the last day exclusive` | El historial envía los filtros y las fechas. |
 | `getSales leaves out an empty user` | Un usuario vacío se omite. |
 | `getSale asks for one sale by id, and a clerk gets the permission message` | Se consulta una venta por su identificador, y sin permiso se muestra el mensaje correspondiente. |
+
+### Ventas sin conexión
+
+**Archivo:** [offline.test.mjs](../../Inventory.System.Frontend/tests/offline.test.mjs)
+
+| Prueba | Qué comprueba |
+| --- | --- |
+| `only a request without an answer, or a gateway error, means there is no connection` | Solo la falta de respuesta o un error de la puerta de enlace cuentan como falta de conexión. |
+| `a request that never answers counts as no connection` | Una petición que nunca responde cuenta como falta de conexión. |
+| `the remembered user can work offline for 12 hours since the last contact with the server` | El último usuario puede trabajar 12 horas desde el último contacto con el servidor. |
+| `the stock to sell is the one of the catalog without the pending sales` | Las existencias para vender son las del catálogo menos las ventas pendientes. |
+| `each answer says if the queue stops, goes on, or the sale will never be accepted` | Cada respuesta indica si el envío se detiene, sigue o la venta nunca se aceptará. |
+| `a user sends only their sales, in order, and an administrator sends all` | Cada usuario envía solo sus ventas, en orden; un administrador envía todas. |
+| `a sale leaves the queue only after the server has it, and takes its units from the catalog` | Una venta sale de la cola solo cuando el servidor la tiene, y descuenta sus piezas del catálogo. |
+| `a sale the server refuses stays with its error and does not hold the others` | Una venta rechazada conserva su error y no retiene a las demás. |
+| `without a connection the queue stops and nothing changes` | Sin conexión el envío se detiene y la cola no cambia. |
+| `only the fields of the API are sent` | Solo se envían los campos de la API. |
+| `a sale the server answers is registered and never saved as pending` | Una venta confirmada no se guarda como pendiente. |
+| `a sale without an answer is saved as pending` | Una venta sin respuesta se guarda como pendiente. |
+| `a sale the server refuses is not saved` | Una venta que el servidor rechaza no se guarda. |
+| `when it is known that there is no connection the sale is saved at once` | Si ya se sabe que no hay conexión, la venta se guarda de inmediato. |
+| `a sale the device could not save is never shown as charged` | Una venta que no se pudo guardar nunca se muestra como cobrada. |
+| `without a connection the sale needs a known shift and the stock of this device` | Sin conexión se exigen un turno conocido y existencias en el dispositivo. |
+| `the pending sale keeps its id, seller, shift, time and the price that was charged` | La venta pendiente conserva su identificador, vendedor, turno, hora y precio cobrado. |
+| `only the sales the user can still send keep them signed in, so somebody else can come to fix the others` | Cerrar sesión se impide solo con ventas propias sin error. |
+| `any pending sale of the shift keeps it open, whoever made it` | Cualquier venta pendiente del turno impide cerrarlo. |
+
+**Archivo:** [serviceWorker.test.mjs](../../Inventory.System.Frontend/tests/serviceWorker.test.mjs)
+
+| Prueba | Qué comprueba |
+| --- | --- |
+| `the build fails when sw.js has no place for its files` | La compilación falla si `sw.js` no tiene dónde recibir la lista de archivos. |
+| `installing saves every built file, and activating removes only the old caches of the app` | Al instalarse guarda todos los archivos y al activarse borra solo las copias viejas de la aplicación. |
+| `a page comes from the network while there is one, so an update is never hidden` | Con conexión, la página viene de la red y las actualizaciones se ven. |
+| `without an answer, with a slow one or with a server error, the page is the saved one` | Sin respuesta, con una lenta o con un error del servidor se usa la página guardada. |
+| `the built files come from the cache` | Los archivos de la compilación salen de la copia. |
+| `the API, other sites, other methods and unknown files are left to the browser` | La API, otros sitios, otros métodos y archivos desconocidos no pasan por la copia. |
+| `in development nothing is intercepted` | En desarrollo no se intercepta nada. |
 
 ### Discrepancias
 

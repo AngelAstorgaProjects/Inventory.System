@@ -7,6 +7,8 @@ import { BarcodeScanButton } from "../../../shared/ui/molecules/BarcodeScanButto
 import { AppRecordViewer } from "../../../shared/ui/organisms/AppRecordViewer";
 import { useSession } from "../../auth/session/useSession";
 import { getOpenCashShift } from "../../cash/cashApi";
+import { useOffline } from "../../offline/offlineStore";
+import { SyncButton } from "../../offline/PendingSales";
 import { DifferenceText } from "../DifferenceText";
 import { ProductMovementsDrawer } from "../ProductMovementsDrawer";
 import { getActiveProducts, registerStockCount } from "../stockCountsApi";
@@ -33,6 +35,7 @@ export function StockCountForm({ onSaved, onClose }: { onSaved: (id: string) => 
   const { message, modal } = App.useApp();
   // RequireAuth only renders this with a user
   const userId = useSession().user!.id;
+  const { pending } = useOffline();
   const [state, setState] = useState<LoadState>("loading");
   const [products, setProducts] = useState<ProductListItem[]>([]);
   const [draft, setDraft] = useState<CountDraft>(() => loadDraft(userId));
@@ -142,6 +145,8 @@ export function StockCountForm({ onSaved, onClose }: { onSaved: (id: string) => 
   const matchesCheck = (product: ProductListItem) => (
     <Checkbox
       aria-label={`${product.name} cuadra`}
+      // Negative stock cannot be what was counted
+      disabled={product.stockQuantity < 0}
       checked={differenceOf(draft, product) === 0}
       onChange={(event) => edit(setCounted(draft, product.id, event.target.checked ? product.stockQuantity : null))}
     >
@@ -186,6 +191,16 @@ export function StockCountForm({ onSaved, onClose }: { onSaved: (id: string) => 
 
   return (
     <>
+      {pending.length > 0 && (
+        <Alert
+          className="storage-alert"
+          type="warning"
+          showIcon
+          title="Sincroniza las ventas pendientes antes de contar."
+          description="Sus piezas ya no están, pero el sistema aún no las descuenta."
+          action={<SyncButton />}
+        />
+      )}
       {error && <Alert className="storage-alert" type="error" showIcon title={error} />}
       {!draftSaved && <Alert className="storage-alert" type="warning" showIcon title={countText.draftNotSaved} />}
       <AppRecordViewer<ProductListItem>

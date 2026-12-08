@@ -3,6 +3,7 @@
 * **Estado:** Accepted
 * **Fecha:** 2026-12-04
 * **Autores:** Equipo del proyecto
+* **Modificado por:** [ADR-028](ADR-028-ventas-sin-conexion.md) (los archivos de la aplicación se guardan en caché)
 
 ## Contexto
 

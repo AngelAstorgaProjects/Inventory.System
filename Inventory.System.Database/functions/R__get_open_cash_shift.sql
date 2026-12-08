@@ -3,7 +3,10 @@
 -- Created at: 2026-12-04T18:21:11Z
 
 
-CREATE OR REPLACE FUNCTION get_open_cash_shift()
+-- The return type changed (late sales); CREATE OR REPLACE cannot change it
+DROP FUNCTION IF EXISTS get_open_cash_shift();
+
+CREATE FUNCTION get_open_cash_shift()
 RETURNS TABLE
 (
     id UUID,
@@ -15,7 +18,9 @@ RETURNS TABLE
     cash_sales_total NUMERIC(12, 2),
     counted_cash NUMERIC(10, 2),
     closed_by_full_name TEXT,
-    closed_at TIMESTAMP WITH TIME ZONE
+    closed_at TIMESTAMP WITH TIME ZONE,
+    late_sales_count BIGINT,
+    late_sales_total NUMERIC(12, 2)
 )
 LANGUAGE plpgsql
 STABLE

@@ -90,9 +90,25 @@ public sealed class StockMovementTests
         Assert.Throws<ArgumentException>(() => StockMovement.Adjustment(3, 1, 4, 2, reason));
     }
 
+    // An offline sale can take more than the stock; an entry or an adjustment fixes it later (RN-003)
     [Fact]
-    public void Movement_WithNegativePreviousStock_Throws()
+    public void Sale_OfMoreThanTheStock_LeavesItNegative()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => StockMovement.Entry(3, 1, -1, 1, null));
+        Assert.Equal(-2, StockMovement.Sale(3, 1, Guid.NewGuid(), 1, 3).NewStock);
+    }
+
+    [Theory]
+    [InlineData(10, 8)]
+    [InlineData(1, -1)]
+    public void Entry_OnNegativeStock_AddsToIt(int quantity, int newStock)
+    {
+        Assert.Equal(newStock, StockMovement.Entry(3, 1, -2, quantity, null).NewStock);
+    }
+
+    [Fact]
+    public void Adjustment_OfNegativeStock_SetsTheActualStock()
+    {
+        Assert.Equal(5, StockMovement.Adjustment(3, 1, -2, 5, "Conteo").NewStock);
+        Assert.Throws<ArgumentOutOfRangeException>(() => StockMovement.Adjustment(3, 1, -2, -1, "Conteo"));
     }
 }

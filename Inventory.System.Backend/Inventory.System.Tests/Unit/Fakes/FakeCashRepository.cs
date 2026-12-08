@@ -21,7 +21,7 @@ public sealed class FakeCashRepository : ICashRepository
     public List<CashClosing> CreatedClosings { get; } = [];
 
     public static CashShiftDetail Detail(Guid id) =>
-        new(id, 1, "Test User", 100m, DateTimeOffset.UtcNow, 0, 0m, null, null, null);
+        new(id, 1, "Test User", 100m, DateTimeOffset.UtcNow, 0, 0m, null, null, null, 0, 0m);
 
     public Task LockCashRegisterAsync()
     {

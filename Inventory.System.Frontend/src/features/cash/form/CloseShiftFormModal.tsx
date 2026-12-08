@@ -2,6 +2,9 @@ import { App, Descriptions, Form, InputNumber } from "antd";
 import { money } from "../../../shared/format";
 import type { CashShift } from "../../../shared/types/cash.types";
 import { AppFormModal } from "../../../shared/ui/organisms/AppFormModal";
+import { offlineDb } from "../../offline/offlineDb";
+import { blocksClosing } from "../../offline/offlineSales";
+import { rememberShift } from "../../offline/offlineStore";
 import { closeCashShift } from "../cashApi";
 import { ClosingResultText } from "../shift/ClosingResultText";
 import { cashFormRules, cashFormText, closingPreview, closingResultText, type CloseShiftFormValues } from "./config";
@@ -22,7 +25,11 @@ export function CloseShiftFormModal({ shift, onSaved, onClose }: { shift: CashSh
   const { message } = App.useApp();
 
   async function save(values: CloseShiftFormValues) {
+    // Read now: another tab may have sold since the form opened
+    if (blocksClosing(await offlineDb.getPending().catch(() => []), shift.id)) throw new Error(cashFormText.pendingSales);
     const closing = await closeCashShift(shift.id, values);
+    // At once: without a connection nothing else would stop a sale in this shift
+    await rememberShift(null);
     void message.success(cashFormText.closed(closingResultText(closing.result, closing.difference)));
     onSaved();
   }
