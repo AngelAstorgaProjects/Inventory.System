@@ -81,7 +81,7 @@ async function run<T = void>(stores: StoreName[], mode: IDBTransactionMode, work
     const transaction = db.transaction(stores, mode, { durability: "strict" });
     const request = work(transaction);
     transaction.oncomplete = () => resolve((request as IDBRequest<T> | undefined)?.result as T);
-    transaction.onabort = () => reject(transaction.error ?? new Error("No se pudo guardar en este dispositivo."));
+    transaction.onabort = () => reject(transaction.error ?? new DOMException("No se pudo guardar en este dispositivo.", "AbortError"));
   });
 }
 

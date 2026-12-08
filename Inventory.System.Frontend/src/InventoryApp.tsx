@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { App, Avatar, Button, Drawer, Dropdown, Menu } from "antd";
 import {
   Link,
@@ -28,6 +28,7 @@ import { colors } from "./theme";
 import { LoginPage } from "./features/auth/login/LoginPage";
 import { ProductsPage } from "./features/products/list/ProductsPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
+import { startSync } from "./features/offline/offlineStore";
 import { SalesPage } from "./features/sales/SalesPage";
 import { CashPage } from "./features/cash/CashPage";
 import { MovementsPage } from "./features/movements/list/MovementsPage";
@@ -66,6 +67,7 @@ function Workspace() {
   const location = useLocation();
   const route = location.pathname.slice(1);
   const go = useNavigate();
+  useEffect(() => startSync(user), [user]);
   const [navigationOpen, setNavigationOpen] = useState(false);
   function navigate(key: string) {
     void go(`/${key}`);
