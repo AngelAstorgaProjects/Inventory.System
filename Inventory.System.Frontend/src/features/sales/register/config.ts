@@ -93,8 +93,9 @@ export function toSaleRequest(id: string, lines: SaleLine[], amountReceived: num
 export const saleText = {
   pickerPlaceholder: "Busca un producto activo por nombre o código",
   scanNotFound: "No hay un producto activo con ese código de barras.",
-  scanWhileCharging: "Llegó un código mientras se cobraba y no se agregó. Escanéalo de nuevo en la siguiente venta.",
-  scanWhileUnconfirmed: "Llegó un código, pero esta venta espera confirmación y no se agregó.",
+  phoneScanNotAdded: (code: string) => `No se agregó el código ${code}`,
+  scanWhileCharging: "Llegó mientras se cobraba. Escanéalo de nuevo en la siguiente venta.",
+  scanWhileUnconfirmed: "Esta venta espera confirmación y sus productos no pueden cambiar.",
   emptyLines: "Agrega productos con el buscador o leyendo su código de barras.",
   overStock: (stock: number) => `Solo hay ${Math.max(stock, 0)} uds. registradas.`,
   refreshed: "Actualizamos precios y existencias. Revisa la venta y confírmala de nuevo.",

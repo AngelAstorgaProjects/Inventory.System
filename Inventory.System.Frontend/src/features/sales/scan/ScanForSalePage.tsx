@@ -1,7 +1,6 @@
 import { useRef, useState } from "react";
 import { PageHeading } from "../../../shared/ui/atoms/PageHeading";
 import { CameraReader } from "../../../shared/ui/molecules/BarcodeScanButton";
-import { withTimeout } from "../../offline/connection";
 import { answerTimeoutMs } from "../../offline/offlineStore";
 import { publishScan } from "../salesApi";
 import { createScanFilter, scanErrorText } from "./saleScans";
@@ -24,7 +23,7 @@ export function ScanForSalePage() {
     setScans((current) => [{ id, code, status: "Enviando" }, ...current].slice(0, shownScans));
     try {
       // Never sent again by itself: if only the answer was lost, the product would be added twice
-      await withTimeout(publishScan(code), answerTimeoutMs);
+      await publishScan(code, answerTimeoutMs);
       finish({ status: "Enviado" });
     } catch (failure) {
       finish({ status: scanErrorText(failure), failed: true });

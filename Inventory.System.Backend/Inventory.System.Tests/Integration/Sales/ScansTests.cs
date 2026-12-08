@@ -13,9 +13,9 @@ public sealed class ScansTests : IntegrationTest
     private readonly CancellationTokenSource _limit = new(TimeSpan.FromSeconds(30));
 
     // Returns once the API said it is listening
-    private async Task<IAsyncEnumerator<SseItem<string>>> ListenAsync(HttpClient client)
+    private async Task<IAsyncEnumerator<SseItem<string>>> ListenAsync(HttpClient client, string? openedAt = null)
     {
-        var response = await client.GetAsync(Url, HttpCompletionOption.ResponseHeadersRead, _limit.Token);
+        var response = await client.GetAsync(openedAt is null ? Url : $"{Url}?openedAt={openedAt}", HttpCompletionOption.ResponseHeadersRead, _limit.Token);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
 
@@ -43,6 +43,20 @@ public sealed class ScansTests : IntegrationTest
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.True(await events.MoveNextAsync());
         Assert.Equal(("scan", "7501055300075"), (events.Current.EventType, events.Current.Data));
+    }
+
+    [Fact]
+    public async Task Scans_AfterAnOlderScreenReconnects_StillReachTheNewestScreen()
+    {
+        var client = await ClerkClientAsync();
+        await using var older = await ListenAsync(client);
+        await using var newest = await ListenAsync(client);
+        await using var reconnected = await ListenAsync(client, older.Current.Data);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await PublishAsync(client, "750")).StatusCode);
+
+        Assert.True(await newest.MoveNextAsync());
+        Assert.Equal(("scan", "750"), (newest.Current.EventType, newest.Current.Data));
     }
 
     [Fact]

@@ -7,16 +7,16 @@ namespace Inventory.System.Api.Streaming;
 
 public static class ScanStream
 {
-    // "ready" once it listens, "scan" with each barcode and "ping" while nothing is scanned, so a dead connection is noticed.
+    // "ready" once it listens, with the openedAt to send when connecting again, "scan" with each barcode and "ping" while nothing is scanned, so a dead connection is noticed.
     // Ends without an error when its lifetime ends, the client leaves or the API stops.
     public static async IAsyncEnumerable<SseItem<string>> ReadAsync(
-        IScanRelay relay, int userId, TimeSpan lifetime, TimeSpan pingEvery, [EnumeratorCancellation] CancellationToken ct)
+        IScanRelay relay, int userId, long openedAt, TimeSpan lifetime, TimeSpan pingEvery, [EnumeratorCancellation] CancellationToken ct)
     {
-        using var listener = relay.Listen(userId);
+        using var listener = relay.Listen(userId, openedAt);
         using var end = CancellationTokenSource.CreateLinkedTokenSource(ct);
         end.CancelAfter(lifetime);
 
-        yield return new SseItem<string>("", "ready");
+        yield return new SseItem<string>(openedAt.ToString(), "ready");
         while (!end.IsCancellationRequested)
         {
             if (await HasBarcodeAsync(listener.Barcodes, pingEvery, end.Token))

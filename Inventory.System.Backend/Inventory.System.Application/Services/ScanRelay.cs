@@ -8,20 +8,20 @@ namespace Inventory.System.Application.Services;
 public class ScanRelay : IScanRelay
 {
     private readonly Lock _lock = new();
-    // The newest listener of each user is the last one
-    private readonly Dictionary<int, List<Channel<string>>> _listeners = [];
+    // Ordered by when their screens opened: the newest one is the last
+    private readonly Dictionary<int, List<(long OpenedAt, Channel<string> Channel)>> _listeners = [];
 
-    public ScanListener Listen(int userId)
+    public ScanListener Listen(int userId, long openedAt)
     {
         var channel = Channel.CreateUnbounded<string>();
         lock (_lock)
         {
-            if (!_listeners.TryGetValue(userId, out var channels))
+            if (!_listeners.TryGetValue(userId, out var listeners))
             {
-                _listeners[userId] = channels = [];
+                _listeners[userId] = listeners = [];
             }
 
-            channels.Add(channel);
+            listeners.Insert(listeners.FindLastIndex(listener => listener.OpenedAt <= openedAt) + 1, (openedAt, channel));
         }
 
         return new ScanListener(channel.Reader, () => Close(userId, channel));
@@ -32,7 +32,7 @@ public class ScanRelay : IScanRelay
         lock (_lock)
         {
             // Only the newest one: two open tabs must not add the product twice
-            return _listeners.TryGetValue(userId, out var channels) && channels[^1].Writer.TryWrite(barcode);
+            return _listeners.TryGetValue(userId, out var listeners) && listeners[^1].Channel.Writer.TryWrite(barcode);
         }
     }
 
@@ -40,7 +40,9 @@ public class ScanRelay : IScanRelay
     {
         lock (_lock)
         {
-            if (_listeners.TryGetValue(userId, out var channels) && channels.Remove(channel) && channels.Count == 0)
+            if (_listeners.TryGetValue(userId, out var listeners)
+                && listeners.RemoveAll(listener => listener.Channel == channel) > 0
+                && listeners.Count == 0)
             {
                 _listeners.Remove(userId);
             }

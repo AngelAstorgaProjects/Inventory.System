@@ -59,6 +59,7 @@ public class SalesController : ControllerBase
     [HttpGet("scans")]
     [DisableHttpMetrics]
     public IResult ListenToScans(
+        [FromQuery] long? openedAt,
         [FromServices] IOptionsMonitor<JwtBearerOptions> jwtOptions,
         [FromServices] TimeProvider time,
         [FromServices] IHostApplicationLifetime application)
@@ -67,12 +68,13 @@ public class SalesController : ControllerBase
         // would let it come back with the same token again and again.
         var expiresAt = DateTimeOffset.FromUnixTimeSeconds(long.Parse(User.FindFirst("exp")!.Value));
         var clockSkew = jwtOptions.Get(JwtBearerDefaults.AuthenticationScheme).TokenValidationParameters.ClockSkew;
-        var lifetime = expiresAt + clockSkew + TimeSpan.FromSeconds(1) - time.GetUtcNow();
+        var now = time.GetUtcNow();
+        var lifetime = expiresAt + clockSkew + TimeSpan.FromSeconds(1) - now;
 
         // Asks the proxies not to hold the events
         Response.Headers["X-Accel-Buffering"] = "no";
         return TypedResults.ServerSentEvents(
-            ScanStream.ReadAsync(_scanRelay, CurrentUserId, lifetime, ScanPingEvery, application.ApplicationStopping));
+            ScanStream.ReadAsync(_scanRelay, CurrentUserId, openedAt ?? now.ToUnixTimeMilliseconds(), lifetime, ScanPingEvery, application.ApplicationStopping));
     }
 
     [HttpPost("scans")]

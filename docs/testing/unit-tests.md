@@ -1,6 +1,6 @@
 # Pruebas unitarias
 
-Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 213 pruebas que generan 283 casos, y el frontend tiene 142 pruebas. En la ejecución del 2026-12-08 se aprobaron todas.
+Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 214 pruebas que generan 284 casos, y el frontend tiene 145 pruebas. En la ejecución del 2026-12-08 se aprobaron todas.
 
 Las pruebas de la API con PostgreSQL están en [Pruebas de integración](integration-tests.md).
 
@@ -37,12 +37,12 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | Productos | 29 | 35 |
 | Inventario | 42 | 50 |
 | Caja | 31 | 46 |
-| Ventas | 41 | 54 |
+| Ventas | 42 | 55 |
 | Discrepancias | 12 | 12 |
 | Notificaciones | 4 | 5 |
 | Reportes programados | 18 | 29 |
 | Persistencia | 1 | 6 |
-| **Total** | **213** | **283** |
+| **Total** | **214** | **284** |
 
 ### Autenticación
 
@@ -321,6 +321,7 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `Publish_WithoutListener_ReturnsFalse` | Sin una computadora escuchando, el código no se entrega ni se guarda para después. | 1 |
 | `Publish_ReachesOnlyTheSameUser` | El código llega solo al mismo usuario. | 1 |
 | `Publish_ReachesTheNewestListener_AndThePreviousOneWhenItCloses` | Recibe la conexión más reciente y, al cerrarse, la anterior. | 1 |
+| `Publish_AfterAnOlderScreenReconnects_StillReachesTheNewestScreen` | Una pantalla anterior que se reconecta conserva su lugar. | 1 |
 
 **Archivo:** [ScanStreamTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Sales/ScanStreamTests.cs)
 
@@ -420,13 +421,13 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | Caja | 13 |
 | Ventas | 15 |
 | Ventas sin conexión | 26 |
-| Teléfono como lector | 15 |
+| Teléfono como lector | 18 |
 | Discrepancias | 10 |
 | Notificaciones | 3 |
 | Colores | 3 |
 | Inicio | 1 |
 | Reportes programados | 5 |
-| **Total** | **142** |
+| **Total** | **145** |
 
 ### Sesión y peticiones
 
@@ -612,6 +613,7 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `several events in one chunk are read in order, and one cut by the end is dropped` | Varios eventos juntos se leen en orden, y uno incompleto se descarta. |
 | `only scan events reach the sale` | Solo los códigos llegan a la venta. |
 | `a closed connection opens again` | Una conexión cerrada se abre de nuevo. |
+| `a screen keeps its place when it connects again` | Al reconectarse, la pantalla envía la hora en que se abrió. |
 | `a silent connection is cancelled and opened again` | Una conexión sin señales se cancela y se abre de nuevo. |
 | `failures wait longer each time and ready resets the wait` | Cada fallo espera más, y conectarse reinicia la espera. |
 | `an expired token is renewed once` | Un token vencido se renueva una sola vez. |
@@ -621,6 +623,8 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `a barcode counts again only after it leaves the camera` | Un código vuelve a contar solo después de dejar de verse. |
 | `two barcodes in view do not count again and again` | Dos códigos a la vista no se cuentan una y otra vez. |
 | `a barcode is sent once, even when the connection fails` | Un código se envía una sola vez, aunque falle la red. |
+| `a barcode that waited too long is cancelled, so it cannot reach the next sale` | Un envío que tarda demasiado se cancela. |
+| `a barcode is not sent after a session renewal that took too long` | Si renovar la sesión tarda demasiado, el código ya no se envía. |
 | `a lost answer does not say that the barcode failed` | Si se pierde la respuesta, no se afirma que el envío falló. |
 
 ### Discrepancias

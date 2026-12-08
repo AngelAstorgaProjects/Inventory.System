@@ -12,15 +12,15 @@ public class ScanRelayTests
         Assert.False(_relay.Publish(1, "750"));
 
         // A late listener must not get an old barcode in another sale
-        using var listener = _relay.Listen(1);
+        using var listener = _relay.Listen(1, openedAt: 1);
         Assert.False(listener.Barcodes.TryRead(out _));
     }
 
     [Fact]
     public void Publish_ReachesOnlyTheSameUser()
     {
-        using var own = _relay.Listen(1);
-        using var other = _relay.Listen(2);
+        using var own = _relay.Listen(1, openedAt: 1);
+        using var other = _relay.Listen(2, openedAt: 1);
 
         Assert.True(_relay.Publish(1, "750"));
 
@@ -32,8 +32,8 @@ public class ScanRelayTests
     [Fact]
     public void Publish_ReachesTheNewestListener_AndThePreviousOneWhenItCloses()
     {
-        var first = _relay.Listen(1);
-        var second = _relay.Listen(1);
+        var first = _relay.Listen(1, openedAt: 1);
+        var second = _relay.Listen(1, openedAt: 1);
 
         Assert.True(_relay.Publish(1, "750"));
         Assert.True(second.Barcodes.TryRead(out _));
@@ -47,5 +47,19 @@ public class ScanRelayTests
 
         first.Dispose();
         Assert.False(_relay.Publish(1, "752"));
+    }
+
+    [Fact]
+    public void Publish_AfterAnOlderScreenReconnects_StillReachesTheNewestScreen()
+    {
+        var older = _relay.Listen(1, openedAt: 10);
+        using var newest = _relay.Listen(1, openedAt: 20);
+        older.Dispose();
+        using var reconnected = _relay.Listen(1, openedAt: 10);
+
+        Assert.True(_relay.Publish(1, "750"));
+
+        Assert.True(newest.Barcodes.TryRead(out _));
+        Assert.False(reconnected.Barcodes.TryRead(out _));
     }
 }

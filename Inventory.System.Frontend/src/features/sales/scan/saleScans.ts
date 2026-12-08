@@ -1,4 +1,4 @@
-import { ApiError, apiStream } from "../../../shared/api/apiRequest.ts";
+import { ApiError, apiStream, toQueryString } from "../../../shared/api/apiRequest.ts";
 import { readServerEvents } from "../../../shared/api/serverEvents.ts";
 import { errorText } from "../../../shared/format.ts";
 import { unreachable } from "../../offline/connection.ts";
@@ -36,16 +36,21 @@ function pause(ms: number, signal: AbortSignal) {
 // Resolves when the signal aborts or the session is no longer valid. A failure here never stops the sale.
 export async function listenToScans(onScan: (barcode: string) => void, signal: AbortSignal, times = listenTimes) {
   let wait = times.retryMs;
+  // Given by the API the first time: with two open tabs, the one that connects again must not take the barcodes of the newest
+  let openedAt: string | undefined;
   while (!signal.aborted) {
     const connection = new AbortController();
     const close = () => connection.abort();
     signal.addEventListener("abort", close);
     let silence = setTimeout(close, times.silenceMs);
     try {
-      for await (const { event, data } of readServerEvents(await apiStream(scansPath, connection.signal))) {
+      for await (const { event, data } of readServerEvents(await apiStream(scansPath + toQueryString({ openedAt }), connection.signal))) {
         clearTimeout(silence);
         silence = setTimeout(close, times.silenceMs);
-        if (event === "ready") wait = times.retryMs;
+        if (event === "ready") {
+          wait = times.retryMs;
+          openedAt = data;
+        }
         if (event === "scan") onScan(data);
       }
     } catch (error) {

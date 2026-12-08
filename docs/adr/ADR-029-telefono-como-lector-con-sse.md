@@ -19,13 +19,13 @@ El cajero arma la venta en la computadora y quiere leer los códigos de barras c
 Se usa la primera opción:
 
 * El teléfono envía cada código a `POST /api/sales/scans`. La API lo pasa a la conexión abierta con `GET /api/sales/scans` por el mismo usuario, que sale del token. No se guarda nada.
-* Si hay varias conexiones, recibe la más reciente. Si se cierra, vuelve a recibir la anterior. Sin ninguna, la API responde `409` (`sale.no_scan_listener`) y el teléfono lo muestra.
+* Si hay varias pantallas de Ventas, recibe la que se abrió al último. Si se cierra, vuelve a recibir la anterior. Al conectar, la API indica la hora de apertura (`openedAt`) y la pantalla la envía al reconectarse, para conservar su lugar. Sin ninguna, la API responde `409` (`sale.no_scan_listener`) y el teléfono lo muestra.
 * La conexión se lee con `fetch`, porque `EventSource` no permite enviar la cabecera `Authorization` y el token no debe ir en la URL.
 * La API envía una señal cada 15 segundos. El cliente se reconecta tras 45 segundos sin datos o al cerrarse la conexión, con esperas de 1 a 30 segundos.
 * La conexión dura hasta que la API deja de aceptar el token, incluido el margen de reloj. Así, al reconectarse hay que renovar la sesión.
-* La computadora escucha solo con Ventas en pantalla y un turno abierto. Mientras se cobra o la venta espera confirmación, el código no se agrega y se avisa.
+* La computadora escucha solo con Ventas en pantalla y un turno abierto. Mientras se cobra o la venta espera confirmación, el código no se agrega. Todo código del teléfono que no se agrega deja un aviso con su número hasta que se cierra.
 * La pantalla "Escanear para venta" aparece solo en el menú móvil. La cámara sigue abierta, y un código vuelve a contar después de 1 segundo sin verse.
-* El teléfono no reintenta solo: si se perdió la respuesta, repetir el envío agregaría otra pieza.
+* El teléfono no reintenta solo: si se perdió la respuesta, repetir el envío agregaría otra pieza. A los 10 segundos cancela la petición, para que no llegue tarde a otra venta.
 
 ## Consecuencias
 

@@ -94,6 +94,7 @@ Requiere un despliegue autorizado por el dueño. Las tareas 2 a 4 siguen en loca
 
 - [ ] Con un token del dueño en `$TOKEN`, escuchar a través del **frontend**: `curl -N -H "Authorization: Bearer $TOKEN" https://inventory-system-frontend-fasa.onrender.com/api/sales/scans`. Esperado: `ready` enseguida y un `ping` cada 15 segundos, no varios juntos.
 - [ ] Desde otra terminal, publicar un código en la misma URL. Esperado: `204`, y el código aparece en menos de 1 segundo.
+- [ ] Cerrar la primera terminal y publicar otra vez enseguida. Esperado: `409`. Si responde `204`, el proxy no avisa a la API que la pantalla se cerró.
 - [ ] Si los eventos se retienen, detener el plan y volver al diseño con el enfoque B.
 
 ### Task 2: La computadora recibe los códigos

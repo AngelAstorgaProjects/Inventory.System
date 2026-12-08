@@ -49,7 +49,7 @@ Salvo el flujo y el enfoque, lo que sigue son propuestas que se pueden corregir.
 | `POST /api/sales/scans` | Recibe `{ "barcode": "..." }`, obligatorio y de hasta 50 caracteres. Responde `204` si lo entregó a una conexión abierta y `409` (`sale.no_scan_listener`) si no hay ninguna. |
 
 - Ambos usan los permisos actuales de ventas. El usuario sale del token, nunca de la petición.
-- Un servicio singleton guarda las conexiones de cada usuario. El código va solo a la más reciente; si esta se cierra, vuelve a recibir la anterior.
+- Un servicio singleton guarda las conexiones de cada usuario. El código va solo a la pantalla que se abrió al último, aunque otra se reconecte después; si se cierra, vuelve a recibir la anterior.
 - La conexión se cierra cuando vence el token con el que se abrió (15 minutos). El cliente se reconecta y `apiFetch` renueva la sesión, así que una sesión inválida no sigue escuchando.
 - La respuesta pide a los proxies que no la retengan. Se excluye de las métricas de duración HTTP, porque una conexión de minutos las distorsionaría.
 
@@ -57,7 +57,7 @@ Salvo el flujo y el enfoque, lo que sigue son propuestas que se pueden corregir.
 
 - `SaleRegister` escucha mientras está en pantalla con un turno abierto, y pasa cada código a su función `scan`, que ya busca el producto y avisa si no existe.
 - Si la conexión se corta o pasa 45 segundos sin señal, se reconecta tras una espera breve. Un fallo aquí no marca la aplicación como sin conexión ni afecta la venta.
-- Si llega un código mientras se cobra o mientras la venta espera confirmación, no se agrega y se avisa que hay que escanearlo de nuevo.
+- Si llega un código mientras se cobra o mientras la venta espera confirmación, no se agrega. Todo código del teléfono que no se agrega deja un aviso con su número hasta que se cierra.
 
 ### Teléfono
 
@@ -65,6 +65,7 @@ Salvo el flujo y el enfoque, lo que sigue son propuestas que se pueden corregir.
 - La cámara sigue abierta. Se reutiliza el lector de `BarcodeScanButton`, con un modo continuo; los demás usos no cambian.
 - El mismo código se vuelve a leer solo después de dejar de verse alrededor de un segundo. Para sumar otra pieza, se retira y se muestra otra vez. El tiempo se ajusta con un teléfono real.
 - La pantalla muestra los últimos códigos y si cada uno se envió. Si falla, dice el motivo; por ejemplo: "Abre Ventas en la computadora con tu usuario".
+- A los 10 segundos sin respuesta se cancela el envío, para que no llegue tarde a otra venta.
 - No hay reintento automático: si se perdió la respuesta, repetirlo podría agregar el producto dos veces. El aviso pide revisar la venta antes de escanear otra vez.
 
 ## Límites conocidos

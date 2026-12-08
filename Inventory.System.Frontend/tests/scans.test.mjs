@@ -72,6 +72,12 @@ test('a closed connection opens again', async () => {
   assert.deepEqual(calls[0], { path: '/api/sales/scans', token: 'Bearer token' })
 })
 
+test('a screen keeps its place when it connects again', async () => {
+  const { signal, calls } = serve(lines(event('ready', '1700')), fails, lines(event('ready', '1700')))
+  await listenToScans(() => {}, signal, times)
+  assert.deepEqual(calls.slice(0, 3).map(call => call.path), ['/api/sales/scans', '/api/sales/scans?openedAt=1700', '/api/sales/scans?openedAt=1700'])
+})
+
 test('a silent connection is cancelled and opened again', async () => {
   // As a real fetch: cancelling the request breaks the body
   const silent = init => new Response(new ReadableStream({
@@ -162,8 +168,37 @@ test('a barcode is sent once, even when the connection fails', async () => {
     throw new TypeError('fetch failed')
   }
   setAccessToken('token')
-  await assert.rejects(publishScan('750'), { status: 0 })
+  await assert.rejects(publishScan('750', 1000), { status: 0 })
   assert.deepEqual(calls, [{ path: '/api/sales/scans', method: 'POST', body: '{"barcode":"750"}' }])
+})
+
+test('a barcode that waited too long is cancelled, so it cannot reach the next sale', async () => {
+  let sent
+  globalThis.fetch = (path, init) => {
+    sent = init.signal
+    return new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(init.signal.reason)))
+  }
+  setAccessToken('token')
+  await assert.rejects(publishScan('750', 20), error => /No se sabe si llegó/.test(scanErrorText(error)))
+  await new Promise(resolve => setTimeout(resolve, 20))
+  assert.equal(sent?.aborted, true)
+})
+
+test('a barcode is not sent after a session renewal that took too long', async () => {
+  const delivered = []
+  globalThis.fetch = async (path, init) => {
+    if (path === '/api/auth/refresh') {
+      await new Promise(resolve => setTimeout(resolve, 60))
+      return Response.json({ accessToken: 'new' })
+    }
+    init.signal?.throwIfAborted()
+    delivered.push(new Headers(init.headers).get('Authorization'))
+    return new Response(null, { status: 401 })
+  }
+  setAccessToken('old')
+  await assert.rejects(publishScan('750', 20))
+  await new Promise(resolve => setTimeout(resolve, 100))
+  assert.deepEqual(delivered, ['Bearer old'])
 })
 
 test('a lost answer does not say that the barcode failed', () => {

@@ -14,7 +14,7 @@ public class ScanStreamTests
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var events = new List<string>();
 
-        await foreach (var item in ScanStream.ReadAsync(_relay, 1, TimeSpan.FromMilliseconds(100), Long, limit.Token))
+        await foreach (var item in ScanStream.ReadAsync(_relay, 1, 5, TimeSpan.FromMilliseconds(100), Long, limit.Token))
         {
             events.Add(item.EventType);
         }
@@ -29,11 +29,11 @@ public class ScanStreamTests
     {
         using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         await using var events = ScanStream
-            .ReadAsync(_relay, 1, Long, TimeSpan.FromMilliseconds(20), limit.Token)
+            .ReadAsync(_relay, 1, 5, Long, TimeSpan.FromMilliseconds(20), limit.Token)
             .GetAsyncEnumerator(limit.Token);
 
         Assert.True(await events.MoveNextAsync());
-        Assert.Equal("ready", events.Current.EventType);
+        Assert.Equal(("ready", "5"), (events.Current.EventType, events.Current.Data));
         Assert.True(await events.MoveNextAsync());
         Assert.Equal("ping", events.Current.EventType);
 

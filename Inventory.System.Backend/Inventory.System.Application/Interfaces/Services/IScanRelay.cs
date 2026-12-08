@@ -5,7 +5,8 @@ namespace Inventory.System.Application.Interfaces.Services;
 // Passes the barcodes scanned on the phone to the computer of the same user. Nothing is stored.
 public interface IScanRelay
 {
-    ScanListener Listen(int userId);
+    // openedAt is when the screen opened, not this connection: a screen that connects again keeps its place
+    ScanListener Listen(int userId, long openedAt);
 
     // False when the user has no computer listening
     bool Publish(int userId, string barcode);

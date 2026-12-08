@@ -1,6 +1,6 @@
 # Pruebas de integración
 
-Comprueban la API junto con una base PostgreSQL real: permisos, validación, funciones SQL, transacciones y bloqueos. Son 190 pruebas que generan 318 casos. En la ejecución del 2026-12-08 se aprobaron todos.
+Comprueban la API junto con una base PostgreSQL real: permisos, validación, funciones SQL, transacciones y bloqueos. Son 191 pruebas que generan 319 casos. En la ejecución del 2026-12-08 se aprobaron todos.
 
 Las pruebas de piezas aisladas están en [Pruebas unitarias](unit-tests.md).
 
@@ -34,12 +34,12 @@ También se ejecutan en GitHub Actions con el workflow [Backend CI](../../.githu
 | Productos | 20 | 30 |
 | Inventario | 27 | 56 |
 | Caja | 23 | 38 |
-| Ventas | 44 | 73 |
+| Ventas | 45 | 74 |
 | Discrepancias | 14 | 30 |
 | Notificaciones | 6 | 8 |
 | Inicio | 5 | 9 |
 | Reportes programados | 20 | 27 |
-| **Total** | **190** | **318** |
+| **Total** | **191** | **319** |
 
 ## Autenticación
 
@@ -261,6 +261,7 @@ Registro de ventas, historial y detalle. Es el flujo que une caja, productos e i
 | Prueba | Qué comprueba | Casos |
 | --- | --- | ---: |
 | `Scans_ReachTheListenerOfTheSameUser` | Un código enviado desde otra sesión del mismo usuario llega a la conexión abierta. | 1 |
+| `Scans_AfterAnOlderScreenReconnects_StillReachTheNewestScreen` | Una pantalla anterior que se reconecta no quita los códigos a la más reciente. | 1 |
 | `Scans_OfAnotherUser_Return409` | El código de otro usuario no se entrega y responde `409`. | 1 |
 | `Scans_WithoutSession_Return401` | Sin sesión no se puede escuchar ni enviar. | 1 |
 | `Scans_WithAnInvalidBarcode_Return400` | Un código vacío o de más de 50 caracteres responde `400`. | 2 |
