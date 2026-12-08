@@ -12,6 +12,7 @@ import type {
 import type { User } from "../../../shared/types/user.types";
 import { canUseOffline, unreachable } from "../../offline/connection.ts";
 import { offlineDb } from "../../offline/offlineDb.ts";
+import { reportUnreachable } from "../../offline/offlineStore.ts";
 import * as authApi from "../authApi.ts";
 import { SessionContext } from "./useSession.ts";
 
@@ -48,6 +49,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const remembered = await offlineDb.getUser().catch(() => undefined);
       // The server may have answered meanwhile, even that the session is over
       if (answered || !canUseOffline(remembered, Date.now())) return false;
+      // So the first screen does not wait for the server again
+      reportUnreachable();
       setUser((current) => current ?? remembered.user);
       return true;
     };

@@ -8,10 +8,10 @@ import type { ProductListItem } from "../../../shared/types/product.types";
 import { BarcodeScanButton } from "../../../shared/ui/molecules/BarcodeScanButton";
 import { useSession } from "../../auth/session/useSession";
 import { ProductPicker } from "../../movements/form/ProductPicker";
-import { withTimeout } from "../../offline/connection";
+import { canUseOffline, withTimeout } from "../../offline/connection";
 import { offlineDb } from "../../offline/offlineDb";
 import { chargeSale, offlineSaleError, toPendingSale } from "../../offline/offlineSales";
-import { answerTimeoutMs, deviceProducts, findProducts, findShift, isOffline, reloadOffline, reportUnreachable } from "../../offline/offlineStore";
+import { answerTimeoutMs, deviceProducts, findProducts, findShift, isOffline, reloadOffline, reportUnreachable, useOffline } from "../../offline/offlineStore";
 import { getProduct } from "../../products/productsApi";
 import { registerSale } from "../salesApi";
 import {
@@ -58,12 +58,15 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<Charged | null>(null);
 
+  const { offline: disconnected } = useOffline();
+  // Again when the connection changes, because this device may not know the shift. Never takes away a sale in progress.
   useEffect(() => {
+    const show = (next: ShiftState) => setShift((current) => (current === "open" ? current : next));
     findShift().then(
-      (open) => setShift(open ? "open" : "none"),
-      (failure) => setShift({ error: errorText(failure) }),
+      (open) => show(open ? "open" : "none"),
+      (failure) => show({ error: errorText(failure) }),
     );
-  }, []);
+  }, [disconnected]);
 
   const total = saleTotal(lines);
   const change = amountReceived === null ? null : changeOf(total, amountReceived);
@@ -98,11 +101,13 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
   // Checks with what the device has now, not with what the screen loaded
   async function saveOffline(amount: number) {
     reportUnreachable();
+    const soldAt = new Date();
     let invalid: string | null;
     try {
-      const [known, available] = await Promise.all([offlineDb.getShift(), deviceProducts()]);
-      invalid = offlineSaleError(lines, known, available);
-      if (!invalid) await offlineDb.addPending(toPendingSale(saleId, lines, amount, known!, user, new Date()));
+      const [remembered, known, available] = await Promise.all([offlineDb.getUser(), offlineDb.getShift(), deviceProducts()]);
+      // Also here: the app may have been open all that time
+      invalid = canUseOffline(remembered, soldAt.getTime()) ? offlineSaleError(lines, known, available) : saleText.offlineTooLong;
+      if (!invalid) await offlineDb.addPending(toPendingSale(saleId, lines, amount, known!, user, soldAt));
     } catch {
       invalid = saleText.notSaved;
     }

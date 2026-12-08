@@ -96,6 +96,7 @@ export const saleText = {
   emptyLines: "Agrega productos con el buscador o leyendo su código de barras.",
   overStock: (stock: number) => `Solo hay ${Math.max(stock, 0)} uds. registradas.`,
   refreshed: "Actualizamos precios y existencias. Revisa la venta y confírmala de nuevo.",
+  offlineTooLong: "Este dispositivo lleva más de 12 horas sin contactar al servidor. Conéctalo para seguir vendiendo.",
   notSaved: "Este dispositivo no pudo guardar la venta.",
   unconfirmed: (reason: string) =>
     `${reason} El servidor no confirmó la venta y puede que ya la tenga. No la cobres de nuevo: reintenta con los mismos productos.`,
