@@ -1,6 +1,6 @@
 # Ventas sin conexión
 
-**Estado:** aprobado el 2026-12-08. Las correcciones hechas al preparar el plan están pendientes de confirmar (ver el final).
+**Estado:** aprobado el 2026-12-08. Se implementó con las correcciones hechas al preparar el plan (ver el final), que se informaron al dueño y no tuvo objeciones.
 
 ## Objetivo
 

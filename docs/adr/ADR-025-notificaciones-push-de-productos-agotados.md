@@ -4,6 +4,7 @@
 * **Fecha:** 2026-12-04
 * **Autores:** Equipo del proyecto
 * **Modifica:** [ADR-019](ADR-019-app-instalable-y-lectura-con-camara.md) (agrega un *service worker*, sin caché)
+* **Modificado por:** [ADR-028](ADR-028-ventas-sin-conexion.md) (el *service worker* también guarda los archivos de la aplicación, y el aviso incluye las existencias que quedan por debajo de 0)
 
 ## Contexto
 

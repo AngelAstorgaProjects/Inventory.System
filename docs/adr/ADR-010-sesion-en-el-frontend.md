@@ -3,6 +3,7 @@
 * **Estado:** Accepted
 * **Fecha:** 2026-12-03
 * **Autores:** Equipo del proyecto
+* **Modificado por:** [ADR-028](ADR-028-ventas-sin-conexion.md) (sin conexión se puede entrar con el último usuario)
 
 ## Contexto
 

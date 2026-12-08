@@ -32,14 +32,14 @@ También se ejecutan en GitHub Actions con el workflow [Backend CI](../../.githu
 | Autenticación | 11 | 14 |
 | Usuarios | 20 | 33 |
 | Productos | 20 | 30 |
-| Inventario | 26 | 55 |
+| Inventario | 27 | 56 |
 | Caja | 23 | 38 |
-| Ventas | 21 | 33 |
-| Discrepancias | 13 | 29 |
+| Ventas | 40 | 68 |
+| Discrepancias | 14 | 30 |
 | Notificaciones | 6 | 8 |
 | Inicio | 5 | 9 |
 | Reportes programados | 20 | 27 |
-| **Total** | **165** | **276** |
+| **Total** | **186** | **313** |
 
 ## Autenticación
 
@@ -168,6 +168,7 @@ Entradas, ajustes e historial de movimientos. Solo el administrador tiene acceso
 | `GetById_WhenMissing_Returns404` | Consultar un movimiento inexistente responde `404`. | 1 |
 | `EveryEndpoint_AsClerk_Returns403_AndChangesNothing` | El encargado recibe `403` y no cambia ningún dato. | 1 |
 | `Movements_WithoutSession_Return401` | Sin sesión se responde `401`. | 1 |
+| `EntryAndAdjustment_FixNegativeStock` | Una entrada y un ajuste corrigen existencias negativas. | 1 |
 
 ## Caja
 
@@ -217,6 +218,12 @@ Registro de ventas, historial y detalle. Es el flujo que une caja, productos e i
 | `Register_AfterTheShiftIsClosed_Returns409` | Después de cerrar el turno no se puede vender. | 1 |
 | `Register_WithInvalidData_Returns400_AndSavesNothing` | Se rechaza la venta con la lista de productos vacía o faltante, con cantidad cero, excesiva o faltante, con un producto repetido o con el importe recibido faltante, nulo, negativo o con tres decimales. | 10 |
 | `Register_WithMoreThan100Products_Returns400` | Una venta admite 100 productos distintos como máximo. | 1 |
+| `Register_WithoutAnId_Returns400_AndSavesNothing` | La venta necesita su identificador. | 2 |
+| `Register_TheSameIdTwice_ReturnsTheFirstSale_AndChargesOnce` | Repetir una venta devuelve la original y no cobra dos veces. | 1 |
+| `Register_TheSameIdAtTheSameTime_ChargesOnce` | Enviar la misma venta a la vez la registra una sola vez. | 1 |
+| `Register_TheSameIdAfterTheShiftClosed_ReturnsTheFirstSale` | Repetir una venta después de cerrar el turno devuelve la original. | 1 |
+| `Register_TheSameIdWithOtherData_Returns409_AndSavesNothingElse` | El mismo identificador con otros datos responde `409`. | 1 |
+| `Register_Online_WithoutStock_Returns409_AndSavesNothing` | Con conexión, la venta sin existencias se sigue rechazando. | 2 |
 | `Register_AMissingProduct_Returns404_AndSavesNothing` | Vender un producto inexistente responde `404` y no guarda nada. | 1 |
 | `Register_Conflicts_Return409_AndSaveNothing` | Un producto desactivado, existencias insuficientes o un importe menor al total responden `409`, cada uno con su código, y no guardan nada. | 1 |
 | `Register_WhenAStepFailsAfterTheFirstWrites_RollsBackEverything` | Si falla un paso después de empezar a guardar, se revierten la venta, las partidas, las existencias y los movimientos. | 1 |
@@ -230,6 +237,24 @@ Registro de ventas, historial y detalle. Es el flujo que une caja, productos e i
 | `Detail_WhenMissing_Returns404` | Consultar una venta inexistente responde `404`. | 1 |
 | `HistoryAndDetail_AsClerk_Return403` | El encargado no puede ver el historial ni el detalle. | 1 |
 | `Sales_WithoutSession_Return401` | Sin sesión se responde `401`. | 1 |
+
+**Archivo:** [OfflineSalesTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Integration/Sales/OfflineSalesTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `Offline_SavesTheSaleAtItsTime_AndTheMovementAtTheSyncTime` | La venta se guarda con la hora en que se cobró y el movimiento con la hora en que llegó. | 1 |
+| `Offline_MoreThanTheStock_LeavesItNegative` | Una venta mayor que las existencias se registra y las deja negativas. | 1 |
+| `Offline_KeepsTheChargedPrice_AndMarksTheChange` | Se conserva el precio cobrado y se marca si el del catálogo cambió. | 1 |
+| `Offline_AnInactiveProduct_IsSavedAndMarked` | La venta de un producto desactivado se registra y se marca. | 1 |
+| `Offline_InAClosedShift_IsLate_AndCountsInItsExpectedCash` | En un turno cerrado la venta queda como tardía y cuenta en su efectivo esperado. | 1 |
+| `Offline_WithAWrongClock_IsSavedAtTheLimitOfTheShift_AndMarked` | Una hora imposible se ajusta al límite del turno y se marca. | 1 |
+| `Offline_TheSameIdAtTheSameTimeAndLater_ChargesOnce` | Enviar la misma venta a la vez y después la registra una sola vez. | 1 |
+| `Offline_AfterTheOnlineSaleWithTheSameId_ReturnsIt` | Si la venta ya se había registrado con conexión, se devuelve la original. | 1 |
+| `Offline_OfAnotherSeller_OnlyAnAdministratorCanSendIt` | Solo un administrador puede enviar la venta de otro usuario. | 1 |
+| `Offline_WithAMissingShiftOrProduct_Returns404_AndSavesNothing` | Un turno o un producto inexistente responde `404` y no guarda nada. | 1 |
+| `Offline_WithAnAmountBelowTheTotal_Returns409_AndSavesNothing` | Un importe menor al total responde `409` y no guarda nada. | 1 |
+| `Offline_WithInvalidData_Returns400_AndSavesNothing` | Los datos faltantes o inválidos responden `400` y no guardan nada. | 15 |
+| `Offline_WithoutSession_Returns401` | Sin sesión se responde `401`. | 1 |
 
 ## Discrepancias
 
@@ -252,6 +277,7 @@ Conteos físicos, sus diferencias y su resolución. Comparten colección con Caj
 | `List_WithInvalidQuery_Returns400` | Se rechazan filtros no válidos. | 4 |
 | `GetById_WhenMissing_Returns404` | Un conteo inexistente responde `404`. | 1 |
 | `EveryEndpoint_AsClerk_Returns403_AndSavesNothing` | El encargado no puede usar ningún endpoint. | 1 |
+| `Register_AndResolve_AProductWithNegativeStock` | Se puede contar y resolver un producto con existencias negativas. | 1 |
 
 ## Notificaciones
 

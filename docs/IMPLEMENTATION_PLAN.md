@@ -21,7 +21,7 @@ La estructura de cada capa se construye con el primer módulo que la necesita, n
 | 3 | Usuarios | De punta a punta. | Registrar a los encargados que operarán caja y ventas. |
 | 4 | Inventario | De punta a punta. | Registrar existencias y movimientos que participan en la venta. |
 | 5 | Caja | De punta a punta. | Abrir un turno para registrar ventas. El corte y cierre con ventas reales se verifican después de integrar Ventas. |
-| 6 | Ventas | De punta a punta. | Validar turno y existencias, guardar venta y partidas, y registrar movimientos en una transacción. |
+| 6 | Ventas | De punta a punta, también sin conexión ([ADR-028](adr/ADR-028-ventas-sin-conexion.md)). Falta comprobar la venta sin conexión en un Android y un iPhone. | Validar turno y existencias, guardar venta y partidas, y registrar movimientos en una transacción. |
 | 7 | Reportes | Reporte de movimientos en Excel y su envío programado por correo (RF-021, [ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md)), de punta a punta. Falta comprobar un envío real con Brevo. | Consultar los datos persistidos por los módulos que alimentan cada reporte. |
 | 8 | Discrepancias | De punta a punta (RF-025). | Comparar el conteo con las existencias y consultar los movimientos persistidos por Inventario y Ventas. |
 | 9 | Inicio | De punta a punta (RF-026), solo para el administrador. | Resumir los datos persistidos por Ventas, Productos y Caja. |

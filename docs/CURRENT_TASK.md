@@ -91,3 +91,12 @@ Las tomé al escribir el diseño y se pueden corregir:
 - Guardar las variables y los secretos en Render y en GitHub, según la tabla del [ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md#configuración).
 - Hacer privado el repositorio y comprobar que Render conserva el acceso.
 - Llevar los cambios a `main`: el cron solo corre desde ahí, y la migración llega a Neon con ese push.
+
+# Ventas sin conexión
+
+**Estado:** código y pruebas automatizadas listos el 2026-12-08. El diseño está en [la especificación](superpowers/specs/2026-12-08-offline-sales-design.md) y las decisiones en el [ADR-028](adr/ADR-028-ventas-sin-conexion.md).
+
+Lo que debe hacer el dueño:
+
+- Publicar juntas la base y la API, con la caja sin uso, y recargar las pestañas abiertas.
+- En un Android y en un iPhone con la aplicación instalada: abrir sin red, escanear, vender, cerrar y reabrir, recuperar la red y actualizar a una versión nueva.

@@ -3,6 +3,7 @@
 * **Estado:** Accepted
 * **Fecha:** 2026-12-04
 * **Autores:** Equipo del proyecto
+* **Modificado por:** [ADR-028](ADR-028-ventas-sin-conexion.md) (precio, turno y existencias de la venta sin conexión; el `id` lo genera el dispositivo)
 
 ## Contexto
 
