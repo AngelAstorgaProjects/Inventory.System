@@ -5,6 +5,7 @@ import { toInstantRange } from "../../shared/utils/dateRange.ts";
 import type { PendingSale } from "../offline/offlineDb.ts";
 
 const sales = "/api/sales";
+export const scansPath = `${sales}/scans`;
 
 export function registerSale(sale: RegisterSaleRequest) {
   return apiRequest<RegisteredSale>(sales, jsonBody("POST", sale));

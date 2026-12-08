@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Link } from "react-router";
 import { Alert, App, Button, ConfigProvider, InputNumber, Popconfirm, Spin, Tooltip } from "antd";
 import { DeleteOutlined, ShoppingCartOutlined } from "@ant-design/icons";
@@ -13,6 +13,7 @@ import { offlineDb } from "../../offline/offlineDb";
 import { chargeSale, offlineSaleError, toPendingSale } from "../../offline/offlineSales";
 import { answerTimeoutMs, deviceProducts, findProducts, findShift, isOffline, reloadOffline, reportUnreachable, useOffline } from "../../offline/offlineStore";
 import { getProduct } from "../../products/productsApi";
+import { listenToScans } from "../scan/saleScans";
 import { registerSale } from "../salesApi";
 import {
   addSaleLine,
@@ -90,6 +91,19 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
       setScans((count) => count - 1);
     }
   }
+
+  const scanFromPhone = useEffectEvent((code: string) => {
+    if (saving) void message.error(saleText.scanWhileCharging);
+    else if (unanswered) void message.error(saleText.scanWhileUnconfirmed);
+    else void scan(code);
+  });
+  const selling = shift === "open";
+  useEffect(() => {
+    if (!selling) return;
+    const screen = new AbortController();
+    void listenToScans((code) => scanFromPhone(code), screen.signal);
+    return () => screen.abort();
+  }, [selling]);
 
   function startSale() {
     setSaleId(crypto.randomUUID());
