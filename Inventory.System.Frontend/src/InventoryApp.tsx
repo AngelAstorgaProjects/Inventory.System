@@ -16,6 +16,7 @@ import {
   AuditOutlined,
   BarcodeOutlined,
   HomeOutlined,
+  MailOutlined,
   MenuOutlined,
   ShoppingCartOutlined,
   SwapOutlined,
@@ -32,6 +33,7 @@ import { CashPage } from "./features/cash/CashPage";
 import { MovementsPage } from "./features/movements/list/MovementsPage";
 import { DiscrepanciesPage } from "./features/discrepancies/list/DiscrepanciesPage";
 import { UsersPage } from "./features/users/list/UsersPage";
+import { ReportSchedulesPage } from "./features/reports/list/ReportSchedulesPage";
 
 const modules = [
   { key: "inicio", label: "Inicio", icon: <HomeOutlined /> },
@@ -41,6 +43,7 @@ const modules = [
   { key: "movimientos", label: "Movimientos", icon: <SwapOutlined /> },
   { key: "discrepancias", label: "Discrepancias", icon: <AuditOutlined /> },
   { key: "usuarios", label: "Usuarios y roles", icon: <TeamOutlined /> },
+  { key: "reportes", label: "Configuración de reportes", icon: <MailOutlined /> },
 ];
 export function InventoryApp() {
   return (
@@ -70,7 +73,7 @@ function Workspace() {
     window.scrollTo({ top: 0 });
   }
   // Only hides the modules; the API answers 403 to a clerk
-  const adminOnly = ["inicio", "usuarios", "movimientos", "discrepancias"];
+  const adminOnly = ["inicio", "usuarios", "movimientos", "discrepancias", "reportes"];
   const available = modules.filter(
     (module) => !adminOnly.includes(module.key) || isAdmin,
   );
@@ -198,6 +201,7 @@ function Workspace() {
             {/* The key lets a link to a count work from inside the page too */}
             <Route path="discrepancias" element={<DiscrepanciesPage key={location.key} />} />
             <Route path="usuarios" element={<UsersPage />} />
+            <Route path="reportes" element={<ReportSchedulesPage />} />
           </Routes>
         </main>
       </div>
