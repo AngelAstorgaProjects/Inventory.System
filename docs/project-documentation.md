@@ -572,8 +572,8 @@ Usuario administrador.
 
 **Descripción:**
 
-El sistema deberá permitir que el administrador genere reportes de
-ventas e inventario.
+El sistema deberá permitir que el administrador genere un reporte de
+movimientos de inventario en Excel, que incluye las ventas.
 
 **Actor:**
 
@@ -581,13 +581,17 @@ Usuario administrador.
 
 **Criterios de aceptación:**
 
-- El administrador deberá poder seleccionar el tipo de reporte.
-- El administrador deberá poder definir los parámetros disponibles
-  para el reporte.
-- El reporte deberá generarse utilizando la información registrada en
-  el sistema.
-- El sistema deberá identificar el periodo o filtros utilizados para
-  generar el reporte.
+- El administrador deberá elegir un periodo y podrá filtrar por tipo de
+  movimiento y por producto.
+- El reporte deberá incluir todos los movimientos que cumplan los filtros,
+  con fecha, producto, código de barras, tipo, cantidad, existencias
+  anteriores y posteriores, motivo y usuario responsable.
+- Los movimientos de venta deberán incluir además el folio, el precio
+  aplicado y el importe.
+- El reporte deberá indicar el periodo, los filtros utilizados y el usuario
+  que lo generó.
+- Un reporte admite hasta 50,000 movimientos. Si el periodo tiene más, el
+  sistema deberá pedir uno más corto y no generará un archivo incompleto.
 
 ---
 
@@ -613,6 +617,11 @@ Usuario administrador.
   existentes.
 - El administrador deberá poder modificar o desactivar una
   programación.
+- Si una ejecución falla, el sistema deberá reintentarla; si vuelve a
+  fallar, deberá guardar el fallo en la base de datos.
+
+**Estado:** pendiente hasta elegir el hosting. Si la API se suspende sin
+tráfico, se considera GitHub Actions para iniciar las ejecuciones.
 
 ---
 
@@ -1945,6 +1954,7 @@ restricciones `UNIQUE`, el esquema define índices para las consultas previstas:
 | `ix_sales_created_at` | `sales.created_at` | Historial y reportes de ventas por periodo. |
 | `ix_sale_items_sale_id` | `sale_items.sale_id` | Detalle de venta: partidas de la venta. |
 | `ix_stock_movements_product_id` | `stock_movements.product_id` | Historial de movimientos de un producto. |
+| `ix_stock_movements_created_at` | `stock_movements.created_at` | Historial y reporte de movimientos por periodo. |
 
 Las demás claves foráneas no tienen índice. Se agregarán índices nuevos cuando
 una consulta o filtro del sistema lo requiera.

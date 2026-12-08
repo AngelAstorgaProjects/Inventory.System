@@ -35,13 +35,13 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | Autenticación | 5 | 7 |
 | Usuarios | 30 | 39 |
 | Productos | 29 | 35 |
-| Inventario | 35 | 42 |
+| Inventario | 40 | 47 |
 | Caja | 31 | 46 |
 | Ventas | 32 | 38 |
 | Discrepancias | 12 | 13 |
 | Notificaciones | 4 | 5 |
 | Persistencia | 1 | 6 |
-| **Total** | **179** | **231** |
+| **Total** | **184** | **236** |
 
 ### Autenticación
 
@@ -184,6 +184,16 @@ Usan xUnit. Los repositorios y servicios externos se sustituyen por versiones si
 | `Adjust_WhenProductInactive_ReturnsProductInactive` | Ajustar un producto desactivado devuelve su error. | 1 |
 | `GetById_WhenMovementExists_ReturnsTheDetail` | Se devuelve el detalle de un movimiento existente. | 1 |
 | `GetById_WhenMovementMissing_ReturnsNotFound` | Un movimiento inexistente devuelve "no encontrado". | 1 |
+| `Export_WithTheMaximumOfRows_BuildsTheFileWithAllOfThem` | Con el máximo de movimientos se genera el archivo completo. | 1 |
+| `Export_WithOneRowOverTheMaximum_ReturnsReportTooLarge_AndBuildsNothing` | Con un movimiento más del máximo se devuelve su error y no se genera el archivo. | 1 |
+
+**Archivo:** [ExcelStockMovementReportBuilderTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Inventory/ExcelStockMovementReportBuilderTests.cs)
+
+| Prueba | Qué comprueba | Casos |
+| --- | --- | ---: |
+| `EveryMovementType_HasItsOwnLabel` | Cada tipo de movimiento tiene su etiqueta en el Excel. | 1 |
+| `Text_IsNeverAFormulaOrANumber_AndAcceptsControlCharacters` | Los textos no se convierten en fórmulas ni números. | 1 |
+| `WithoutMovements_HasOnlyTheHeaders` | Sin movimientos, el archivo solo tiene los encabezados. | 1 |
 
 **Archivo:** [InventoryContractsTests.cs](../../Inventory.System.Backend/Inventory.System.Tests/Unit/Inventory/InventoryContractsTests.cs)
 
@@ -349,13 +359,13 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | Sesión y peticiones | 13 |
 | Usuarios | 7 |
 | Productos y listas | 16 |
-| Inventario | 13 |
+| Inventario | 15 |
 | Caja | 13 |
 | Ventas | 14 |
 | Discrepancias | 10 |
 | Notificaciones | 3 |
 | Prototipo | 12 |
-| **Total** | **101** |
+| **Total** | **103** |
 
 ### Sesión y peticiones
 
@@ -439,6 +449,8 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | `an open end of the range is left out` | Un extremo sin fecha se omite. |
 | `getStockMovements sends the filters in the URL and leaves out empty ones` | El historial envía los filtros y omite los vacíos. |
 | `getStockMovement asks for one movement by id` | Se consulta un movimiento por su identificador. |
+| `the export sends the filters and the time zone without the page, and resolves to the file` | La exportación envía los filtros y la zona horaria, sin la página, y devuelve el archivo. |
+| `an export that is too large shows the message of the API` | Una exportación demasiado grande muestra el mensaje de la API. |
 | `entries and adjustments are posted as JSON` | Las entradas y los ajustes se envían como JSON. |
 | `an adjustment without change keeps the API code and message` | Un ajuste sin cambios conserva el código y el mensaje con el producto. |
 | `a 403 explains the missing permission` | Un `403` explica que falta permiso. |

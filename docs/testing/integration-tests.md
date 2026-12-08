@@ -31,12 +31,12 @@ También se ejecutan en GitHub Actions con el workflow [Backend CI](../../.githu
 | Autenticación | 11 | 14 |
 | Usuarios | 20 | 33 |
 | Productos | 20 | 30 |
-| Inventario | 25 | 49 |
+| Inventario | 26 | 55 |
 | Caja | 23 | 38 |
-| Ventas | 20 | 32 |
+| Ventas | 21 | 33 |
 | Discrepancias | 13 | 29 |
 | Notificaciones | 6 | 8 |
-| **Total** | **138** | **233** |
+| **Total** | **140** | **240** |
 
 ## Autenticación
 
@@ -161,6 +161,7 @@ Entradas, ajustes e historial de movimientos. Solo el administrador tiene acceso
 | `List_FiltersByProductId_WhenAnotherNameContainsTheSameText` | El historial de un producto no incluye otros con nombre parecido. | 1 |
 | `List_ShowsMovementsOfInactiveProducts` | El historial incluye movimientos de productos desactivados. | 1 |
 | `List_WithInvalidQuery_Returns400` | Se rechazan un tipo u orden inexistente, la página 0, más de 100 elementos por página y un rango de fechas invertido. | 5 |
+| `Export_WithInvalidQuery_Returns400` | Se rechaza la exportación sin periodo completo, sin zona horaria o con una inexistente, con un periodo vacío y con un tipo inexistente. | 6 |
 | `GetById_WhenMissing_Returns404` | Consultar un movimiento inexistente responde `404`. | 1 |
 | `EveryEndpoint_AsClerk_Returns403_AndChangesNothing` | El encargado recibe `403` y no cambia ningún dato. | 1 |
 | `Movements_WithoutSession_Return401` | Sin sesión se responde `401`. | 1 |
@@ -219,6 +220,7 @@ Registro de ventas, historial y detalle. Es el flujo que une caja, productos e i
 | `Sales_AtTheSameTime_OfTheSameProduct_NeverSellMoreThanTheStock` | Ante ocho ventas simultáneas de un producto con cinco unidades, se registran cinco y se rechazan tres. | 1 |
 | `SalesAndClosing_AtTheSameTime_LeaveNoSaleOutsideTheExpectedCash` | Si se vende mientras se cierra la caja, toda venta guardada se incluye en el efectivo esperado. | 1 |
 | `CutAndClosing_IncludeTheSalesRegisteredThroughTheApi` | El corte y el cierre incluyen las ventas con sus precios aplicados. | 1 |
+| `Export_HasEveryMovementOfThePeriod_WithTheSaleDataAndLocalDates` | El Excel de movimientos incluye todo el periodo y nada de fuera, con fechas locales, filtros usados y folio, precio aplicado e importe de las ventas. | 1 |
 | `List_SearchesFiltersAndOrders` | El historial busca por folio, filtra por usuario y fechas, y ordena por total. | 1 |
 | `List_WithInvalidQuery_Returns400` | Se rechazan un orden inexistente, la página 0, más de 100 elementos por página y un rango de fechas invertido. | 4 |
 | `Detail_ShowsItemsAndTheMovementsTheyGenerated_AndTheMovementLinksBack` | El detalle muestra las partidas y sus movimientos, y el movimiento enlaza a su venta. | 1 |
