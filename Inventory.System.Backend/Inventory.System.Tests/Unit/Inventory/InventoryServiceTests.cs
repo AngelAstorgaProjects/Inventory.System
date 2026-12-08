@@ -1,5 +1,7 @@
 using Inventory.System.Application.Common.Errors;
 using Inventory.System.Application.Common.Models.InventoryModels;
+using Inventory.System.Application.Common.Models.UserModels;
+using Inventory.System.Application.Interfaces.Reports;
 using Inventory.System.Application.Services;
 using Inventory.System.Domain.Entities;
 using Inventory.System.Domain.Enums;
@@ -13,12 +15,17 @@ public sealed class InventoryServiceTests
     private const int UserId = 9;
 
     private readonly FakeInventoryRepository _inventory = new();
+    private readonly FakeUserRepository _users = new()
+    {
+        StoredUser = new UserDetail(UserId, "ana", "Ana", "López", "ana@example.com", UserRole.Administrator, true, default, default)
+    };
     private readonly FakeUnitOfWork _unitOfWork = new();
+    private readonly RowCountReportBuilder _reportBuilder = new();
     private readonly InventoryService _service;
 
     public InventoryServiceTests()
     {
-        _service = new InventoryService(_inventory, _unitOfWork, NullLogger<InventoryService>.Instance);
+        _service = new InventoryService(_inventory, _users, _unitOfWork, _reportBuilder, NullLogger<InventoryService>.Instance);
     }
 
     private static RegisterEntryCommand Entry(params (int ProductId, int Quantity)[] lines) =>
@@ -26,6 +33,47 @@ public sealed class InventoryServiceTests
 
     private static AdjustStockCommand Adjustment(params (int ProductId, int ActualStock)[] lines) =>
         new(lines.Select(line => new AdjustmentLine(line.ProductId, line.ActualStock)).ToList(), "Conteo");
+
+    // --- Report ---
+
+    private sealed class RowCountReportBuilder : IStockMovementReportBuilder
+    {
+        public int? Rows { get; private set; }
+        public string? GeneratedBy { get; private set; }
+
+        public byte[] Build(StockMovementReportFilters filters, string generatedBy, IReadOnlyList<StockMovementReportRow> rows)
+        {
+            Rows = rows.Count;
+            GeneratedBy = generatedBy;
+            return [1];
+        }
+    }
+
+    private static readonly StockMovementReportFilters ReportFilters =
+        new(null, null, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch.AddDays(1), TimeZoneInfo.Utc);
+
+    [Fact]
+    public async Task Export_WithTheMaximumOfRows_BuildsTheFileWithAllOfThem()
+    {
+        _inventory.ReportRows = InventoryService.ReportMaxRows;
+
+        var result = await _service.ExportStockMovementsAsync(ReportFilters, UserId, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(InventoryService.ReportMaxRows, _reportBuilder.Rows);
+        Assert.Equal("Ana López", _reportBuilder.GeneratedBy);
+    }
+
+    [Fact]
+    public async Task Export_WithOneRowOverTheMaximum_ReturnsReportTooLarge_AndBuildsNothing()
+    {
+        _inventory.ReportRows = InventoryService.ReportMaxRows + 1;
+
+        var result = await _service.ExportStockMovementsAsync(ReportFilters, UserId, CancellationToken.None);
+
+        Assert.Equal(InventoryErrors.ReportTooLarge, result.Error);
+        Assert.Null(_reportBuilder.Rows);
+    }
 
     // --- Entry ---
 

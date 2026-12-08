@@ -22,7 +22,7 @@ La estructura de cada capa se construye con el primer módulo que la necesita, n
 | 4 | Inventario | De punta a punta. | Registrar existencias y movimientos que participan en la venta. |
 | 5 | Caja | De punta a punta. | Abrir un turno para registrar ventas. El corte y cierre con ventas reales se verifican después de integrar Ventas. |
 | 6 | Ventas | De punta a punta. | Validar turno y existencias, guardar venta y partidas, y registrar movimientos en una transacción. |
-| 7 | Reportes | De punta a punta. | Consultar los datos persistidos por los módulos que alimentan cada reporte. |
+| 7 | Reportes | Reporte de movimientos en Excel, de punta a punta. Los reportes programados (RF-021) quedan pendientes hasta elegir el hosting. | Consultar los datos persistidos por los módulos que alimentan cada reporte. |
 | 8 | Discrepancias | De punta a punta (RF-025). | Comparar el conteo con las existencias y consultar los movimientos persistidos por Inventario y Ventas. |
 
 El orden puede ajustarse a las dependencias de cada caso de uso o a cambios de prioridad.

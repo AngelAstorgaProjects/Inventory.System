@@ -17,4 +17,7 @@ public interface IInventoryRepository
     Task<StockMovementDetail?> GetStockMovementByIdAsync(Guid id);
 
     Task<PaginationResult<StockMovementListItem>> GetPaginatedStockMovementsAsync(StockMovementPaginationFilters filters, CancellationToken ct);
+
+    // Newest first, at most limit rows
+    Task<IReadOnlyList<StockMovementReportRow>> GetStockMovementsReportAsync(StockMovementReportFilters filters, int limit, CancellationToken ct);
 }

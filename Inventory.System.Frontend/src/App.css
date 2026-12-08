@@ -80,7 +80,6 @@
 .row-actions.ant-btn { color: #475569; }
 .action-save { --action-color: #166348; --action-hover: #12523b; --action-tint: #e8f5ee; }
 .action-scan { --action-color: #0c606c; --action-hover: #084e58; --action-tint: #e4f3f5; }
-.action-export { --action-color: #663ba0; --action-hover: #553087; --action-tint: #f1e9fb; }
 .action-adjust { --action-color: #885000; --action-hover: #704100; --action-tint: #fff1da; }
 .ant-btn.action-tone:not(:disabled):not(.ant-btn-disabled) {
   border-color: var(--action-color);
@@ -183,10 +182,6 @@
 .role-cards h3 { margin-top: 0; font-size: 17px; }
 .role-cards p { font-size: 14px; color: #646b78; line-height: 1.8; margin-bottom: 0; }
 .inline-actions { display: flex; }
-.report-chart { margin-bottom: 24px; }
-.ranking-row { display: grid; grid-template-columns: minmax(160px, 260px) 1fr 30px; gap: 20px; align-items: center; margin-top: 22px; font-size: 14px; }
-.ranking-track { height: 10px; background: #f6f8ff; border-radius: 5px; overflow: hidden; }
-.ranking-track > div { height: 100%; background: #adc2f5; border-radius: inherit; }
 .ant-drawer-content-wrapper { max-width: 100vw; }
 @media (max-width: 1240px) {
   .sidebar { width: 218px; padding-inline: 10px; }
@@ -256,8 +251,6 @@
   .date-field { flex: 1 1 145px; }
   .date-field .ant-input { max-width: none; min-width: 0; }
   .role-cards { grid-template-columns: minmax(0, 1fr); }
-  .ranking-row { grid-template-columns: 1fr 1fr 24px; gap: 12px; font-size: 12px; }
-  .report-chart .panel-heading { align-items: flex-start; flex-direction: column; gap: 4px; }
   .page-footer { flex-direction: column; align-items: flex-start; gap: 8px; font-size: 10px; line-height: 1.6; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }

@@ -42,6 +42,33 @@ public record GetStockMovementsQuery(
     };
 }
 
+// The filters of the list without paging. The period is required, From inclusive and To exclusive.
+// TimeZone is the IANA id of the browser: the API may run in UTC and the file shows local dates.
+public record ExportStockMovementsQuery(
+    [Required] DateTimeOffset? From,
+    [Required] DateTimeOffset? To,
+    [Required, MaxLength(100)] string TimeZone,
+    [MaxLength(100)] string? Search = null,
+    [EnumDataType(typeof(StockMovementType))] StockMovementType? Type = null) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (From >= To)
+        {
+            yield return new ValidationResult("La fecha inicial debe ser anterior a la final.", [nameof(From), nameof(To)]);
+        }
+
+        if (!TimeZoneInfo.TryFindSystemTimeZoneById(TimeZone, out _))
+        {
+            yield return new ValidationResult("La zona horaria no existe.", [nameof(TimeZone)]);
+        }
+    }
+
+    // Npgsql only takes UTC instants
+    public StockMovementReportFilters ToFilters() => new(
+        Search, Type, From!.Value.ToUniversalTime(), To!.Value.ToUniversalTime(), TimeZoneInfo.FindSystemTimeZoneById(TimeZone));
+}
+
 public record EntryLineRequest(
     [property: JsonRequired] int ProductId,
     [property: JsonRequired][Range(StockMovement.QuantityMin, StockMovement.QuantityMax)] int Quantity);

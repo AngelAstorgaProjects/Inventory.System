@@ -2,6 +2,7 @@ using Inventory.System.Application.Common.Errors;
 using Inventory.System.Application.Common.Models.StockCountModels;
 using Inventory.System.Application.Services;
 using Inventory.System.Domain.Enums;
+using Inventory.System.Infrastructure.Services;
 using Inventory.System.Tests.Unit.Fakes;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -20,7 +21,7 @@ public sealed class StockCountServiceTests
     public StockCountServiceTests()
     {
         // The real InventoryService: resolving must reuse its adjustment rules
-        var inventoryService = new InventoryService(_inventory, _unitOfWork, NullLogger<InventoryService>.Instance);
+        var inventoryService = new InventoryService(_inventory, new FakeUserRepository(), _unitOfWork, new ExcelStockMovementReportBuilder(), NullLogger<InventoryService>.Instance);
         _service = new StockCountService(_counts, _cash, _inventory, inventoryService, _unitOfWork, NullLogger<StockCountService>.Instance);
     }
 
