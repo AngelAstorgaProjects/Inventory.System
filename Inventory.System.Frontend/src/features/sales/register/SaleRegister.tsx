@@ -1,15 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Alert, App, Button, InputNumber, Popconfirm, Spin, Tooltip } from "antd";
 import { DeleteOutlined, ShoppingCartOutlined } from "@ant-design/icons";
 import { ApiError } from "../../../shared/api/apiRequest";
 import { errorText, money } from "../../../shared/format";
 import type { ProductListItem } from "../../../shared/types/product.types";
-import type { RegisteredSale } from "../../../shared/types/sale.types";
 import { BarcodeScanButton } from "../../../shared/ui/molecules/BarcodeScanButton";
-import { getOpenCashShift } from "../../cash/cashApi";
+import { useSession } from "../../auth/session/useSession";
 import { ProductPicker } from "../../movements/form/ProductPicker";
-import { getProduct, getProducts } from "../../products/productsApi";
+import { withTimeout } from "../../offline/connection";
+import { offlineDb } from "../../offline/offlineDb";
+import { chargeSale, offlineSaleError, toPendingSale } from "../../offline/offlineSales";
+import { answerTimeoutMs, deviceProducts, findProducts, findShift, isOffline, reloadOffline, reportUnreachable } from "../../offline/offlineStore";
+import { getProduct } from "../../products/productsApi";
 import { registerSale } from "../salesApi";
 import {
   addSaleLine,
@@ -34,20 +37,27 @@ import {
 
 type ShiftState = "loading" | "open" | "none" | { error: string };
 
-// Builds a cash sale in the open shift. Any error keeps the lines, so the sale is not lost.
+// saleNumber is null while the sale is only in this device
+type Charged = { saleNumber: string | null; total: number; amountReceived: number; change: number };
+
+// Builds a cash sale in the open shift, with or without a connection. Any error keeps the lines, so the sale is not lost.
 export function SaleRegister({ onSaved }: { onSaved: () => void }) {
   const { message } = App.useApp();
+  // RequireAuth only renders this with a user
+  const user = useSession().user!;
   const [shift, setShift] = useState<ShiftState>("loading");
   // Kept while the sale is edited: if its answer was lost, sending it again must not charge twice
   const [saleId, setSaleId] = useState(() => crypto.randomUUID());
+  // The server did not answer about this sale, so it may have it already
+  const unanswered = useRef(false);
   const [lines, setLines] = useState<SaleLine[]>([]);
   const [amountReceived, setAmountReceived] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<RegisteredSale | null>(null);
+  const [saved, setSaved] = useState<Charged | null>(null);
 
   useEffect(() => {
-    getOpenCashShift().then(
+    findShift().then(
       (open) => setShift(open ? "open" : "none"),
       (failure) => setShift({ error: errorText(failure) }),
     );
@@ -64,8 +74,7 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
 
   async function scan(code: string) {
     try {
-      const page = await getProducts({ page: 1, pageSize: 10, search: code, isActive: true });
-      const product = page.items.find((item) => item.barcode === code);
+      const product = (await findProducts(code)).find((item) => item.barcode === code);
       if (product) edit(addSaleLine(lines, product));
       else void message.error(saleText.scanNotFound);
     } catch (failure) {
@@ -73,9 +82,30 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
     }
   }
 
+  function startSale() {
+    setSaleId(crypto.randomUUID());
+    unanswered.current = false;
+    setLines([]);
+    setAmountReceived(null);
+  }
+
+  // Checks with what the device has now, not with what the screen loaded
+  async function saveOffline(amount: number) {
+    reportUnreachable();
+    let invalid: string | null;
+    try {
+      const [known, available] = await Promise.all([offlineDb.getShift(), deviceProducts()]);
+      invalid = offlineSaleError(lines, known, available);
+      if (!invalid) await offlineDb.addPending(toPendingSale(saleId, lines, amount, known!, user, new Date()));
+    } catch {
+      invalid = saleText.notSaved;
+    }
+    if (invalid) throw new Error(invalid);
+  }
+
   async function submit() {
     const invalid = saleError(lines, amountReceived);
-    if (invalid) {
+    if (invalid || amountReceived === null) {
       setError(invalid);
       return;
     }
@@ -83,15 +113,28 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
     setSaving(true);
     setError(null);
     try {
-      const sale = await registerSale(toSaleRequest(saleId, lines, amountReceived!));
-      setSaved(sale);
-      setSaleId(crypto.randomUUID());
-      setLines([]);
-      setAmountReceived(null);
-      void message.success(`Venta ${sale.saleNumber} registrada.`);
+      const offline = isOffline();
+      const result = await chargeSale({
+        offline,
+        online: () => withTimeout(registerSale(toSaleRequest(saleId, lines, amountReceived)), answerTimeoutMs),
+        saveOffline: () => {
+          if (!offline) unanswered.current = true;
+          return saveOffline(amountReceived);
+        },
+      });
+      if (result.kind === "registered") {
+        setSaved(result.sale);
+        void message.success(`Venta ${result.sale.saleNumber} registrada.`);
+        // Only a copy for when there is no connection: a failure here does not touch the sale
+        offlineDb.subtractStock(lines).catch(() => undefined);
+      } else {
+        setSaved({ saleNumber: null, total, amountReceived, change: change! });
+        void reloadOffline();
+      }
+      startSale();
       onSaved();
     } catch (failure) {
-      setError(errorText(failure));
+      setError(unanswered.current ? saleText.unconfirmed(errorText(failure)) : errorText(failure));
       // The price or the stock changed since the products were added: show the current ones before confirming again
       if (failure instanceof ApiError && (failure.code === totalChangedCode || failure.code === insufficientStockCode)) {
         await refresh();
@@ -132,7 +175,13 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
         </div>
         <div className="entry-picker">
           {/* No value: after each pick the picker is ready for the next product */}
-          <ProductPicker value={null} onPick={(product) => edit(addSaleLine(lines, product))} placeholder={saleText.pickerPlaceholder} autoFocus />
+          <ProductPicker
+            value={null}
+            search={findProducts}
+            onPick={(product) => edit(addSaleLine(lines, product))}
+            placeholder={saleText.pickerPlaceholder}
+            autoFocus
+          />
           <BarcodeScanButton label="Escanear" onScan={(code) => void scan(code)} />
         </div>
         {saved && (
@@ -140,8 +189,8 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
             className="storage-alert"
             type="success"
             showIcon
-            title={`Venta ${saved.saleNumber} registrada`}
-            description={`Total ${money(saved.total)} · Recibido ${money(saved.amountReceived)} · Cambio a entregar ${money(saved.change)}`}
+            title={saved.saleNumber ? `Venta ${saved.saleNumber} registrada` : "Venta guardada en este dispositivo"}
+            description={`${saved.saleNumber ? "" : "Pendiente de sincronizar · "}Total ${money(saved.total)} · Recibido ${money(saved.amountReceived)} · Cambio a entregar ${money(saved.change)}`}
             closable={{ onClose: () => setSaved(null) }}
           />
         )}
@@ -219,7 +268,7 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
             okButtonProps={{ danger: true }}
             onConfirm={() => {
               edit([]);
-              setSaleId(crypto.randomUUID());
+              startSale();
             }}
           >
             <Button block danger type="text">

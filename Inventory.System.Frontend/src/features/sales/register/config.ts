@@ -25,7 +25,7 @@ const toCents = (amount: number) => Math.round(amount * 100);
 export const lineSubtotal = (line: SaleLine) => (toCents(line.unitPrice) * line.quantity) / 100;
 
 // Same rule as the API (RN-006): total = sum of quantity × price
-export const saleTotal = (lines: SaleLine[]) =>
+export const saleTotal = (lines: Pick<SaleLine, "unitPrice" | "quantity">[]) =>
   lines.reduce((cents, line) => cents + toCents(line.unitPrice) * line.quantity, 0) / 100;
 
 export const unitCount = (lines: SaleLine[]) => lines.reduce((units, line) => units + line.quantity, 0);
@@ -96,5 +96,8 @@ export const saleText = {
   emptyLines: "Agrega productos con el buscador o leyendo su código de barras.",
   overStock: (stock: number) => `Solo hay ${Math.max(stock, 0)} uds. registradas.`,
   refreshed: "Actualizamos precios y existencias. Revisa la venta y confírmala de nuevo.",
+  notSaved: "Este dispositivo no pudo guardar la venta.",
+  unconfirmed: (reason: string) =>
+    `${reason} El servidor no confirmó la venta y puede que ya la tenga. No la cobres de nuevo: reintenta con los mismos productos.`,
   definitive: "Las ventas son definitivas: no se cancelan ni se editan.",
 };

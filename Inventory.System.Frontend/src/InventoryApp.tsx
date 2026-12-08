@@ -28,7 +28,9 @@ import { colors } from "./theme";
 import { LoginPage } from "./features/auth/login/LoginPage";
 import { ProductsPage } from "./features/products/list/ProductsPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
-import { startSync } from "./features/offline/offlineStore";
+import { offlineDb } from "./features/offline/offlineDb";
+import { blocksLogout } from "./features/offline/offlineSales";
+import { startSync, sync } from "./features/offline/offlineStore";
 import { SalesPage } from "./features/sales/SalesPage";
 import { CashPage } from "./features/cash/CashPage";
 import { MovementsPage } from "./features/movements/list/MovementsPage";
@@ -63,7 +65,7 @@ function Workspace() {
   // RequireAuth only renders this with a user.
   const user = session.user!;
   const isAdmin = useIsAdmin();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const location = useLocation();
   const route = location.pathname.slice(1);
   const go = useNavigate();
@@ -73,6 +75,21 @@ function Workspace() {
     void go(`/${key}`);
     setNavigationOpen(false);
     window.scrollTo({ top: 0 });
+  }
+  async function signOut() {
+    if (blocksLogout(await offlineDb.getPending().catch(() => []), user.id)) {
+      modal.confirm({
+        title: "Tienes ventas sin sincronizar",
+        content: "Solo tú o un administrador pueden enviarlas desde este dispositivo. Sincronízalas antes de cerrar sesión.",
+        okText: "Sincronizar ahora",
+        cancelText: "Volver",
+        onOk: () => sync(user),
+      });
+      return;
+    }
+    // Before logout: removing the subscription needs the session
+    await disablePushNotifications();
+    await logout();
   }
   // Only hides the modules; the API answers 403 to a clerk
   const adminOnly = ["inicio", "usuarios", "movimientos", "discrepancias", "reportes"];
@@ -159,10 +176,7 @@ function Workspace() {
                   key: "logout",
                   label: "Cerrar sesión",
                   onClick: () => {
-                    // Before logout: removing the subscription needs the session
-                    disablePushNotifications()
-                      .then(logout)
-                      .catch((error: Error) => void message.error(error.message));
+                    signOut().catch((error: Error) => void message.error(error.message));
                   },
                 },
               ],

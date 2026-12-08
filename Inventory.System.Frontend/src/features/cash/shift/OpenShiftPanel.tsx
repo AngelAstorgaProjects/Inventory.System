@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router";
 import { Alert, Button, Descriptions, Spin } from "antd";
 import { useSession } from "../../auth/session/useSession";
 import { dateTime, errorText, money } from "../../../shared/format";
 import type { CashShift } from "../../../shared/types/cash.types";
 import { UserRole } from "../../../shared/types/user.types";
+import { blocksClosing } from "../../offline/offlineSales";
+import { rememberShift, useOffline } from "../../offline/offlineStore";
+import { SyncButton } from "../../offline/PendingSales";
 import { getOpenCashShift } from "../cashApi";
 import { CloseShiftFormModal } from "../form/CloseShiftFormModal";
 import { OpenShiftFormModal } from "../form/OpenShiftFormModal";
@@ -18,12 +22,17 @@ export function OpenShiftPanel() {
 
   const load = useCallback(() => {
     getOpenCashShift().then(
-      (shift) => setLoaded({ shift }),
+      (shift) => {
+        setLoaded({ shift });
+        void rememberShift(shift);
+      },
       (failure) => setLoaded({ error: errorText(failure) }),
     );
   }, []);
 
-  useEffect(load, [load]);
+  const { pending, offline } = useOffline();
+  // Again after each sale is sent, because it changes the totals of the shift, and when the connection comes back
+  useEffect(load, [load, pending.length, offline]);
 
   function saved() {
     setForm(null);
@@ -32,6 +41,7 @@ export function OpenShiftPanel() {
 
   const shift = loaded && "shift" in loaded ? loaded.shift : null;
   // Only hides the button; the API answers 403 cash.not_shift_owner
+  const pendingSales = !!shift && blocksClosing(pending, shift.id);
   const canClose = !!shift && (user.role === UserRole.Administrator || shift.openedByUserId === user.id);
 
   return (
@@ -61,6 +71,15 @@ export function OpenShiftPanel() {
       {shift && !canClose && (
         <Alert type="info" showIcon title="Solo quien abrió el turno o un administrador puede cerrarlo." />
       )}
+      {pendingSales && (
+        <Alert
+          type="warning"
+          showIcon
+          title="Este dispositivo tiene ventas de este turno sin sincronizar"
+          description={<>Envíalas antes de cerrar, o el efectivo no cuadrará. <Link to="/ventas">Ver pendientes</Link></>}
+          action={<SyncButton />}
+        />
+      )}
       <div className="form-footer modal-actions">
         {loaded && "shift" in loaded && !shift && (
           <Button type="primary" onClick={() => setForm("open")}>
@@ -68,7 +87,7 @@ export function OpenShiftPanel() {
           </Button>
         )}
         {canClose && (
-          <Button type="primary" className="action-tone action-adjust" onClick={() => setForm("close")}>
+          <Button type="primary" className="action-tone action-adjust" disabled={pendingSales} onClick={() => setForm("close")}>
             Cerrar turno
           </Button>
         )}

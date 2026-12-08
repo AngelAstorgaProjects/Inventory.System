@@ -13,6 +13,8 @@ type ProductPickerProps = {
   initialProduct?: ProductListItem;
   placeholder?: string;
   autoFocus?: boolean;
+  // Where to look for the products; must not change between renders
+  search?: (text: string, signal: AbortSignal) => Promise<ProductListItem[]>;
 };
 
 type Search = {
@@ -20,6 +22,9 @@ type Search = {
   products: ProductListItem[];
   error: string | null;
 };
+
+const searchApi = async (text: string, signal: AbortSignal) =>
+  (await getProducts({ page: 1, pageSize: 10, search: text, isActive: true }, signal)).items;
 
 // Searches active products in the API as the user types; inactive products cannot get stock changes.
 export function ProductPicker({
@@ -29,6 +34,7 @@ export function ProductPicker({
   initialProduct,
   placeholder,
   autoFocus,
+  search: searchIn = searchApi,
 }: ProductPickerProps) {
   const [text, setText] = useState("");
   const [search, setSearch] = useState<Search>();
@@ -40,12 +46,12 @@ export function ProductPicker({
   useEffect(() => {
     // Aborting keeps a slow answer from replacing a newer one
     const controller = new AbortController();
-    getProducts({ page: 1, pageSize: 10, search: query, isActive: true }, controller.signal).then(
-      (page) => setSearch({ text: query, products: page.items, error: null }),
+    searchIn(query, controller.signal).then(
+      (products) => !controller.signal.aborted && setSearch({ text: query, products, error: null }),
       (failure) => !controller.signal.aborted && setSearch({ text: query, products: [], error: errorText(failure) }),
     );
     return () => controller.abort();
-  }, [query]);
+  }, [query, searchIn]);
 
   const loading = search?.text !== text;
   const products = search?.products ?? [];
