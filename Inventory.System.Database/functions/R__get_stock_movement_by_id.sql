@@ -2,7 +2,10 @@
 -- Author: AngelAstorga08
 -- Created at: 2026-12-04T16:51:01Z
 
-CREATE OR REPLACE FUNCTION get_stock_movement_by_id(
+-- A previous version also returned stock_count_id; CREATE OR REPLACE cannot change the return type
+DROP FUNCTION IF EXISTS get_stock_movement_by_id(UUID);
+
+CREATE FUNCTION get_stock_movement_by_id(
     p_stock_movement_id UUID
 )
 RETURNS TABLE

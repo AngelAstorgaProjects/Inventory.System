@@ -39,6 +39,7 @@ Límites iniciales por minuto, definidos el 2026-12-03 y sujetos a ajuste con m�
 | Renovación, por IP | 10 |
 | Renovación, por refresh token | 5 |
 | Usuario autenticado | 300 |
+| Ejecución de reportes programados, por IP ([ADR-027](ADR-027-reportes-programados-con-github-actions-y-brevo.md)) | 10 |
 
 Los contadores están en memoria de la instancia. Como la ventana deslizante no calcula cuánto esperar, `Retry-After` envía la ventana completa.
 

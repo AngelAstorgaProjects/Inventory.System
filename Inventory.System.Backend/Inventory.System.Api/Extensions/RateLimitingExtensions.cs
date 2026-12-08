@@ -17,6 +17,7 @@ public static class RateLimitingExtensions
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.AddPolicy("login", context => SlidingWindow(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", permitLimit: 5));
             options.AddPolicy("refresh", context => SlidingWindow(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", permitLimit: 10));
+            options.AddPolicy("report-run", context => SlidingWindow(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", permitLimit: 10));
 
             options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
             {

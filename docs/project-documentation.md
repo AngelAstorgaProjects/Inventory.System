@@ -55,8 +55,11 @@ El sistema contemplará:
 - Gestión de usuarios con diferentes niveles de acceso.
 - Identificación del usuario responsable de las operaciones
   realizadas.
-- Consulta de información que permita detectar discrepancias entre
-  ventas e inventario.
+- Registro de conteos físicos para detectar discrepancias entre las
+  existencias reales y las registradas, y consulta de los movimientos de
+  los productos que no coincidan.
+- Resumen de ventas, existencias bajas y estado de la caja en la pantalla
+  de inicio.
 - Generación manual y programada de reportes básicos de ventas e
   inventario.
 - Consulta de cortes de caja con el resumen del dinero total vendido y
@@ -377,8 +380,8 @@ Usuario autorizado.
 **Descripción:**
 
 El sistema deberá permitir que el administrador ajuste las existencias
-registradas de un producto cuando exista una diferencia entre la
-cantidad registrada y la cantidad real.
+registradas de uno o varios productos cuando exista una diferencia entre
+la cantidad registrada y la cantidad real.
 
 **Actor:**
 
@@ -386,9 +389,14 @@ Usuario administrador.
 
 **Criterios de aceptación:**
 
-- El producto deberá existir y encontrarse activo.
-- El administrador deberá indicar la cantidad real de existencias.
-- El administrador deberá proporcionar el motivo del ajuste.
+- Cada producto deberá existir, encontrarse activo y aparecer una sola vez
+  en el ajuste.
+- El administrador deberá indicar la cantidad real de existencias de cada
+  producto.
+- El administrador deberá proporcionar el motivo del ajuste, que se aplica a
+  todos sus productos.
+- El sistema deberá guardar un movimiento por producto. Si uno no puede
+  ajustarse, no se guardará ninguno.
 - El sistema deberá calcular la diferencia entre las existencias
   registradas y las existencias indicadas.
 - El sistema deberá registrar las existencias anteriores y posteriores
@@ -566,8 +574,8 @@ Usuario administrador.
 
 **Descripción:**
 
-El sistema deberá permitir que el administrador genere reportes de
-ventas e inventario.
+El sistema deberá permitir que el administrador genere un reporte de
+movimientos de inventario en Excel, que incluye las ventas.
 
 **Actor:**
 
@@ -575,13 +583,17 @@ Usuario administrador.
 
 **Criterios de aceptación:**
 
-- El administrador deberá poder seleccionar el tipo de reporte.
-- El administrador deberá poder definir los parámetros disponibles
-  para el reporte.
-- El reporte deberá generarse utilizando la información registrada en
-  el sistema.
-- El sistema deberá identificar el periodo o filtros utilizados para
-  generar el reporte.
+- El administrador deberá elegir un periodo y podrá filtrar por tipo de
+  movimiento y por producto.
+- El reporte deberá incluir todos los movimientos que cumplan los filtros,
+  con fecha, producto, código de barras, tipo, cantidad, existencias
+  anteriores y posteriores, motivo y usuario responsable.
+- Los movimientos de venta deberán incluir además el folio, el precio
+  aplicado y el importe.
+- El reporte deberá indicar el periodo, los filtros utilizados y el usuario
+  que lo generó.
+- Un reporte admite hasta 50,000 movimientos. Si el periodo tiene más, el
+  sistema deberá pedir uno más corto y no generará un archivo incompleto.
 
 ---
 
@@ -598,15 +610,25 @@ Usuario administrador.
 
 **Criterios de aceptación:**
 
-- El administrador deberá poder seleccionar el tipo de reporte.
-- El administrador deberá poder establecer la periodicidad de
-  generación.
-- El sistema deberá generar el reporte automáticamente según la
-  programación establecida.
+- El único tipo de reporte disponible es el de movimientos de inventario,
+  sin filtros.
+- El administrador deberá poder elegir una frecuencia diaria, semanal o
+  mensual. Solo podrá existir una programación por frecuencia.
+- El sistema deberá generar el reporte según la programación y enviarlo
+  por correo, en Excel, a todos los administradores activos.
+- Cada reporte deberá cubrir periodos completos: el día, la semana de
+  lunes a domingo o el mes anterior. Si se omitieron ejecuciones, deberá
+  incluir todo lo pendiente.
 - El administrador deberá poder consultar las programaciones
   existentes.
 - El administrador deberá poder modificar o desactivar una
   programación.
+- Si una ejecución falla, el sistema deberá reintentarla; si vuelve a
+  fallar, deberá guardar el fallo en la base de datos.
+
+**Estado:** implementado; falta configurar Brevo y los secretos, y
+comprobar un envío real. GitHub Actions inicia las ejecuciones
+([ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md)).
 
 ---
 
@@ -691,6 +713,87 @@ Usuario autorizado para abrir caja.
   el usuario responsable y la fecha y hora, y dejar el turno abierto.
 - Si no hay un turno abierto para la venta, el sistema deberá bloquear
   su registro e indicar que se requiere abrir un turno de caja.
+
+---
+
+### RF-025 --- Registrar conteo físico y consultar discrepancias
+
+**Descripción:**
+
+El sistema deberá permitir que el administrador registre las existencias
+físicas de los productos, las compare con las registradas en el sistema y
+consulte los movimientos de los productos que no coincidan.
+
+**Actor:**
+
+Usuario administrador.
+
+**Criterios de aceptación:**
+
+- No deberá haber ningún turno de caja abierto. El sistema deberá
+  comprobarlo al iniciar el conteo y al guardarlo, y rechazarlo con un
+  mensaje que indique que primero se debe cerrar la caja.
+- El administrador deberá poder capturar la cantidad física de uno o
+  varios productos activos en un mismo conteo.
+- La cantidad física deberá ser un número entero igual o mayor que cero.
+  Un campo vacío no equivale a cero: ese producto no forma parte del
+  conteo.
+- Un producto no podrá repetirse en el mismo conteo.
+- Al guardar, el sistema deberá conservar el usuario responsable, la fecha
+  y hora y, por cada producto contado, la cantidad física y las
+  existencias registradas en ese momento.
+- El sistema deberá calcular la diferencia como la cantidad física menos
+  las existencias registradas al guardar el conteo. Los movimientos
+  posteriores no deberán cambiarla.
+- El sistema deberá mostrar los productos que no coincidan con su cantidad
+  física, existencias registradas y diferencia. Si todos coinciden, deberá
+  informarlo.
+- El administrador deberá poder consultar todos los movimientos de cada
+  producto que no coincida, del más reciente al más antiguo.
+- Cada diferencia deberá quedar pendiente hasta que el administrador la
+  resuelva, ya sea con un ajuste de existencias (RF-013) o sin ajuste,
+  indicando el motivo.
+- El sistema deberá conservar el usuario, la fecha y hora y el motivo de la
+  resolución y, cuando exista, el ajuste relacionado.
+- El administrador deberá poder resolver varias diferencias del mismo
+  conteo a la vez, con el mismo motivo. Si una no se puede resolver, no se
+  resuelve ninguna.
+- El administrador deberá poder consultar los conteos anteriores y
+  filtrarlos por periodo, producto contado y si tienen diferencias
+  pendientes.
+- Guardar un conteo no deberá modificar las existencias. Un conteo guardado
+  no podrá editarse ni eliminarse.
+
+---
+
+### RF-026 --- Consultar el resumen del negocio
+
+**Descripción:**
+
+El sistema deberá mostrar al administrador, en la pantalla de inicio, un
+resumen de las ventas recientes, los productos con existencias bajas y el
+estado de la caja.
+
+**Actor:**
+
+Usuario administrador.
+
+**Criterios de aceptación:**
+
+- El sistema deberá mostrar el importe y el número de ventas de hoy, y el
+  importe vendido ayer.
+- El sistema deberá mostrar el importe vendido en cada uno de los últimos
+  7 días, incluido hoy, y su total. Un día sin ventas deberá aparecer con
+  $0.00.
+- Cada día deberá comenzar y terminar según la hora local del usuario.
+- El sistema deberá mostrar cuántos productos hay en el catálogo, cuántos
+  están activos y cuántos activos tienen 5 unidades o menos.
+- El sistema deberá listar hasta 8 productos con existencias bajas, primero
+  los que tengan menos, e indicar cuántos más hay. La lista es solo
+  informativa.
+- El sistema deberá mostrar si hay un turno de caja abierto, quién lo abrió
+  y cuándo.
+- Un encargado no deberá tener acceso al resumen.
 
 ---
 
@@ -894,6 +997,12 @@ Cada venta debe pertenecer a un turno abierto al momento de confirmarla.
 El monto inicial se captura en la apertura, es obligatorio y puede ser
 de $0.00. El cierre usa ese monto sin volver a capturarlo.
 
+Cualquier usuario autorizado para vender puede registrar ventas en el
+turno abierto, aunque lo haya abierto otra persona: la tienda tiene una
+sola caja y los usuarios se cubren entre sí. Cada venta conserva al
+usuario que la registró. Solo quien abrió el turno o un administrador
+puede cerrarlo.
+
 `Efectivo esperado = monto inicial + total de ventas en efectivo del turno`
 
 `Diferencia = efectivo contado − efectivo esperado`
@@ -1029,9 +1138,9 @@ Corregir las existencias registradas cuando exista una diferencia con las existe
 
 **Flujo principal:**
 
-1. El administrador selecciona el producto que desea ajustar.
-2. El sistema muestra las existencias actualmente registradas.
-3. El administrador indica la cantidad real encontrada.
+1. El administrador selecciona uno o varios productos que desea ajustar.
+2. El sistema muestra las existencias actualmente registradas de cada uno.
+3. El administrador indica la cantidad real encontrada de cada producto.
 4. El administrador proporciona el motivo del ajuste.
 5. El administrador confirma el ajuste.
 6. El sistema valida los datos proporcionados.
@@ -1166,19 +1275,17 @@ Configurar la generación automática y periódica de un reporte.
 **Flujo principal:**
 
 1. El administrador inicia la creación de una programación de reporte.
-2. El administrador selecciona el tipo de reporte.
-3. El administrador establece los parámetros disponibles.
-4. El administrador establece la periodicidad de generación.
-5. El administrador confirma la programación.
-6. El sistema valida la configuración proporcionada.
-7. El sistema registra la programación.
-8. Al cumplirse la periodicidad establecida, el sistema genera automáticamente el reporte correspondiente.
+2. El administrador elige la frecuencia: diaria, semanal o mensual.
+3. El administrador confirma la programación.
+4. El sistema valida la configuración proporcionada.
+5. El sistema registra la programación.
+6. Al cumplirse la frecuencia, el sistema genera el reporte de movimientos y lo envía por correo a los administradores activos.
 
 **Flujos alternativos:**
 
 **A1 — Configuración inválida**
 
-1. En el paso 6, el sistema detecta que la configuración no es válida o está incompleta.
+1. En el paso 4, el sistema detecta que la configuración no es válida, está incompleta o usa una frecuencia ya programada.
 2. El sistema informa los datos que deben corregirse.
 3. La programación no se registra hasta que la información sea válida.
 
@@ -1268,6 +1375,47 @@ caja quedó cuadrada, con faltante o con sobrante.
 
 Si el campo está vacío, contiene un valor no numérico o el monto es
 negativo, el sistema solicita corregirlo y no abre el turno.
+
+---
+
+### CU-008 — Registrar conteo físico y resolver diferencias
+
+**Actor:** Usuario administrador.
+
+**Requisitos relacionados:** RF-013 y RF-025.
+
+**Precondición:** No hay ningún turno de caja abierto.
+
+**Flujo principal:**
+
+1. El administrador selecciona **Nuevo conteo** en Discrepancias.
+2. El sistema comprueba que la caja esté cerrada y muestra todos los
+   productos activos con sus existencias registradas.
+3. El administrador captura la cantidad real de cada producto que cuenta o
+   marca **Cuadra** si coincide con la registrada. Puede buscar o escanear
+   un producto, y los que deje vacíos no forman parte del conteo.
+4. El sistema señala cada diferencia y permite consultar los movimientos
+   de ese producto sin perder lo capturado.
+5. El administrador selecciona **Terminar conteo** y confirma.
+6. El sistema vuelve a comprobar que la caja esté cerrada, compara las
+   cantidades con las existencias de ese momento, guarda el conteo y, si
+   hay diferencias, muestra el formulario para resolverlas. El
+   administrador puede cerrarlo y resolverlas después desde el detalle.
+7. El administrador resuelve una o varias diferencias con un ajuste de
+   existencias o sin ajuste, e indica el motivo.
+
+El avance se guarda en el navegador hasta terminar el conteo, así que solo
+se puede continuar en el mismo dispositivo y con el mismo usuario.
+
+**Flujo alternativo — Caja abierta:**
+
+Si hay un turno abierto al iniciar o al terminar, el sistema pide cerrar la
+caja y no guarda el conteo. Lo capturado se conserva en el navegador.
+
+**Flujo alternativo — Diferencia ya resuelta:**
+
+Si otro administrador ya resolvió la diferencia, el sistema lo informa y no
+registra otro ajuste.
 
 ---
 
@@ -1569,10 +1717,12 @@ classDiagram
 | `products`         | Almacena los productos registrados, su precio actual, existencias y estado.                                                                               |
 | `sales`            | Almacena las ventas realizadas. El diseño incluye `cash_shift_id` para identificar el turno de cada venta, además del folio, método de pago, total, importe recibido, cambio, fecha y usuario responsable. |
 | `sale_items`       | Almacena las líneas de cada venta con un identificador UUID, el producto, la cantidad y el precio unitario aplicado en el campo `price`. |
-| `stock_movements`  | Almacena el historial de cambios en las existencias de los productos, incluyendo entradas, salidas por venta y ajustes de inventario.                     |
+| `stock_movements`  | Almacena el historial de cambios en las existencias de los productos, incluyendo entradas, salidas por venta, ajustes de inventario y resoluciones de conteos.                     |
 | `cash_shifts`      | Almacena el monto inicial, el usuario responsable y la fecha y hora de apertura. |
 | `cash_closings`    | Almacena el turno cerrado, efectivo contado, usuario responsable y fecha del cierre. El efectivo esperado y la diferencia se derivan. |
-| `report_schedules` | Almacena la configuración de reportes automáticos: tipo, periodicidad, zona horaria, parámetros, usuario responsable y estado activo.                  |
+| `stock_counts`     | Almacena los conteos físicos de inventario, con su usuario responsable y fecha. |
+| `stock_count_items` | Almacena cada producto contado, las existencias registradas al guardar, la cantidad física y la resolución de la diferencia. El estado y la diferencia se derivan. |
+| `report_schedules` | Almacena la configuración de reportes automáticos: tipo, periodicidad, zona horaria, parámetros, usuario responsable, estado activo, próxima ejecución y último fallo.                  |
 
 ### 8.2 Diagrama ER
 
@@ -1676,6 +1826,24 @@ erDiagram
         timestamptz closed_at
     }
 
+    STOCK_COUNTS {
+        uuid id PK
+        int user_id FK
+        timestamptz created_at
+    }
+
+    STOCK_COUNT_ITEMS {
+        uuid id PK
+        uuid stock_count_id FK
+        int product_id FK
+        int expected_stock
+        int counted_stock
+        timestamptz resolved_at
+        int resolved_by FK
+        varchar resolution_reason
+        uuid stock_movement_id FK, UK
+    }
+
     REPORT_SCHEDULES {
         uuid id PK
         int user_id FK
@@ -1684,6 +1852,9 @@ erDiagram
         varchar time_zone
         jsonb parameters
         boolean is_active
+        timestamptz next_run_at
+        timestamptz last_failed_at
+        varchar last_error
         timestamptz created_at
         timestamptz updated_at
     }
@@ -1694,14 +1865,19 @@ erDiagram
     USERS ||--o{ CASH_SHIFTS : abre
     USERS ||--o{ CASH_CLOSINGS : realiza
     USERS ||--o{ REPORT_SCHEDULES : configura
+    USERS ||--o{ STOCK_COUNTS : realiza
+    USERS o|--o{ STOCK_COUNT_ITEMS : resuelve
 
     PRODUCTS ||--o{ SALE_ITEMS : aparece_en
     PRODUCTS ||--o{ STOCK_MOVEMENTS : tiene
+    PRODUCTS ||--o{ STOCK_COUNT_ITEMS : se_cuenta_en
 
     SALES ||--|{ SALE_ITEMS : contiene
     SALES o|--|{ STOCK_MOVEMENTS : genera
     CASH_SHIFTS ||..o{ SALES : agrupa
     CASH_SHIFTS ||--o| CASH_CLOSINGS : registra
+    STOCK_COUNTS ||--|{ STOCK_COUNT_ITEMS : contiene
+    STOCK_MOVEMENTS o|--o| STOCK_COUNT_ITEMS : resuelve
 ```
 
 ### 8.3 Consideraciones
@@ -1717,6 +1893,19 @@ La columna es UUID y obligatoria.
 Al confirmar una venta, el sistema valida que su turno siga abierto. El corte
 y el cierre consultan las ventas por `cash_shift_id`; para calcular el efectivo
 esperado, suman las ventas en efectivo de ese turno al monto inicial.
+
+#### Conteos físicos
+
+Cada producto aparece una sola vez por conteo. El estado de cada partida de
+`stock_count_items` no se almacena, se deriva:
+
+- **Coincide:** `counted_stock` es igual a `expected_stock`.
+- **Pendiente:** son distintos y `resolved_at` es nulo.
+- **Resuelta:** `resolved_at` tiene valor.
+
+`resolved_at`, `resolved_by` y `resolution_reason` se guardan juntos y solo en
+partidas con diferencia. `stock_movement_id` identifica el ajuste y es nulo
+cuando la diferencia se resolvió sin ajustar existencias.
 
 #### Sesiones de usuario
 
@@ -1740,16 +1929,23 @@ la expiración, sin consultar la revocación de sesión para invalidarlo antes.
 #### Configuración de reportes automáticos
 
 Cada registro de `report_schedules` representará una programación de RF-021.
-`report_type` identificará el tipo de reporte y `parameters` contendrá sus
-filtros y opciones. La periodicidad se expresará mediante `cron_expression`,
-interpretada en la zona horaria IANA indicada en `time_zone`. El sistema validará
-el tipo de reporte, sus parámetros, la expresión y la zona horaria antes de
-guardar la configuración.
+`report_type` identificará el tipo de reporte; por ahora solo existe
+`StockMovements`, y `parameters` queda vacío porque no tiene filtros. La
+frecuencia se guardará en `cron_expression` como una de tres expresiones:
+`0 0 * * *` (diaria), `0 0 * * 1` (semanal) o `0 0 1 * *` (mensual),
+interpretadas en la zona horaria IANA indicada en `time_zone`. No podrá haber dos
+programaciones con el mismo tipo y la misma expresión. El sistema validará la
+frecuencia y la zona horaria antes de guardar la configuración.
 
 `user_id` identificará al usuario responsable de la configuración. Solo las
 programaciones con `is_active = true` podrán ejecutarse automáticamente.
-Esta tabla guardará la configuración; no representa el historial de ejecuciones
-ni el contenido de los reportes generados.
+`next_run_at` indicará cuándo toca la próxima ejecución. `last_failed_at` y
+`last_error` guardarán el fallo de la última ejecución y quedarán vacíos si
+terminó bien. Los reportes se enviarán a todos los administradores activos, así
+que la tabla no guarda destinatarios.
+
+Esta tabla no representa el historial de ejecuciones ni el contenido de los
+reportes generados.
 
 #### Códigos numéricos
 
@@ -1762,7 +1958,7 @@ que actualice la restricción.
 | --- | --- | --- |
 | `users.role` | `0` Administrador, `1` Encargado | `ck_users_role_valid` |
 | `sales.payment_method` | `0` Efectivo | `ck_sales_payment_method_valid` |
-| `stock_movements.movement_type` | `0` Entrada, `1` Ajuste, `2` Venta | `ck_stock_movements_movement_type_valid` |
+| `stock_movements.movement_type` | `0` Entrada, `1` Ajuste, `2` Venta, `3` Resolución (ajuste que resuelve una diferencia de un conteo) | `ck_stock_movements_movement_type_valid` |
 
 #### Marcas de tiempo y estado
 
@@ -1810,6 +2006,7 @@ restricciones `UNIQUE`, el esquema define índices para las consultas previstas:
 | `ix_sales_created_at` | `sales.created_at` | Historial y reportes de ventas por periodo. |
 | `ix_sale_items_sale_id` | `sale_items.sale_id` | Detalle de venta: partidas de la venta. |
 | `ix_stock_movements_product_id` | `stock_movements.product_id` | Historial de movimientos de un producto. |
+| `ix_stock_movements_created_at` | `stock_movements.created_at` | Historial y reporte de movimientos por periodo. |
 
 Las demás claves foráneas no tienen índice. Se agregarán índices nuevos cuando
 una consulta o filtro del sistema lo requiera.
@@ -1880,9 +2077,7 @@ Las decisiones que requieran justificar alternativas y consecuencias se document
 
 ### 9.5 Diagrama de arquitectura
 
-Los diagramas C4 representan la arquitectura propuesta. El prototipo del
-frontend guarda los datos en `localStorage` y la integración con la API y
-PostgreSQL está pendiente. Cada vista cuenta con una leyenda en
+Los diagramas C4 representan la arquitectura propuesta. Cada vista cuenta con una leyenda en
 [`docs/architecture/`](architecture/).
 
 #### Contexto del sistema
@@ -1968,6 +2163,7 @@ Se combinarán políticas por tipo de endpoint:
 - **Endpoints públicos de autenticación (inicio de sesión):** ventana deslizante particionada por IP para limitar intentos de forma continua y evitar ráfagas en el borde entre ventanas fijas. Cuando exista una identidad de cuenta normalizada, se podrá añadir un límite complementario por cuenta, cuidando no permitir que terceros bloqueen cuentas fácilmente.
 - **Renovación de tokens:** política propia y estricta, también con ventana deslizante por IP y por el refresh token presentado. La renovación no se agrupa con el límite general porque usa una credencial de larga duración y puede emitir nuevos tokens.
 - **Endpoints protegidos de uso general:** ventana deslizante con un límite amplio por usuario autenticado, como control contra automatización, bucles de reintento o abuso de una cuenta.
+- **Ejecución de reportes programados:** ventana deslizante por IP, porque el endpoint usa una clave en lugar de una sesión ([ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md)).
 
 Se usará ventana deslizante en todas las categorías de endpoints, con límites y particiones distintos según el riesgo: más estrictos para login y renovación, y amplios para endpoints protegidos generales. Los límites concretos se determinarán según el volumen legítimo esperado y se ajustarán con métricas. Las respuestas rechazadas usarán `429 Too Many Requests` y `Retry-After` cuando el algoritmo permita calcularlo. Si la API se despliega detrás de un proxy, solo se confiará en la IP indicada por encabezados reenviados cuando la solicitud provenga de un proxy configurado como confiable. Hasta entonces, se usará la IP de la conexión directa.
 
@@ -2016,6 +2212,12 @@ Las medidas descritas en esta sección son el diseño acordado; varias aún requ
   el movimiento correspondiente como una sola operación.
 - **Ajustar existencias:** comprobar que el stock no haya cambiado,
   actualizarlo y guardar el movimiento del ajuste como una sola operación.
+- **Registrar un conteo físico:** bloquear la apertura de turnos, validar que
+  no haya uno abierto, leer las existencias con los productos bloqueados y
+  guardar el conteo con sus partidas como una sola operación.
+- **Resolver diferencias de un conteo:** bloquear el conteo, validar que las
+  diferencias sigan pendientes, ajustar las existencias que correspondan y
+  guardar la resolución como una sola operación.
 - **Registrar un cierre de caja:** validar que el turno siga abierto,
   calcular los importes con su monto inicial y sus ventas en efectivo, y
   registrar el cierre como una sola operación.
@@ -2095,8 +2297,8 @@ Pruebas funcionales manuales de los casos de uso CU-001 a CU-007. No sustituyen 
 | CP-011 | CU-004 A1 | Con turno abierto, al menos un producto supera sus existencias. | Se informa; no se registra la venta ni hay cambios parciales de inventario. |
 | CP-012 | CU-004 A2 y A3 | Con turno abierto, producto desactivado, cantidad cero o negativa, o importe recibido menor que el total. | Se informa el problema; no se registra la venta ni cambian las existencias. |
 | CP-017 | CU-004 A4 | Venta sin turno abierto, o el turno se cierra antes de confirmarla. | Se bloquea, se indica que se requiere un turno abierto y no cambian las existencias. |
-| CP-013 | CU-005 | Administrador crea una programación con tipo, parámetros y periodicidad válidos. | Queda activa y el reporte se genera al cumplirse la periodicidad. |
-| CP-014 | CU-005 A1 | Configuración inválida o incompleta. | Se indican los datos por corregir y no se registra. |
+| CP-013 | CU-005 | Administrador crea una programación con una frecuencia sin usar. | Queda activa y, al cumplirse la frecuencia, los administradores activos reciben el reporte por correo. |
+| CP-014 | CU-005 A1 | Configuración inválida, incompleta o con una frecuencia ya programada. | Se indican los datos por corregir y no se registra. |
 | CP-015 | CU-005 A2 | Modificar una programación existente con datos válidos. | Se validan y guardan los cambios. |
 | CP-016 | CU-005 A3 | Desactivar una programación existente. | Deja de generar el reporte automáticamente. |
 | CP-018 | CU-006 | Cerrar un turno abierto capturando efectivo igual, menor y mayor que el esperado (un turno por caso). | Muestra caja cuadrada, faltante o sobrante; registra usuario, fecha y hora y cierra el turno. |
@@ -2172,6 +2374,12 @@ Flyway busca archivos en `migrations/` y `functions/` y registra su historial en
 
 El pipeline de frontend y backend queda pendiente de definir.
 
+### Reportes programados
+
+El workflow [Scheduled reports](../.github/workflows/scheduled-reports.yml) llama cada día a las 09:00 UTC a la API, que envía los reportes vencidos. También se puede iniciar a mano con `workflow_dispatch`. Usa la variable `REPORTS_API_URL` y el secreto `REPORTS_RUN_KEY`. El cron solo corre desde la rama por defecto. La configuración completa está en [ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md#configuración).
+
+**Estado:** falta configurar las variables y comprobar una ejecución real.
+
 ---
 
 ## 17. Decisiones arquitectónicas
@@ -2205,6 +2413,8 @@ Las decisiones y su estado se documentan en [docs/adr/](adr/):
 | [ADR-023](adr/ADR-023-turno-de-caja-unico-y-bloqueo-del-turno.md) | Turno de caja único con bloqueo transaccional y bloqueo del turno al cerrar | Accepted |
 | [ADR-024](adr/ADR-024-venta-en-una-transaccion-y-folio-con-secuencia.md) | Venta en una transacción con bloqueo del turno y después de los productos; folio con secuencia | Accepted |
 | [ADR-025](adr/ADR-025-notificaciones-push-de-productos-agotados.md) | Notificaciones push de productos agotados a administradores, con un service worker solo para push | Accepted |
+| [ADR-026](adr/ADR-026-monitoreo-con-opentelemetry-y-grafana.md) | Monitoreo con OpenTelemetry y Grafana: registros, métricas y trazas de la API | Accepted |
+| [ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md) | Reportes programados que inicia GitHub Actions y la API envía por correo con Brevo | Accepted |
 
 ---
 

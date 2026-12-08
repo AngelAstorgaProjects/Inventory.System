@@ -14,10 +14,7 @@ export function PageHeading({
   return (
     <div className="page-heading">
       <div>
-        <Title>
-          {title}
-          <span className="heading-dot">.</span>
-        </Title>
+        <Title>{title}</Title>
         {subtitle && <Subtitle>{subtitle}</Subtitle>}
       </div>
       {extra}

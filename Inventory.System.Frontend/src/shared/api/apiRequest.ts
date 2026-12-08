@@ -34,15 +34,26 @@ async function toApiError(response: Response) {
   return new ApiError(message, response.status, problem.code);
 }
 
-// apiFetch plus error handling: resolves to the JSON body (undefined for 204) or rejects with an ApiError.
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+// apiFetch plus error handling: resolves to a successful response or rejects with an ApiError.
+async function sendRequest(path: string, init: RequestInit) {
   const response = await apiFetch(path, init).catch((error: unknown) => {
     // A cancelled request is not a connection problem: let the caller ignore it.
     if (init.signal?.aborted) throw error;
     throw new ApiError(statusMessages[0], 0);
   });
   if (!response.ok) throw await toApiError(response);
+  return response;
+}
+
+// Resolves to the JSON body (undefined for 204).
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await sendRequest(path, init);
   return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+// Resolves to the content of a file.
+export async function apiDownload(path: string) {
+  return (await sendRequest(path, {})).blob();
 }
 
 export function jsonBody(method: string, body: unknown): RequestInit {

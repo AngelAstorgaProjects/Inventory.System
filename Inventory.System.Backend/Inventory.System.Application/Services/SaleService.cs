@@ -9,11 +9,12 @@ using Inventory.System.Application.Interfaces.Persistence;
 using Inventory.System.Application.Interfaces.Services;
 using Inventory.System.Domain.Entities;
 using Microsoft.Extensions.Logging;
-
+using Inventory.System.Application.Common.Metrics;
 namespace Inventory.System.Application.Services;
 
 public class SaleService : ISaleService
 {
+    
     private readonly ISaleRepository _saleRepository;
     private readonly ICashRepository _cashRepository;
     private readonly IInventoryRepository _inventoryRepository;
@@ -109,6 +110,8 @@ public class SaleService : ISaleService
             result = Result<RegisteredSale>.Success(new RegisteredSale(created.Id, created.SaleNumber, sale.Total, sale.AmountReceived, sale.Change));
         });
 
+        SaleMetrics.Record(result.IsSuccess ? "registered" : result.Error!.Code);
+        
         if (result.IsSuccess)
         {
             _logger.LogInformation("Sale {SaleId} of {LineCount} products registered by user {UserId}",

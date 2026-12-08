@@ -1,4 +1,5 @@
 {
+  "OTEL_EXPORTER_OTLP_ENDPOINT": "",
   "Logging": {
     "LogLevel": {
       "Default": "Information",
@@ -22,5 +23,13 @@
     "Subject": "",
     "PublicKey": "",
     "PrivateKey": ""
+  },
+  "Brevo": {
+    "ApiKey": "",
+    "SenderEmail": "",
+    "SenderName": ""
+  },
+  "Reports": {
+    "RunKey": ""
   }
 }

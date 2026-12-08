@@ -100,7 +100,7 @@ public class InventoryRepository : IInventoryRepository
     {
         var connection = await _dbSession.GetConnectionAsync(ct);
         await using var command = new NpgsqlCommand(
-            "SELECT * FROM get_paginated_stock_movements(@page, @page_size, @search, @movement_type, @from, @to, @order_by, @order_direction)",
+            "SELECT * FROM get_paginated_stock_movements(@page, @page_size, @search, @movement_type, @from, @to, @order_by, @order_direction, @product_id)",
             connection);
         command.Parameters.AddWithValue("page", filters.Page);
         command.Parameters.AddWithValue("page_size", filters.PageSize);
@@ -110,6 +110,7 @@ public class InventoryRepository : IInventoryRepository
         command.Parameters.Add(new NpgsqlParameter<DateTimeOffset?>("to", filters.To));
         command.Parameters.AddWithValue("order_by", (object?)filters.OrderBy?.ToString() ?? DBNull.Value);
         command.Parameters.AddWithValue("order_direction", (filters.OrderDirection ?? ListSortDirection.Ascending).ToString());
+        command.Parameters.Add(new NpgsqlParameter<int?>("product_id", filters.ProductId));
         await using var reader = await command.ExecuteReaderAsync(ct);
 
         var items = new List<StockMovementListItem>();
@@ -118,6 +119,7 @@ public class InventoryRepository : IInventoryRepository
         {
             total = (int)reader.GetInt64(reader.GetOrdinal("total_count"));
             var reason = reader.GetOrdinal("reason");
+            var stockCountId = reader.GetOrdinal("stock_count_id");
             items.Add(new StockMovementListItem(
                 reader.GetGuid(reader.GetOrdinal("id")),
                 reader.GetInt32(reader.GetOrdinal("product_id")),
@@ -128,10 +130,47 @@ public class InventoryRepository : IInventoryRepository
                 reader.GetInt32(reader.GetOrdinal("new_stock")),
                 reader.IsDBNull(reason) ? null : reader.GetString(reason),
                 reader.GetString(reader.GetOrdinal("user_full_name")),
-                reader.GetFieldValue<DateTimeOffset>(reader.GetOrdinal("created_at"))
+                reader.GetFieldValue<DateTimeOffset>(reader.GetOrdinal("created_at")),
+                reader.IsDBNull(stockCountId) ? null : reader.GetGuid(stockCountId)
             ));
         }
 
         return new PaginationResult<StockMovementListItem>(items, filters.Page, filters.PageSize, total);
+    }
+
+    public async Task<IReadOnlyList<StockMovementReportRow>> GetStockMovementsReportAsync(StockMovementReportFilters filters, int limit, CancellationToken ct)
+    {
+        var connection = await _dbSession.GetConnectionAsync(ct);
+        await using var command = new NpgsqlCommand(
+            "SELECT * FROM get_stock_movements_report(@search, @movement_type, @from, @to, @limit)", connection);
+        command.Parameters.AddWithValue("search", (object?)SqlHelper.EscapeLike(filters.Search) ?? DBNull.Value);
+        command.Parameters.AddWithValue("movement_type", (object?)(short?)filters.Type ?? DBNull.Value);
+        command.Parameters.AddWithValue("from", filters.From);
+        command.Parameters.AddWithValue("to", filters.To);
+        command.Parameters.AddWithValue("limit", limit);
+        await using var reader = await command.ExecuteReaderAsync(ct);
+
+        var rows = new List<StockMovementReportRow>();
+        while (await reader.ReadAsync(ct))
+        {
+            var reason = reader.GetOrdinal("reason");
+            var saleNumber = reader.GetOrdinal("sale_number");
+            var unitPrice = reader.GetOrdinal("unit_price");
+            rows.Add(new StockMovementReportRow(
+                reader.GetFieldValue<DateTimeOffset>(reader.GetOrdinal("created_at")),
+                reader.GetString(reader.GetOrdinal("product_name")),
+                reader.GetString(reader.GetOrdinal("barcode")),
+                (StockMovementType)reader.GetInt16(reader.GetOrdinal("movement_type")),
+                reader.GetInt32(reader.GetOrdinal("quantity")),
+                reader.GetInt32(reader.GetOrdinal("previous_stock")),
+                reader.GetInt32(reader.GetOrdinal("new_stock")),
+                reader.IsDBNull(reason) ? null : reader.GetString(reason),
+                reader.GetString(reader.GetOrdinal("user_full_name")),
+                reader.IsDBNull(saleNumber) ? null : reader.GetString(saleNumber),
+                reader.IsDBNull(unitPrice) ? null : reader.GetDecimal(unitPrice)
+            ));
+        }
+
+        return rows;
     }
 }

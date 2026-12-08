@@ -7,7 +7,7 @@ public class Sale
     // Same limit as DECIMAL(10, 2) in sales
     public const decimal AmountMax = CashShift.AmountMax;
     // Each item locks a product row until the sale is saved, as the lines of an entry
-    public const int MaxItems = StockMovement.EntryMaxLines;
+    public const int MaxItems = StockMovement.MaxLines;
 
     public int UserId { get; }
     public Guid CashShiftId { get; }

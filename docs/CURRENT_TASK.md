@@ -1,96 +1,93 @@
-# Implementar ventas de punta a punta
+# Reportes programados de movimientos
+
+**Estado:** código y pruebas automatizadas listos el 2026-12-08. Falta:
+
+- Comprobar la pantalla en escritorio y celular, y que un encargado no la vea.
+- Probar el script del workflow con la API local.
+- Configurar los servicios y comprobar un correo real ([pasos del dueño](#lo-que-debe-hacer-el-dueño-del-repositorio)).
 
 ## Objetivo y alcance
 
-Implementar las ventas de punta a punta ([RF-017](project-documentation.md#rf-017-----registrar-venta), [RF-018](project-documentation.md#rf-018-----consultar-historial-de-ventas), [RF-019](project-documentation.md#rf-019-----consultar-detalle-de-venta), [RN-004](project-documentation.md#rn-004-----disponibilidad-para-venta) a [RN-008](project-documentation.md#rn-008-----turno-de-caja-obligatorio-para-vender), [RNF-004](project-documentation.md#rnf-004-----atomicidad-de-operaciones-críticas) y [RNF-005](project-documentation.md#rnf-005-----consistencia-ante-concurrencia)): registrar una venta en efectivo en el turno abierto, descontar existencias con sus movimientos, y consultar el historial y el detalle de ventas. Incluye funciones de PostgreSQL, API y pantalla conectada a la API, con pruebas unitarias y de integración.
-
-Es el paso 6 del [plan de implementación](IMPLEMENTATION_PLAN.md). Cierra lo que Inventario y Caja dejaron pendiente: los movimientos de tipo venta (`2`), el enlace del movimiento a su venta, y el corte y el cierre de caja verificados con ventas reales.
-
-Se siguen **estrictamente** los patrones que dejaron productos, usuarios, inventario y caja, tanto en el código como en los ADR. Si algo no encaja en esos patrones, se discute antes de inventar uno nuevo.
+Enviar por correo, sin que nadie lo pida, el Excel de movimientos de inventario a todos los administradores. El administrador decide con qué frecuencia. Cubre [RF-021](project-documentation.md#3-requerimientos-funcionales) y CU-005.
 
 Quedan fuera:
 
-- Cancelar, editar o eliminar ventas ([RN-007](project-documentation.md#rn-007-----ventas-definitivas)). Una venta es definitiva.
-- Métodos de pago distintos de efectivo. La base solo admite `payment_method = 0`.
-- Descuentos, impuestos desglosados y precios distintos al precio del producto.
-- Imprimir tickets.
-- Conectar Inicio, Discrepancias y Reportes a la API; siguen con datos ficticios.
+- Reportes de ventas y del corte del día.
+- Elegir el día, la hora o los destinatarios.
+- Filtrar el reporte por tipo de movimiento o por producto. `parameters` queda vacío.
+- Guardar los archivos enviados o un historial de ejecuciones.
+- Borrar programaciones: se desactivan.
 
 ## Punto de partida
 
-| Presente en el repositorio | Pendiente |
+| Presente antes de empezar | Agregado en esta tarea |
 | --- | --- |
-| Tabla `sales` con usuario, folio (`sale_number`, `UNIQUE`), método de pago, total, importe recibido y cambio (con `CHECK` de que el recibido cubre el total y de que el cambio es la resta), fecha y turno obligatorio. `sale_items` con producto, cantidad (`> 0`) y precio aplicado. `stock_movements.sale_id` y tipo `2`. `lock_products_stock`, `update_product_stock` y `create_stock_movement` ([ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md)). `get_open_cash_shift` y `lock_cash_shift` ([ADR-023](adr/ADR-023-turno-de-caja-unico-y-bloqueo-del-turno.md)). `ProductPicker` y `BarcodeScanner` en el frontend. | No hay generador de folios, funciones SQL de ventas, endpoints ni pruebas de ventas. `lock_products_stock` no devuelve el precio. `StockMovement` no tiene venta de origen y el repositorio envía `sale_id = NULL`. La pantalla de ventas es de la demo (datos en `localStorage`, caja ficticia) y usa `shared/ui.tsx`. |
+| Excel de movimientos (`ExportStockMovementsAsync`), con límite de 50,000 filas. Tabla `report_schedules`. | Migración de `report_schedules`, funciones SQL, API y pantalla de programaciones, ejecución, envío con Brevo, workflow y pruebas. |
 
-## Patrones que se siguen
+## Enfoques considerados
 
-| Tema | Referencia |
-| --- | --- |
-| Paginación, búsqueda, filtros y orden en una función SQL, con enum de orden en la API | [ADR-014](adr/ADR-014-paginacion-busqueda-y-orden-en-la-base.md) |
-| Unicidad detectada por `UNIQUE`; el repositorio atrapa solo `23505` | [ADR-015](adr/ADR-015-unicidad-con-restricciones-de-la-base.md) |
-| Entidad que protege sus reglas, comando de Application, contratos con las constantes de la entidad y `JsonRequired` | [ADR-017](adr/ADR-017-entidades-con-invariantes-y-contratos.md) |
-| `apiRequest`, `usePaginatedList`, `AppRecordViewer` con tarjetas, `AppFormModal`, `AppDetailModal` y un `config` por vista | [ADR-018](adr/ADR-018-llamadas-a-la-api-y-plantilla-de-listas.md) |
-| Pruebas del frontend con el runner de Node, en CI | [ADR-020](adr/ADR-020-pruebas-del-frontend-en-ci.md) |
-| Enums por nombre en el JSON | [ADR-021](adr/ADR-021-enums-por-nombre-en-json.md) |
-| Cambios de existencias en una transacción con bloqueo de fila | [ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md) |
-| Turno único y bloqueo del turno; Ventas bloquea el turno antes de guardar | [ADR-023](adr/ADR-023-turno-de-caja-unico-y-bloqueo-del-turno.md) |
-| Autorización por rol en la API; el frontend solo oculta | [ADR-002](adr/ADR-002-autorizacion-mediante-claims.md) |
-| Validación por capas y restricciones en la base | [ADR-003](adr/ADR-003-validacion-por-capas-y-restricciones-bd.md) |
+| Enfoque | Ventaja | Desventaja |
+| --- | --- | --- |
+| **A. La API genera y envía durante la llamada de GitHub Actions (elegido)** | Reutiliza el reporte actual y el workflow falla si falla el envío. GitHub solo guarda el secreto del endpoint. | Hay que esperar a que Render despierte. |
+| B. La API responde enseguida y trabaja en segundo plano | Llamada corta. | GitHub no se entera de los fallos y un reinicio de Render pierde el trabajo. |
+| C. GitHub Actions genera y envía sin la API | No depende de Render. | Programa aparte, más minutos y más credenciales en GitHub. |
 
-## Decisiones de diseño para esta tarea
+## Decisiones acordadas
 
-- **Capas:** se sigue la secuencia del [plan de implementación](IMPLEMENTATION_PLAN.md): PostgreSQL, backend y frontend.
-- **Permisos:** registrar una venta lo hacen el administrador y el encargado, en el turno abierto aunque lo haya abierto otro usuario (la tienda tiene una caja). El historial y el detalle de ventas son solo para el administrador (`403` para el encargado).
-- **Turno:** el cliente no envía el turno. Dentro de la transacción, el servicio busca el turno abierto (`get_open_cash_shift`), lo bloquea (`lock_cash_shift`) y vuelve a comprobar que siga abierto, porque pudo cerrarse mientras esperaba el bloqueo. Sin turno abierto responde `409` con `cash.no_open_shift`. Así una venta nunca entra en un turno cerrado y el esperado del cierre incluye todas las ventas del turno ([ADR-023](adr/ADR-023-turno-de-caja-unico-y-bloqueo-del-turno.md)).
-- **Orden de los bloqueos:** primero el turno y después los productos en orden de `id`. El cierre solo bloquea el turno, y entradas y ajustes solo bloquean productos, así que ninguna combinación espera en ciclo. Se registra en el ADR nuevo.
-- **Una transacción:** con todo bloqueado, el servicio valida (productos existentes y activos, existencias suficientes) y construye las entidades antes de la primera escritura. Luego guarda la venta, sus partidas y, por cada producto, `update_product_stock` y `create_stock_movement` con el id de la venta y tipo `Sale`. Si cualquier paso falla, la excepción revierte todo ([RNF-004](project-documentation.md#rnf-004-----atomicidad-de-operaciones-críticas)). Se reutilizan las funciones de [ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md).
-- **Precio:** el precio aplicado es el `unit_price` del producto leído con su fila bloqueada, no un precio enviado por el cliente. `lock_products_stock` pasa a devolver también `unit_price`; como cambia su tipo de retorno, el script repetible hace `DROP FUNCTION` antes de crearla, e Inventario se ajusta al nuevo resultado.
-- **Total esperado:** el cliente envía el total que mostró al cobrar. Si el total calculado con los precios actuales es distinto (un precio cambió mientras se armaba la venta), la API responde `409` con un código propio y no guarda nada; la pantalla recarga los precios y pide confirmar de nuevo. Así no se cobra un importe distinto del que se le dijo al cliente.
-- **Partidas:** de 1 a 100 productos por venta (cada uno bloquea una fila, como una entrada), cantidad de 1 a 9,999,999, y sin productos repetidos (la API responde `400`; la pantalla suma una unidad a la partida existente). La tabla permite repetidos, pero una partida por producto encadena un solo movimiento por producto.
-- **Importes:** total, recibido y cambio como `decimal` en el backend y `NUMERIC(10, 2)` en la base. El total no puede pasar de $99,999,999.99. El importe recibido es obligatorio (`JsonRequired`), tiene dos decimales como máximo y debe cubrir el total; si no, la API responde `409` con un código propio. El cambio lo calcula la API (`recibido − total`). La pantalla calcula total y cambio en centavos.
-- **Existencias insuficientes:** si un producto no tiene suficientes unidades, la API responde `409` con un código propio y el producto afectado en el mensaje, y no guarda nada ([RN-004](project-documentation.md#rn-004-----disponibilidad-para-venta)). La restricción de existencias no negativas de la base queda como respaldo.
-- **Folio:** se genera en la base con una secuencia nueva (migración) y un formato fijo, por ejemplo `V-00000001`. Una venta revertida consume su número, así que puede haber saltos; no se reutilizan folios. Se registra en el ADR nuevo.
-- **Fechas:** la fecha de la venta y de sus movimientos es `clock_timestamp()`, tomada después de los bloqueos ([ADR-022](adr/ADR-022-cambios-de-existencias-con-bloqueo-de-fila.md)).
-- **Historial:** paginado en la API, con búsqueda por folio, filtro por usuario y por rango de fechas (`from` incluido y `to` excluido, como instantes), ordenado por defecto de la más reciente a la más antigua y ordenable por fecha y total. Cada fila muestra folio, fecha, usuario, número de artículos y total.
-- **Detalle:** folio, fecha, usuario, turno, partidas (producto, cantidad, precio aplicado y subtotal), total, recibido, cambio y los movimientos generados, con enlace a su detalle. El detalle de un movimiento de tipo venta enlaza a su venta, que Inventario dejó pendiente.
-- **Respuesta al registrar:** `201` con id, folio, total, recibido y cambio, para que la pantalla muestre el cambio a entregar.
-- **Pantalla:**
-  - Sin turno abierto, Ventas muestra un aviso con un enlace a Caja (`getOpenCashShift` devuelve `null`).
-  - Con turno abierto, la venta se arma buscando productos activos o leyendo su código de barras, ajustando cantidades y quitando partidas. Muestra subtotal por partida y total, avisa si una cantidad supera las existencias conocidas, y pide el importe recibido y muestra el cambio mientras se escribe. La API vuelve a validar todo al confirmar.
-  - Tras guardar, muestra folio, total y cambio, y deja la venta vacía para la siguiente.
-  - El administrador ve además el historial con tarjetas en pantallas angostas y el detalle de cada venta.
+- **Frecuencias:** cada reporte cubre periodos completos, en la zona horaria de la programación.
 
-## Reglas y convenciones
+| Frecuencia | Cuándo toca | Qué cubre | `cron_expression` |
+| --- | --- | --- | --- |
+| Diaria | Cada día | Ayer | `0 0 * * *` |
+| Semanal | Lunes | De lunes a domingo de la semana anterior | `0 0 * * 1` |
+| Mensual | Día 1 | El mes anterior | `0 0 1 * *` |
 
-- Los límites salen de las tablas y se declaran como constantes en las entidades (`Sale`, `SaleItem`, reutilizando los de `StockMovement` y `CashShift` donde coinciden).
-- El formulario valida lo mismo que la API, y la API lo mismo que la entidad y la base.
-- Los modelos y DTOs de la API se representan en `shared/types/` a medida que se usan.
-- Ventas importa cada componente desde su propio archivo, no desde `shared/ui.tsx`.
-- Se respetan las convenciones guardadas para el backend: modelos en `Common/Models/<Feature>Models/`, DTOs en `Api/Contracts/`, `CancellationToken` solo en lecturas pesadas, el repositorio atrapa solo los `SqlState` de negocio, y nunca se registran entidades completas en los logs.
-- Las pruebas de integración que abren turnos van en una sola clase, como las de caja, y cada prueba borra sus ventas, turnos y movimientos al terminar.
+- **Disparo:** un workflow llama a la API una vez al día, de madrugada. No sabe qué reportes existen: la API busca las programaciones activas con `next_run_at` vencida. Si no hay ninguna, responde bien y no envía nada.
+- **Destinatarios:** los administradores activos en el momento del envío.
+- **Fallos:** la API intenta cada reporte dos veces. Si falla la segunda, guarda el fallo y no mueve `next_run_at`, así que se intenta de nuevo al día siguiente. Un envío correcto borra el fallo anterior.
+- **Días omitidos:** se envía un solo reporte, desde el inicio del primer periodo pendiente hasta el final del último periodo completo.
+- **Duplicados:** la fila se bloquea mientras se procesa, y otra ejecución simultánea la salta. Si el correo sale y después falla la base, el reporte puede repetirse; se prefiere a perderlo.
+- **Sin movimientos:** el correo se envía y lo dice.
+- **Pantalla:** tiene su propia entrada en el menú, "Configuración de reportes". La exportación manual a Excel sigue en Movimientos.
+- **Servicios:** GitHub Actions en un repositorio privado y Brevo.
+
+## Decisiones propuestas
+
+Las tomé al escribir el diseño y se pueden corregir:
+
+- **Una programación por frecuencia:** sin filtros, dos programaciones diarias enviarían el mismo correo. La base lo impide con una restricción única sobre `report_type` y `cron_expression`, incluida en la migración, y la API responde `409`.
+- **Sin biblioteca de cron:** la API recibe la frecuencia por nombre, la guarda como una de las tres expresiones y calcula las fechas con ella.
+- **Editar o reactivar** calcula `next_run_at` desde ese momento y borra el fallo. No se envía lo ocurrido mientras estuvo desactivada.
+- **Reporte demasiado grande:** más de 50,000 filas cuenta como fallo. Para salir de él, el administrador desactiva y reactiva la programación, y descarga a mano los periodos que falten.
+- **Contenido de la pantalla:** lista frecuencia, próxima ejecución, estado y último fallo, y permite crear, editar, activar y desactivar. El tipo de reporte se muestra como "Movimientos", porque es el único. La zona horaria es la del navegador.
+- **Permisos:** las programaciones son solo para el administrador. El encargado no ve la entrada en el menú.
+- **Endpoint de ejecución:** `POST /api/report-schedules/run`, sin sesión de usuario. Exige un secreto en una cabecera, comparado en tiempo constante, y tiene límite de peticiones. Sin secreto configurado rechaza todas las llamadas. Responde con error si falló algún reporte, sin incluir datos del negocio.
+- **Correo:** un mensaje a todos los administradores, con el periodo en el asunto y el Excel adjunto. Se envía por la API HTTP de Brevo. `last_error` guarda un mensaje entendible, sin claves ni correos.
+- **Configuración:** la clave de Brevo, el remitente y el secreto se manejan según [ADR-013](adr/ADR-013-configuracion-local-y-secretos.md). Sin Brevo configurado, la API arranca y cada envío queda como fallo.
+- **Workflow:** corre a las 09:00 UTC (03:00 en el centro de México), espera hasta 3 minutos por intento y reintenta si la API no responde. También se puede lanzar a mano.
 
 ## Criterios de aceptación
 
-- Un administrador o un encargado registra una venta de uno o más productos en el turno abierto. La venta guarda folio, usuario, fecha, turno, método de pago efectivo, total, recibido y cambio, y cada partida guarda el precio aplicado.
-- Las existencias de cada producto bajan en la cantidad vendida y cada cambio queda como movimiento de tipo venta enlazado a la venta, encadenado con los movimientos anteriores.
-- Sin turno abierto no se puede vender, y una venta que llega mientras se cierra el turno se incluye en el cierre o se rechaza, nunca queda en un turno cerrado.
-- Una venta sin productos, con cantidades no válidas, con productos repetidos, con un importe recibido vacío, negativo o con más de dos decimales se rechaza con `400`.
-- Una venta con un producto inexistente (`404`), inactivo, sin existencias suficientes, con un importe recibido menor al total o con un total distinto del esperado (`409`) no guarda nada: ni venta, ni partidas, ni cambios de existencias, ni movimientos.
-- Si un paso falla después de empezar a escribir, no queda ningún cambio.
-- Dos ventas simultáneas del mismo producto no venden más unidades de las que hay, y sus movimientos quedan encadenados.
-- Cambiar el precio de un producto no cambia el importe de las ventas anteriores.
-- El administrador consulta el historial paginado, con búsqueda y filtros, y el detalle de una venta con sus partidas y movimientos; si no existe, se le informa.
-- Un encargado no ve el historial ni el detalle, y la API rechaza con `403` cualquier intento.
-- El corte y el cierre de caja incluyen las ventas registradas desde la pantalla, con sus precios aplicados.
-- Los errores de validación, conflicto, permisos y servidor se informan sin perder la venta armada.
-- Las pantallas de ventas funcionan en pantallas angostas, con tarjetas en el historial.
+- El administrador crea, consulta, edita, activa y desactiva programaciones. Un encargado recibe `403`.
+- Al vencer una programación, los administradores activos reciben el Excel del periodo correcto; los encargados y los usuarios inactivos, no.
+- Los movimientos cerca de la medianoche entran en el periodo local correcto.
+- Llamar dos veces al endpoint el mismo día no repite un envío correcto.
+- Después de varios días sin ejecuciones llega un solo reporte, sin huecos.
+- Si Brevo falla dos veces, se guarda el fallo, el workflow termina con error y el reporte se envía en la siguiente ejecución correcta.
+- El fallo de una programación no impide enviar las demás.
+- Sin el secreto correcto, el endpoint responde `401` y no envía nada.
 
 ## Cómo comprobar que está listo
 
-1. La migración y las funciones nuevas se aplican sobre una base vacía y sobre la actual.
-2. Hay pruebas unitarias de las entidades, del servicio (orden de bloqueos, validaciones antes de escribir, orden de escrituras) y de los contratos, y pruebas de integración para: venta de uno y de varios productos, existencias y movimientos resultantes, precio histórico, folio único, sin turno abierto, turno cerrado mientras se vende, `400`, `403`, `404`, cada `409`, reversión completa cuando falla un paso intermedio, ventas simultáneas sobre el mismo producto, venta y cierre de caja simultáneos, historial con sus filtros y detalle, y corte y cierre de caja con ventas registradas por la API.
-3. Hay pruebas del frontend para la lógica pura (armado de la venta, total y cambio en centavos) y las llamadas a la API nuevas.
-4. `pnpm lint`, `pnpm test` y `pnpm build` terminan sin errores, y `dotnet test` pasa.
-5. Con la API y la base locales, se verifica a mano cada criterio de aceptación con un administrador y con un encargado.
-6. Las decisiones nuevas que valgan para otros módulos se registran como ADR, empezando por la venta en una transacción con el orden de bloqueos (turno y después productos) y el folio con secuencia.
-7. El trabajo se sube a la rama `feature/sales`.
+1. Las migraciones y funciones se aplican sobre una base vacía y sobre la actual.
+2. Hay pruebas unitarias de los periodos y las fechas, pruebas de integración de los criterios anteriores con un envío de correo falso, y pruebas del frontend para las llamadas a la API.
+3. `dotnet test`, `pnpm lint`, `pnpm test` y `pnpm build` terminan sin errores.
+4. Con Brevo configurado, una ejecución manual del workflow entrega un correo real.
+5. Se agrega el ADR-027 y se actualizan RF-021, el [plan de implementación](IMPLEMENTATION_PLAN.md) y los listados de pruebas de `docs/testing`.
+
+## Lo que debe hacer el dueño del repositorio
+
+- Crear la cuenta de Brevo, verificar el remitente y generar la clave.
+- Guardar las variables y los secretos en Render y en GitHub, según la tabla del [ADR-027](adr/ADR-027-reportes-programados-con-github-actions-y-brevo.md#configuración).
+- Hacer privado el repositorio y comprobar que Render conserva el acceso.
+- Llevar los cambios a `main`: el cron solo corre desde ahí, y la migración llega a Neon con ese push.

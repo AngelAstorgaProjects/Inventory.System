@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, App, Avatar, Button, Drawer, Dropdown, Menu } from "antd";
+import { App, Avatar, Button, Drawer, Dropdown, Menu } from "antd";
 import {
   Link,
   Navigate,
@@ -13,22 +13,27 @@ import { useIsAdmin, useSession } from "./features/auth/session/useSession";
 import { disablePushNotifications, enablePushNotifications, pushSupported } from "./features/notifications/pushNotifications";
 import {
   AppstoreOutlined,
+  AuditOutlined,
   BarcodeOutlined,
   HomeOutlined,
+  MailOutlined,
   MenuOutlined,
   ShoppingCartOutlined,
   SwapOutlined,
   TeamOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
-import { useInventory } from "./data/useInventory";
+import { USER_ROLE_LABELS } from "./shared/constants/role.labels";
+import { colors } from "./theme";
 import { LoginPage } from "./features/auth/login/LoginPage";
 import { ProductsPage } from "./features/products/list/ProductsPage";
 import { DashboardPage } from "./features/dashboard/DashboardPage";
 import { SalesPage } from "./features/sales/SalesPage";
 import { CashPage } from "./features/cash/CashPage";
 import { MovementsPage } from "./features/movements/list/MovementsPage";
+import { DiscrepanciesPage } from "./features/discrepancies/list/DiscrepanciesPage";
 import { UsersPage } from "./features/users/list/UsersPage";
+import { ReportSchedulesPage } from "./features/reports/list/ReportSchedulesPage";
 
 const modules = [
   { key: "inicio", label: "Inicio", icon: <HomeOutlined /> },
@@ -36,8 +41,9 @@ const modules = [
   { key: "ventas", label: "Ventas", icon: <ShoppingCartOutlined /> },
   { key: "caja", label: "Caja", icon: <WalletOutlined /> },
   { key: "movimientos", label: "Movimientos", icon: <SwapOutlined /> },
-  // Discrepancias y Reportes stay hidden until they are built on the API
+  { key: "discrepancias", label: "Discrepancias", icon: <AuditOutlined /> },
   { key: "usuarios", label: "Usuarios y roles", icon: <TeamOutlined /> },
+  { key: "reportes", label: "Configuración de reportes", icon: <MailOutlined /> },
 ];
 export function InventoryApp() {
   return (
@@ -51,12 +57,14 @@ export function InventoryApp() {
 }
 
 function Workspace() {
-  const { user, logout } = useSession();
-  const isAdmin = useIsAdmin();
+  const session = useSession();
+  const { logout } = session;
   // RequireAuth only renders this with a user.
-  const store = useInventory(user!);
+  const user = session.user!;
+  const isAdmin = useIsAdmin();
   const { message } = App.useApp();
-  const route = useLocation().pathname.slice(1);
+  const location = useLocation();
+  const route = location.pathname.slice(1);
   const go = useNavigate();
   const [navigationOpen, setNavigationOpen] = useState(false);
   function navigate(key: string) {
@@ -65,13 +73,14 @@ function Workspace() {
     window.scrollTo({ top: 0 });
   }
   // Only hides the modules; the API answers 403 to a clerk
-  const adminOnly = ["usuarios", "movimientos"];
+  const adminOnly = ["inicio", "usuarios", "movimientos", "discrepancias", "reportes"];
   const available = modules.filter(
-    (module) => !adminOnly.includes(module.key) || store.isAdmin,
+    (module) => !adminOnly.includes(module.key) || isAdmin,
   );
+  const home = isAdmin ? "inicio" : "ventas";
   const activeRoute = available.some((module) => module.key === route)
     ? route
-    : "inicio";
+    : home;
   const menu = (
     <Menu
       className="navigation-menu"
@@ -88,19 +97,18 @@ function Workspace() {
       <div className="sidebar-caption">MI NEGOCIO</div>
       {menu}
       <div className="sidebar-note">
-        <span className="demo-dot" /> Datos de demostración
         <p>Tu inventario, siempre a mano.</p>
       </div>
     </>
   );
 
   if (route !== activeRoute)
-    return <Navigate to={route ? "/inicio" : "/productos"} replace />;
+    return <Navigate to={`/${home}`} replace />;
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <Link className="brand" to="/inicio">
+        <Link className="brand" to={`/${home}`}>
           <span className="brand-icon">
             <BarcodeOutlined />
           </span>
@@ -161,30 +169,22 @@ function Workspace() {
             <Button type="text" className="profile-button">
               <Avatar
                 size={32}
-                style={{ background: "#edf2ff", color: "#2452d6" }}
+                style={{ background: colors.primarySoft, color: colors.primary }}
               >
-                {store.user.name.charAt(0)}
+                {user.name.charAt(0)}
               </Avatar>
               <span className="profile-copy">
-                {store.user.name}
-                <small>{store.user.role}</small>
+                {user.name} {user.lastName}
+                <small>{USER_ROLE_LABELS[user.role]}</small>
               </span>
             </Button>
           </Dropdown>
         </header>
         <main className="main-content">
-          {store.storageWarning && (
-            <Alert
-              className="storage-alert"
-              type="warning"
-              title={store.storageWarning}
-              showIcon
-            />
-          )}
           <Routes>
             <Route
               path="inicio"
-              element={<DashboardPage store={store} navigate={navigate} />}
+              element={<DashboardPage />}
             />
             <Route path="productos" element={<ProductsPage />} />
             <Route path="ventas" element={<SalesPage />} />
@@ -198,14 +198,11 @@ function Workspace() {
               path="movimientos"
               element={<MovementsPage />}
             />
+            {/* The key lets a link to a count work from inside the page too */}
+            <Route path="discrepancias" element={<DiscrepanciesPage key={location.key} />} />
             <Route path="usuarios" element={<UsersPage />} />
+            <Route path="reportes" element={<ReportSchedulesPage />} />
           </Routes>
-          <footer className="page-footer">
-            <span>
-              <span className="demo-dot" /> Demostración interactiva
-            </span>
-            <span>Datos guardados en este navegador</span>
-          </footer>
         </main>
       </div>
       <Drawer

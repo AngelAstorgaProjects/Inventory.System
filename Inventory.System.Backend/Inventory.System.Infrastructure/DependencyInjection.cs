@@ -4,6 +4,7 @@ using Inventory.System.Application.Interfaces.Authentication;
 using Inventory.System.Application.Interfaces.Notifications;
 using Inventory.System.Infrastructure.Options;
 using Inventory.System.Application.Interfaces.Persistence;
+using Inventory.System.Application.Interfaces.Reports;
 using Inventory.System.Infrastructure.Persistence;
 using Inventory.System.Infrastructure.Persistence.Repositories;
 using Inventory.System.Infrastructure.Services;
@@ -29,9 +30,12 @@ public static class DependencyInjection
         services.AddScoped<IUserSessionRepository, UserSessionRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IInventoryRepository, InventoryRepository>();
+        services.AddScoped<IStockCountRepository, StockCountRepository>();
         services.AddScoped<ICashRepository, CashRepository>();
         services.AddScoped<ISaleRepository, SaleRepository>();
         services.AddScoped<IPushSubscriptionRepository, PushSubscriptionRepository>();
+        services.AddScoped<IDashboardRepository, DashboardRepository>();
+        services.AddScoped<IReportScheduleRepository, ReportScheduleRepository>();
 
         services.AddOptions<JwtOptions>()
             .Bind(configuration.GetSection(JwtOptions.SectionName))
@@ -48,9 +52,17 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddHttpClient<IPushNotifier, WebPushNotifier>();
 
+        // Email is optional: with no account the API works and every scheduled report is saved as failed
+        services.AddOptions<BrevoOptions>()
+            .Bind(configuration.GetSection(BrevoOptions.SectionName))
+            .Validate(o => o.IsConfigured || o.IsEmpty, "Brevo:ApiKey, Brevo:SenderEmail and Brevo:SenderName must be all set or all empty.")
+            .ValidateOnStart();
+        services.AddHttpClient<IReportEmailSender, BrevoReportEmailSender>(client => client.Timeout = TimeSpan.FromSeconds(25));
+
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<IHashService, HashService>();
         services.AddSingleton<ITokenService, TokenService>();
+        services.AddSingleton<IStockMovementReportBuilder, ExcelStockMovementReportBuilder>();
 
         return services;
     }
