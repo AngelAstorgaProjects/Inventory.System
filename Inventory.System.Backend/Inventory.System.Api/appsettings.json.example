@@ -23,5 +23,13 @@
     "Subject": "",
     "PublicKey": "",
     "PrivateKey": ""
+  },
+  "Brevo": {
+    "ApiKey": "",
+    "SenderEmail": "",
+    "SenderName": ""
+  },
+  "Reports": {
+    "RunKey": ""
   }
 }

@@ -17,6 +17,8 @@ public static class DependencyInjection
         services.AddScoped<ISaleService, SaleService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IReportScheduleService, ReportScheduleService>();
+        services.AddScoped<IReportRunService, ReportRunService>();
         return services;
     }
 }

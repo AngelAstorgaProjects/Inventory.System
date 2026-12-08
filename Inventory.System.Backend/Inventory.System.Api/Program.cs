@@ -61,6 +61,11 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     });
 builder.Services.AddRateLimiterExtension();
 
+builder.Services.AddOptions<ReportRunOptions>()
+    .Bind(builder.Configuration.GetSection(ReportRunOptions.SectionName))
+    .Validate(o => o.RunKey.Length is 0 or >= ReportRunOptions.MinKeyLength, "Reports:RunKey must be empty or have at least 32 characters.")
+    .ValidateOnStart();
+
 // ADR-006: CORS only in development; production serves frontend and API from one origin (ADR-005).
 if (builder.Environment.IsDevelopment())
 {

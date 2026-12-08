@@ -4,6 +4,7 @@ using System.Text.Json;
 using Inventory.System.Application.Interfaces.Authentication;
 using Inventory.System.Domain.Enums;
 using Inventory.System.Tests.Integration.Auth;
+using Inventory.System.Tests.Unit.Fakes;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Inventory.System.Tests.Integration.Infrastructure;
@@ -16,6 +17,8 @@ public abstract class IntegrationTest : IAsyncLifetime
     protected TestDatabase Database { get; }
 
     protected AuthClient Auth { get; }
+
+    protected FakeReportEmailSender Emails => _factory.Emails;
 
     protected IntegrationTest()
     {
@@ -44,7 +47,7 @@ public abstract class IntegrationTest : IAsyncLifetime
 
     protected HttpClient AnonymousClient() => _factory.CreateApiClient();
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public virtual Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
     {
