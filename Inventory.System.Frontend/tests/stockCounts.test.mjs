@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { getActiveProducts, getStockCounts, registerStockCount, resolveStockCount } from '../src/features/discrepancies/stockCountsApi.ts'
-import { countSummary, differenceOf, loadDraft, searchProducts, setCounted, toCountRequest } from '../src/features/discrepancies/count/config.ts'
+import { countError, countSummary, differenceOf, loadDraft, searchProducts, setCounted, toCountRequest } from '../src/features/discrepancies/count/config.ts'
 import { isPending, statusOf, suggestedStock, toResolveRequest } from '../src/features/discrepancies/detail/config.ts'
 import { setAccessToken } from '../src/shared/api/session.ts'
 
@@ -34,6 +34,15 @@ test('the summary and the request only include the counted products still listed
   assert.deepEqual(toCountRequest([agua, cafe, pan], draft), {
     lines: [{ productId: 4, countedStock: 7 }, { productId: 5, countedStock: 0 }],
   })
+})
+
+test('a count with an invalid quantity is refused and names the product', () => {
+  assert.equal(countError([agua, cafe, pan], { 4: 7, 5: 0 }), null)
+  assert.match(countError([agua, cafe, pan], { 4: 7, 5: -5 }), /Café.*entero/)
+  assert.match(countError([agua, cafe, pan], { 6: 1.5 }), /Pan.*entero/)
+  assert.match(countError([agua, cafe, pan], { 6: 2_147_483_648 }), /Pan.*entero/)
+  // No longer listed, so it is not sent
+  assert.equal(countError([agua], { 4: 7, 99: -1 }), null)
 })
 
 test('products are searched by name without accents or by barcode', () => {

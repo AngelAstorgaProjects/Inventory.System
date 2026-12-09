@@ -20,7 +20,7 @@ export function OpenShiftFormModal({ onSaved, onClose }: { onSaved: () => void; 
       onClose={onClose}
     >
       <Form.Item name="openingBalance" label="Fondo inicial" rules={cashFormRules.openingBalance} extra={cashFormText.openNote}>
-        <InputNumber<number> min={0} step={0.01} prefix="$" suffix="MXN" className="full-width" autoFocus />
+        <InputNumber<number> step={0.01} prefix="$" suffix="MXN" className="full-width" autoFocus />
       </Form.Item>
     </AppFormModal>
   );

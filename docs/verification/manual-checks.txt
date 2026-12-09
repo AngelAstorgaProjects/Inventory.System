@@ -1,0 +1,54 @@
+Comprobaciones del 2026-12-08 sobre el commit 780d597. Salidas resumidas.
+
+== 1. Error 500 (RNF-009)
+API iniciada desde cada build contra una base inalcanzable (puerto 1).
+POST /api/auth/login
+
+Debug / Development
+  HTTP 500 {"type":"https://tools.ietf.org/html/rfc9110#section-15.6.1","title":"Ocurrió un error inesperado.","status":500,"traceId":"00-9370a42eee3580d10bb38e243353bad7-b02a1fa145d92f51-02"}
+  GET /api/products sin token: 401
+  GET /openapi/v1.json: 200
+  Contraseñas o clave de firma en el log: 0 coincidencias. Excepción registrada: 1
+
+Release / Production
+  HTTP 500 {"type":"https://tools.ietf.org/html/rfc9110#section-15.6.1","title":"Ocurrió un error inesperado.","status":500,"traceId":"00-2dc121a9b66b90673f4dfad7d89f4e47-f0b6c679a07dedc3-02"}
+  GET /api/products sin token: 401
+  GET /openapi/v1.json: 404
+  Contraseñas o clave de firma en el log: 0 coincidencias. Excepción registrada: 1
+
+== 2. Despliegue de prueba en Render (RNF-002 y RNF-003), con curl y sin sesión
+  http://  frontend                     301 a https://
+  http://  API /api/products            301 a https://
+  https:// frontend                     200, certificado válido
+  https:// API /api/products            401
+  https:// frontend /api/products       401
+  https:// frontend /api/users          401
+  https:// frontend /api/sales          401
+  https:// frontend /api/dashboard      401
+  POST API /api/report-schedules/run    401 (sin clave)
+  Cabeceras del frontend: strict-transport-security: max-age=315360000; includeSubdomains; preload
+                          x-content-type-options: nosniff
+
+== 3. Token anterior de un administrador desactivado o degradado a cajero (INC-009)
+Prueba temporal de integración, no incluida en el repositorio:
+  1. Un administrador inicia sesión y conserva su access token.
+  2. Otro administrador lo desactiva, o le cambia el rol a Cajero (204).
+  3. GET /api/users con el token anterior. Esperado: rechazo. Obtenido: 200.
+
+Debug:   Failed! - Failed: 2, Passed: 0, Total: 2 (deactivated, demoted)
+Release: Failed! - Failed: 2, Passed: 0, Total: 2 (deactivated, demoted)
+
+== 4. Dependencias
+  pnpm audit --prod: No known vulnerabilities found
+  dotnet list package --vulnerable --include-transitive: los 5 proyectos, "has no vulnerable packages given the current sources"
+
+== 5. Secretos en el historial de git
+  Los appsettings.json y appsettings.Development.json que se versionaron al inicio solo tenían Logging y AllowedHosts.
+  Búsqueda de claves de Brevo, contraseñas de Neon y claves privadas en todos los commits: 0 coincidencias.
+
+== 6. Frontend
+  pnpm lint                                            código 0
+  pnpm test                                            147 aprobadas, 0 fallidas (frontend-tests.txt)
+  pnpm build (Release)                                 código 0
+  tsc -b y vite build --mode development (Debug)       código 0
+  Aviso en ambos builds: hay archivos de más de 500 kB.

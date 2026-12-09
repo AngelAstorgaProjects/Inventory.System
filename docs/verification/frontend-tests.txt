@@ -1,0 +1,158 @@
+$ node --experimental-strip-types --test tests/*.test.mjs
+✔ several 401 share one refresh and every request is retried
+✔ a login 401 is returned without refreshing
+✔ a rejected refresh is retried once, for the tab that lost the rotation
+✔ two rejections end the session and drop the token
+✔ a 429 on refresh fails the request but keeps the session
+✔ a 500 on refresh fails the request but keeps the session
+✔ login sends the credentials and keeps the token
+✔ login explains a 401
+✔ login explains a 429
+✔ login explains a 500
+✔ login without connection gives a readable message
+✔ logout drops the token once the API confirms
+✔ a failed logout keeps the session, because the cookie is still valid
+✔ without https the camera never opens, whatever the error
+✔ each camera failure explains what to do
+✔ the expected cash is the opening balance plus the cash sales
+✔ counted equal to expected is balanced, even when floating point sums are inexact
+✔ less cash than expected is a shortage, more is a surplus
+✔ a shift without sales expects the opening balance
+✔ amounts with more than two decimals are rejected, as in the API
+✔ getOpenCashShift answers null when the API says there is no open shift
+✔ getOpenCashShift keeps any other error
+✔ getOpenCashShift returns the open shift
+✔ opening and closing are posted as JSON
+✔ getCashShifts sends status and the opening days as instants, with the last day exclusive
+✔ getCashShifts leaves out an empty status
+✔ getCashShift asks for one shift by id
+✔ getCashCut asks for a shift or for a period, never both
+✔ the summary is requested with the time zone of the browser
+✔ the date range is sent as local midnights, with the last day exclusive
+✔ an open end of the range is left out
+✔ getStockMovements sends the filters in the URL and leaves out empty ones
+✔ the export sends the filters and the time zone without the page, and resolves to the file
+✔ an export that is too large shows the message of the API
+✔ getStockMovement asks for one movement by id
+✔ entries and adjustments are posted as JSON
+✔ an adjustment without change keeps the API code and message
+✔ a 403 explains the missing permission
+✔ a new product adds a line with one unit
+✔ a product already in the entry gets one more unit instead of a second line
+✔ the quantity does not pass the API limit when scanning again
+✔ the entry request drops the product names and a blank reason
+✔ a product already in the adjustment keeps its line and what was typed
+✔ the adjustment request sends only the product and its actual stock, zero included
+✔ a base64url key becomes its bytes, with or without padding
+✔ a 65 byte VAPID public key keeps its length
+✔ the public key, subscribe and unsubscribe call the API
+✔ only a request without an answer, or a gateway error, means there is no connection
+✔ a request that never answers counts as no connection
+✔ the remembered user can work offline for 12 hours since the last contact with the server
+✔ the stock to sell is the one of the catalog without the pending sales
+✔ each answer says if the queue stops, goes on, or the sale will never be accepted
+✔ a user sends only their sales, in order, and an administrator sends all
+✔ a sale leaves the queue only after the server has it, and takes its units from the catalog
+✔ a sale the server refuses stays with its error and does not hold the others
+✔ without a connection the queue stops and nothing changes
+✔ only the fields of the API are sent
+✔ a sale the server answers is registered and never saved as pending
+✔ a sale without an answer is saved as pending
+✔ a sale the server refuses is not saved
+✔ when it is known that there is no connection the sale is saved at once
+✔ a sale the device could not save is never shown as charged
+✔ without a connection the sale needs a known shift and the stock of this device
+✔ the pending sale keeps its id, seller, shift, time and the price that was charged
+✔ only the sales the user can still send keep them signed in, so somebody else can come to fix the others
+✔ any pending sale of the shift keeps it open, whoever made it
+✔ an empty page after the first one is past the last page
+✔ changing the page keeps the order
+✔ sorting goes back to the first page
+✔ clearing the sort removes the order
+✔ the query string leaves out empty filters
+✔ the query string escapes the search text
+✔ getProducts sends the filters in the URL and returns the page
+✔ create, update and status send JSON with their method
+✔ a business error keeps the API message and code
+✔ a validation error does not show the English title of the API
+✔ a 403 without body explains the missing permission
+✔ a server error shows the generic message of the API
+✔ no connection becomes a readable ApiError
+✔ a cancelled request rejects with the abort, not as a connection error
+✔ the list is returned as a single page
+✔ create and update send the frequency and the browser time zone
+✔ status sends only isActive
+✔ a frequency in use keeps the API code so the form can mark the field
+✔ the next run shows the local day of the schedule, and a dash when it is inactive
+✔ a new product adds a line with one unit and its price and stock
+✔ a product already in the sale gets one more unit instead of a second line
+✔ quantities can be set and lines removed
+✔ a quantity above the known stock is flagged
+✔ a negative stock is shown as nothing left to sell
+✔ the total is exact even when floating point sums are not
+✔ the change is received minus total, and null while it does not cover it
+✔ the sale is checked with the same rules as the API
+✔ the request sends quantities and the shown total, never prices
+✔ refreshing keeps quantities and takes the current price and stock
+✔ registerSale posts the sale as JSON
+✔ a changed total keeps the API code so the screen can reload the prices
+✔ getSales sends the filters and the days as instants, with the last day exclusive
+✔ getSales leaves out an empty user
+✔ getSale asks for one sale by id, and a clerk gets the permission message
+✔ an event split in several chunks is read once (
+)
+✔ an event split in several chunks is read once (
+)
+✔ several events in one chunk are read in order, and one cut by the end is dropped
+✔ only scan events reach the sale
+✔ a closed connection opens again
+✔ a screen keeps its place when it connects again
+✔ a silent connection is cancelled and opened again
+✔ failures wait longer each time and ready resets the wait
+✔ an expired token is renewed once
+✔ a lost session stops listening
+✔ a user without permission stops listening
+✔ leaving the screen cancels the open connection and any wait
+✔ a barcode counts again only after it leaves the camera
+✔ two barcodes in view do not count again and again
+✔ a barcode is sent once, even when the connection fails
+✔ a barcode that waited too long is cancelled, so it cannot reach the next sale
+✔ a barcode is not sent after a session renewal that took too long
+✔ a lost answer does not say that the barcode failed
+✔ the build fails when sw.js has no place for its files
+✔ installing saves every built file, and activating removes only the old caches of the app
+✔ a page comes from the network while there is one, so an update is never hidden
+✔ without an answer, with a slow one or with a server error, the page is the saved one
+✔ the built files come from the cache
+✔ the API, other sites, other methods and unknown files are left to the browser
+✔ in development nothing is intercepted
+✔ an empty quantity is not counted, and zero is
+✔ the summary and the request only include the counted products still listed
+✔ a count with an invalid quantity is refused and names the product
+✔ products are searched by name without accents or by barcode
+✔ a damaged draft is ignored
+✔ getActiveProducts asks for every page and lists each product once
+✔ the list of counts sends its filters, false included
+✔ counts and resolutions are posted as JSON
+✔ the suggested stock applies the difference to the current stock and never goes below zero
+✔ resolving without an adjustment sends an explicit null
+✔ the status of an item comes from its difference and its resolution
+✔ colors are written only in theme.ts
+✔ every color variable used in the styles exists, and every color is used
+✔ the browser bar and the installed app use the colors of the theme
+✔ the text of every state can be read on its background
+✔ getUsers sends search, role and status in the URL and leaves out empty filters
+✔ getUser asks for one user by id
+✔ create, update and status send JSON with their method
+✔ a duplicated email keeps the API code so the form can mark the field
+✔ a 403 explains the missing permission
+✔ an empty password on edit is not sent, so the API keeps the current one
+✔ a new password on edit is sent
+ℹ tests 147
+ℹ suites 0
+ℹ pass 147
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1443.0869

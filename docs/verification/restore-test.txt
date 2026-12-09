@@ -1,0 +1,28 @@
+Historial de un usuario desactivado: ventas, turnos, cortes y conteo sin cambios
+== test-restore.sh
+Backup: 1579349 bytes in 1s
+Restore: 1s
+table cash_closings|1 rows|09124e378bc06d0255a8a84552f80cec
+table cash_shifts|2 rows|a8fbd376809d56a718ccab273325887b
+table flyway_schema_history|101 rows|79c4420e301ee79715dd9913f5a46a84
+table products|5000 rows|848af8a4fdd0686ba2b9c5ba3fd5ea95
+table push_subscriptions|1 rows|af724e6d2a0f2139b702a9324d2aa4f5
+table report_schedules|1 rows|46bcac976001d11a5e84145293b3dee1
+table sale_items|21 rows|79330070aec37a98711257fb08bbb602
+table sales|21 rows|6eaaa683bf6fad3d75c7412815559987
+table stock_count_items|3 rows|8743a3c9ac2f04e4b2d3ae86ba333d90
+table stock_counts|1 rows|38cee352ea8b557a1e1fb3228d9d8232
+table stock_movements|50023 rows|cf0f6e25e65426e7fe2c08249824384b
+table user_sessions|2 rows|fd47f8529310f48f2d6c1e3fcc32189d
+table users|5 rows|dc27802fa72f7cb5153aa384918777fe
+sequence products_id_seq|5000
+sequence sale_number_seq|21
+sequence users_id_seq|5
+functions|94|c4d84150e587a0f3fb188686d1bee0bc
+indexes|30|0527e4811a68ee76be4563b1cb53a94d
+constraints|149|882d4d71834d901719fed6e68f942725
+triggers|3|790cbd42c7b5242fc3e71f07863e812d
+PASSED: the restored database is identical.
+== Recuperación con los pasos del README, después de borrar la base original
+API sobre la base recuperada: 21 ventas, 2 turnos, 2 cortes, conteo y programación iguales
+Venta nueva en el turno abierto: V-00000022

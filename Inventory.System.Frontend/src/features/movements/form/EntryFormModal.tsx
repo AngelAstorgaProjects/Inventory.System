@@ -6,8 +6,6 @@ import {
   addEntryLine,
   movementFormRules,
   movementFormText,
-  quantityMax,
-  quantityMin,
   reasonMaxLength,
   toEntryRequest,
   type EntryFormLine,
@@ -42,7 +40,7 @@ export function EntryFormModal({ product, onSaved, onClose }: EntryFormModalProp
       <ProductLines<EntryFormLine> addLine={addEntryLine}>
         {(name) => (
           <Form.Item name={[name, "quantity"]} rules={movementFormRules.quantity} className="entry-line-quantity">
-            <InputNumber<number> min={quantityMin} max={quantityMax} precision={0} aria-label="Cantidad" className="full-width" />
+            <InputNumber<number> aria-label="Cantidad" className="full-width" />
           </Form.Item>
         )}
       </ProductLines>

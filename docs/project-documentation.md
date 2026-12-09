@@ -220,8 +220,10 @@ Usuario administrador.
 - El usuario deberá existir.
 - El administrador deberá poder activar un usuario desactivado.
 - El administrador deberá poder desactivar un usuario activo.
-- Un usuario desactivado no deberá poder iniciar sesión ni realizar
-  nuevas operaciones.
+- Un usuario desactivado no deberá poder iniciar sesión ni renovar su
+  sesión. Si ya tenía una abierta, podrá seguir operando hasta que venza su
+  token de acceso, 15 minutos como máximo
+  ([ADR-001](adr/ADR-001-autenticacion-jwt-y-refresh-token.md)).
 - Un usuario reactivado deberá poder volver a iniciar sesión de
   acuerdo con sus credenciales y permisos asignados.
 - El cambio de estado no deberá eliminar ni modificar las operaciones
@@ -831,6 +833,9 @@ El sistema deberá impedir que los usuarios accedan a funcionalidades
 para las cuales no tengan autorización, independientemente de las
 restricciones implementadas en la interfaz de usuario.
 
+Los cambios de rol o de estado se aplican al renovar el token de acceso, en
+15 minutos como máximo.
+
 ---
 
 #### RNF-003 --- Protección de comunicaciones
@@ -871,8 +876,15 @@ inferiores a las permitidas por las reglas del negocio.
 La base de datos deberá contar con un mecanismo de respaldo que permita
 recuperar la información ante pérdida o corrupción de datos.
 
-La frecuencia y retención de los respaldos se definirán de acuerdo con
-las necesidades operativas del establecimiento.
+- Se deberá hacer una copia completa cada día, fuera del horario de venta.
+  En el peor caso se pierde un día de información.
+- Cada copia se deberá conservar 30 días, en un lugar distinto al servidor
+  de la base y con acceso restringido, porque contiene datos personales.
+- Una copia restaurada en una base vacía deberá ser idéntica a la original.
+  La restauración se deberá probar antes de empezar a operar y después de
+  cada cambio de servidor.
+
+Los comandos están en el [README de la base](../Inventory.System.Database/README.md#respaldar-y-restaurar).
 
 ---
 
@@ -883,8 +895,19 @@ las necesidades operativas del establecimiento.
 Las operaciones habituales del sistema deberán responder dentro de los
 tiempos máximos establecidos para la operación normal.
 
-Los valores máximos y las condiciones de carga deberán definirse y
-validarse mediante pruebas de rendimiento.
+| Operación | Tiempo máximo |
+| --- | ---: |
+| Iniciar sesión | 2 s |
+| Buscar o listar productos | 1 s |
+| Registrar una venta | 1 s |
+| Exportar 50,000 movimientos a Excel | 10 s |
+
+Al menos el 95 % de las peticiones de cada operación deberá cumplir su
+tiempo, sin errores, con 5 usuarios a la vez, 5,000 productos y 50,000
+movimientos. El tiempo se mide desde que se envía la petición a la API
+hasta que se recibe la respuesta completa.
+
+La prueba está en el [README del backend](../Inventory.System.Backend/README.md#prueba-de-rendimiento).
 
 ---
 
@@ -1464,7 +1487,7 @@ registra otro ajuste.
 **Reglas:**
 
 - Todo usuario debe tener asignado un rol válido.
-- Un usuario desactivado no puede realizar nuevas operaciones en el sistema.
+- Un usuario desactivado no puede realizar nuevas operaciones en el sistema desde que vence su token de acceso, 15 minutos como máximo.
 
 **Comportamientos:**
 
@@ -2295,7 +2318,7 @@ una correspondencia específica para una excepción conocida.
 
 ## 14. Testing
 
-**Estado:** `Inventory.System.Tests` separa `Unit/` e `Integration/`. Hay unitarias de `AuthService` y de productos (entidad `Product`, `ProductService`, contratos de la API y escape de búsquedas), pruebas de integración de autenticación (rotación, doble renovación, cierre de sesión, usuarios desactivados, sesión vencida, rechazos de login, CSRF y límites de peticiones) y de productos (registro, edición, consulta, cambio de estado, validación, conflicto de código, `401`, `403` y `404`). La respuesta `500` se comprueba a mano. Faltan las de los demás módulos y la ejecución de los casos funcionales. Esta sección describe lo que deben cubrir. Cada módulo agrega sus pruebas cuando se implementa.
+**Estado:** todos los módulos tienen pruebas unitarias y de integración. Los resultados, las incidencias y lo pendiente están en el [informe de verificación](VERIFICATION.md). Esta sección describe lo que deben cubrir las pruebas. Cada módulo agrega las suyas cuando se implementa.
 
 ### Unit Tests
 
@@ -2320,7 +2343,7 @@ A través de la API y contra PostgreSQL migrado con Flyway. Deben ser repetibles
 
 ### End-to-End Tests
 
-Pruebas funcionales manuales de los casos de uso CU-001 a CU-007. No sustituyen a las pruebas automatizadas. El rendimiento (RNF-007) y el respaldo (RNF-006) requieren un plan aparte.
+Pruebas funcionales manuales de los casos de uso CU-001 a CU-007. No sustituyen a las pruebas automatizadas. El rendimiento (RNF-007) y el respaldo (RNF-006) tienen sus propias pruebas.
 
 **Preparación:** ambiente con versión identificable y base de datos aislada; un Administrador, un Cajero activo, un usuario desactivado y credenciales inválidas; productos activos y desactivados con existencias y precios conocidos.
 
