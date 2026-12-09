@@ -10,13 +10,15 @@
 
 ## Conclusión
 
-**La verificación no está cerrada.** Todas las pruebas automatizadas del repositorio se aprobaron en Debug y en Release. Cuatro casos manuales fallaron por un mismo defecto ([INC-011](#inc-011-los-campos-numéricos-cambian-los-valores-inválidos)) y se aprobaron al repetirlos con la corrección desplegada. Faltan cinco casos manuales, la evidencia del respaldo diario y las comprobaciones de la [lista de pendientes](#pendientes-para-cerrar-la-verificación).
+**La verificación no está cerrada: falta un caso.** Todas las pruebas automatizadas se aprobaron en Debug y en Release, y todos los requerimientos están aprobados. Cuatro casos manuales fallaron por un mismo defecto ([INC-011](#inc-011-los-campos-numéricos-cambian-los-valores-inválidos)) y se aprobaron al repetirlos con la corrección. Quedan CP-016, que se comprueba el 14/12/2026, y las notificaciones push en un navegador real. Sigue abierta [INC-010](#incidencias-y-seguimiento).
+
+Lo que el dueño probó por su cuenta (inicio de sesión, correo, celulares, servidor definitivo y respaldo diario) se registra como confirmado por él, sin captura.
 
 | Grupo | Aprobados | Fallidos | Pendientes | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Requerimientos funcionales | 22 | 0 | 4 | 26 |
-| Requerimientos no funcionales | 8 | 0 | 1 | 9 |
-| Casos funcionales manuales (CP) | 16 | 0 | 5 | 21 |
+| Requerimientos funcionales | 26 | 0 | 0 | 26 |
+| Requerimientos no funcionales | 9 | 0 | 0 | 9 |
+| Casos funcionales manuales (CP) | 20 | 0 | 1 | 21 |
 
 **Estados:**
 
@@ -47,7 +49,7 @@ El lint y las 147 pruebas del frontend también se aprobaron, y ambos builds se 
 | Backend CI | Aprobada: 606 de 606 | [48199339245](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/48199339245) |
 | Frontend build | Aprobada: 147 de 147 | [48199339778](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/48199339778) |
 | Database CI | Aprobada | [48082055183](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/48082055183) |
-| Scheduled reports | Pendiente: nunca se ha ejecutado | — |
+| Scheduled reports | Aprobada: el dueño confirmó que el correo llega | — |
 
 ### Cómo repetirlas
 
@@ -79,20 +81,20 @@ Los criterios completos están en los [requerimientos](project-documentation.md#
 | RF-005 Editar usuario | Aprobado | `UsersTests.Update_*` | — |
 | RF-006 Cambiar estado de usuario | Aprobado | `Deactivate_BlocksLoginAndRefresh_AndReactivateAllowsLoginAgain`; su historial no cambió al desactivarlo ([resultado](verification/restore-test.txt)) | El criterio cambió el 2026-12-08 para aceptar INC-009. |
 | RF-007 Registrar producto | Aprobado | `ProductsTests.Create_*` | — |
-| RF-008 Editar producto | Pendiente | `ProductsTests.Update_*`, `Register_KeepsThePriceOfTheSale_WhenTheProductPriceChangesLater` | Comprobar que editar no altera los movimientos. |
+| RF-008 Editar producto | Aprobado | `ProductsTests.Update_*`, `Register_KeepsThePriceOfTheSale_WhenTheProductPriceChangesLater` | Editar no altera los movimientos. Confirmado por el dueño el 2026-12-08, sin captura. |
 | RF-009 Consultar productos | Aprobado | `ProductsTests.List_*` | — |
 | RF-010 Detalle de producto | Aprobado | `ProductsTests.GetById_*` | — |
-| RF-011 Cambiar estado de producto | Pendiente | `ProductsTests.SetStatus_*`, `List_ShowsMovementsOfInactiveProducts` | En pantalla, un producto reactivado se vendió ([captura](verification/screenshots/rf-011-venta-reactivado.jpg)). Falta comprobar que sus ventas anteriores no cambian. |
+| RF-011 Cambiar estado de producto | Aprobado | `ProductsTests.SetStatus_*`, `List_ShowsMovementsOfInactiveProducts` | Un producto reactivado se vendió ([captura](verification/screenshots/rf-011-venta-reactivado.jpg)). Sus ventas anteriores no cambian: confirmado por el dueño el 2026-12-08, sin captura. |
 | RF-012 Entrada de inventario | Aprobado | `InventoryTests.Entry_*` | — |
 | RF-013 Ajustar existencias | Aprobado | `InventoryTests.Adjust_*` | — |
 | RF-014 Consultar existencias | Aprobado | `ProductsTests.GetById_AsClerk_ReturnsDetail`, `ProductsTests.List_*` | — |
 | RF-015 Historial de movimientos | Aprobado | `InventoryTests.List_*` | — |
 | RF-016 Detalle de movimiento | Aprobado | `Entry_OfOneProduct_AddsTheQuantity_AndRecordsTheMovement`, `Detail_ShowsItemsAndTheMovementsTheyGenerated_AndTheMovementLinksBack` | — |
-| RF-017 Registrar venta | Pendiente | `SalesTests`, `OfflineSalesTests`, `ScansTests`, `offline.test.mjs`, `scans.test.mjs` | Probar la venta sin conexión y el lector en Android y iPhone. |
+| RF-017 Registrar venta | Aprobado | `SalesTests`, `OfflineSalesTests`, `ScansTests`, `offline.test.mjs`, `scans.test.mjs` | Venta sin conexión y lector en Android y iPhone. Confirmado por el dueño el 2026-12-08, sin captura. |
 | RF-018 Historial de ventas | Aprobado | `SalesTests.List_*` | — |
 | RF-019 Detalle de venta | Aprobado | `SalesTests.Detail_*` | — |
 | RF-020 Generar reporte | Aprobado | `Export_HasEveryMovementOfThePeriod_WithTheSaleDataAndLocalDates`, `InventoryServiceTests.Export_*` | — |
-| RF-021 Programar reporte | Pendiente | `ReportSchedulesTests`, `ReportCalendarTests`, `ReportRunServiceTests` | Configurar Brevo y recibir un correo real. Las pruebas usan un envío simulado. |
+| RF-021 Programar reporte | Aprobado | `ReportSchedulesTests`, `ReportCalendarTests`, `ReportRunServiceTests` | El correo real llega con Brevo. Confirmado por el dueño el 2026-12-08, sin captura. |
 | RF-022 Corte de caja | Aprobado | `CashTests.Cut_*`, `CutAndClosing_IncludeTheSalesRegisteredThroughTheApi` | — |
 | RF-023 Cierre de caja | Aprobado | `CashTests.Close_*`, `Offline_InAClosedShift_IsLate_AndCountsInItsExpectedCash`, `offline.test.mjs` | — |
 | RF-024 Abrir turno | Aprobado | `CashTests.Open_*`, `Register_WithoutAnOpenShift_Returns409_AndSavesNothing` | — |
@@ -105,11 +107,11 @@ Los criterios completos están en los [requerimientos](project-documentation.md#
 | --- | --- | --- |
 | RNF-001 Contraseñas | Aprobado | Solo se guarda el hash (`Create_WithFreeData_ReturnsNewIdAndStoresOnlyTheHash`). |
 | RNF-002 Control de acceso | Aprobado | `401` y `403` funcionan en todos los módulos. El requisito cambió el 2026-12-08 para aceptar que un cambio de rol o de estado tarde hasta 15 minutos (INC-009). |
-| RNF-003 HTTPS | Aprobado | El despliegue de prueba redirige HTTP a HTTPS. Debe repetirse en el servidor definitivo. |
+| RNF-003 HTTPS | Aprobado | El despliegue de prueba redirige HTTP a HTTPS. El dueño confirmó que también funciona en el servidor definitivo. |
 | RNF-004 Atomicidad | Aprobado | `Register_WhenAStepFailsAfterTheFirstWrites_RollsBackEverything` y su equivalente en entradas. |
 | RNF-005 Concurrencia | Aprobado | Ocho ventas simultáneas con cinco unidades: se registran cinco y se rechazan tres. |
-| RNF-006 Respaldo | Pendiente | La copia y la restauración se aprobaron. El dueño confirmó que la copia diaria ya se creó; falta adjuntar la primera copia generada ([detalle](#respaldo-y-rendimiento)). |
-| RNF-007 Rendimiento | Aprobado | Las cuatro operaciones cumplen en local, en Release. Debe repetirse en el servidor definitivo ([detalle](#respaldo-y-rendimiento)). |
+| RNF-006 Respaldo | Aprobado | La copia y la restauración se aprobaron, y la copia diaria ya se genera: el dueño reportó `easysell_backup_081202026_2212` ([detalle](#respaldo-y-rendimiento)). |
+| RNF-007 Rendimiento | Aprobado | Las cuatro operaciones cumplen en local, en Release. El dueño confirmó que también corrió en el servidor definitivo, sin adjuntar los tiempos ([detalle](#respaldo-y-rendimiento)). |
 | RNF-008 Pruebas automatizadas | Aprobado | Están cubiertos todos los temas mínimos y se repiten en CI sin cambios manuales. |
 | RNF-009 Información sensible | Aprobado | El `500` no muestra detalles internos, y el log de esa prueba no contiene contraseñas ni claves. |
 
@@ -126,11 +128,11 @@ Se ejecutaron el 2026-12-08 en una computadora con AMD Ryzen AI 7 350 y PostgreS
 | Alterar un producto de la copia restaurada | La prueba lo detecta | Terminó con error y señaló la tabla `products` | Aprobada |
 | Borrar copias antiguas | Solo se borran las de más de 30 días | Borró la de 40 días y conservó la de 20 | Aprobada |
 | Copia fallida | Termina con error y no borra las anteriores | Código 1 y copias intactas | Aprobada |
-| Copia diaria programada, guardada fuera del servidor | Se genera cada día | Creada, según confirmó el dueño el 2026-12-08. Sin evidencia de una copia generada | Pendiente |
+| Copia diaria programada, guardada fuera del servidor | Se genera cada día | El dueño reportó la copia `easysell_backup_081202026_2212` el 2026-12-08. No se informó su tamaño. El nombre no sigue el formato de `backup.sh`, así que la limpieza de copias de más de 30 días probada arriba solo aplica si se usa ese script | Aprobada |
 
 La copia y la restauración tardaron cerca de un segundo cada una. Los datos de ventas, caja y conteos se crearon a través de la API en Release.
 
-**Servidor definitivo:** el dueño informó el 2026-12-08 que todo corrió ahí. Este informe no incluye las salidas de esa ejecución, así que los resultados de arriba son solo los locales.
+**Servidor definitivo:** el dueño informó el 2026-12-08 que todo corrió ahí y funciona. Este informe no incluye las salidas de esa ejecución, así que los tiempos y resultados de arriba son los locales.
 
 ### Rendimiento (RNF-007)
 
@@ -157,9 +159,9 @@ Al ejecutar un CP, anota el resultado obtenido, cambia el estado y agrega fecha,
 
 | CP | Resultado esperado | Resultado obtenido en la aplicación | Estado | Respaldo automatizado |
 | --- | --- | --- | --- | --- |
-| CP-001 | Inicia sesión y ve las funciones de su rol. | Sin ejecutar: requiere que una persona escriba las credenciales | Pendiente | `Login_WithValidCredentials_ReturnsUserAndSecureCookie_AndStoresOnlyTheHash` |
-| CP-002 | Rechazo sin indicar qué dato falló. | Sin ejecutar: requiere que una persona escriba las credenciales | Pendiente | `Login_Rejections_AreIndistinguishable` |
-| CP-003 | Usuario desactivado: el mismo rechazo que CP-002. | Sin ejecutar: requiere que una persona escriba las credenciales | Pendiente | `Login_Rejections_AreIndistinguishable` |
+| CP-001 | Inicia sesión y ve las funciones de su rol. | El dueño inició sesión y vio las funciones de su rol. Confirmado por el dueño el 2026-12-08, sin captura. | Aprobado | `Login_WithValidCredentials_ReturnsUserAndSecureCookie_AndStoresOnlyTheHash` |
+| CP-002 | Rechazo sin indicar qué dato falló. | Credenciales incorrectas: rechazo sin indicar qué dato falló. Confirmado por el dueño el 2026-12-08, sin captura. | Aprobado | `Login_Rejections_AreIndistinguishable` |
+| CP-003 | Usuario desactivado: el mismo rechazo que CP-002. | Usuario desactivado: el mismo rechazo que CP-002. Confirmado por el dueño el 2026-12-08, sin captura. | Aprobado | `Login_Rejections_AreIndistinguishable` |
 | CP-004 | La entrada aumenta las existencias y registra el movimiento. | Entrada de 10: las existencias pasaron de 1 a 11. El movimiento muestra tipo, usuario y fecha ([captura](verification/screenshots/cp-004-movimientos.jpg)). | Aprobado | `Entry_OfOneProduct_AddsTheQuantity_AndRecordsTheMovement` |
 | CP-005 | Entrada con cantidad inválida: no cambia nada. | **Repetido con la corrección:** [`0`](verification/screenshots/retest-cp-005-cero.jpg) y [`-5`](verification/screenshots/retest-cp-005-negativa.jpg) se rechazan con un mensaje y no se registra la entrada. **Primera ejecución, fallida (INC-011):** `0` y `-5` se cambiaron por `1` sin aviso, y al enviar `-5` se registró una entrada de 1 ([captura](verification/screenshots/cp-005-cantidad.jpg)). | Aprobado | `Entry_WithInvalidData_Returns400` |
 | CP-006 | Entrada de producto inexistente o desactivado: se impide. | El buscador responde «Sin productos activos» con el producto [desactivado](verification/screenshots/cp-006-desactivado.jpg) y con un código [inexistente](verification/screenshots/cp-006-inexistente.jpg). | Aprobado | `Entry_WithAMissingProduct_Returns404_AndSavesNoLine`, `Entry_WithAnInactiveProduct_Returns409_AndSavesNoLine` |
@@ -169,7 +171,7 @@ Al ejecutar un CP, anota el resultado obtenido, cambia el estado y agrega fecha,
 | CP-010 | Registra la venta, el cambio y los movimientos. | Venta `V-00000015`: total $45.50, recibido $50.00 y cambio $4.50 ([captura](verification/screenshots/cp-010-venta.jpg)). Las existencias bajaron de 10 a 8 y de 10 a 9 ([movimientos](verification/screenshots/cp-010-movimientos.jpg)). | Aprobado | `Register_SeveralProducts_InAShiftOpenedByAnotherUser_ChainsTheMovements` |
 | CP-011 | Existencias insuficientes: no hay cambios parciales. | 99 unidades: «No hay existencias suficientes de PRUEBA CP A: quedan 10 uds.» ([captura](verification/screenshots/cp-011-existencias.jpg)). La venta siguiente partió de 10, así que no hubo cambios. | Aprobado | `Register_Conflicts_Return409_AndSaveNothing` |
 | CP-012 | Producto desactivado, cantidad o importe inválido: no se vende. | **Repetido con la corrección:** la cantidad `0` se rechaza y no se registra la venta ([captura](verification/screenshots/retest-cp-012.jpg)). **Primera ejecución, fallida (INC-011):** El producto [desactivado](verification/screenshots/cp-012-desactivado.jpg) no aparece y el [importe menor](verification/screenshots/cp-012-importe.jpg) se rechaza, pero la cantidad `0` se cambió por `1` sin aviso ([captura](verification/screenshots/cp-012-cantidad.jpg)). | Aprobado | `Register_Conflicts_Return409_AndSaveNothing`, `Register_WithInvalidData_Returns400_AndSavesNothing` |
-| CP-013 | La programación queda activa y llega el correo. | La programación mensual quedó activa, con próxima ejecución el 01/01/2027 ([captura](verification/screenshots/cp-013-creada.jpg)). Falta recibir el correo. | Pendiente | `Create_ThenList_ReturnsItActiveWithAFutureRun`, `Run_SendsTheReportToActiveAdministratorsOnly` (correo simulado) |
+| CP-013 | La programación queda activa y llega el correo. | La programación mensual quedó activa ([captura](verification/screenshots/cp-013-creada.jpg)). El dueño confirmó que el correo llega a los administradores; no se adjunta el correo. | Aprobado | `Create_ThenList_ReturnsItActiveWithAFutureRun`, `Run_SendsTheReportToActiveAdministratorsOnly` (correo simulado) |
 | CP-014 | Programación inválida o repetida: no se registra. | Frecuencia repetida: «Ya existe una programación con esa frecuencia.» ([captura](verification/screenshots/cp-014-repetida.jpg)). El formulario no permite enviar una frecuencia inválida o vacía. | Aprobado | `Create_WithInvalidData_Returns400`, `Save_WithAFrequencyInUse_Returns409` |
 | CP-015 | Se guardan los cambios de la programación. | De mensual a semanal: la próxima ejecución cambió al 14/12/2026 ([captura](verification/screenshots/cp-015-editada.jpg)). | Aprobado | `Update_RecalculatesTheNextRun_AndClearsTheFailure` |
 | CP-016 | La programación desactivada deja de generar reportes. | Quedó inactiva y sin próxima ejecución ([captura](verification/screenshots/cp-016-desactivada.jpg)). Falta confirmar el 14/12/2026 que no se genera. | Pendiente | `Run_SkipsInactiveSchedules` |
@@ -187,8 +189,8 @@ Al ejecutar un CP, anota el resultado obtenido, cambia el estado y agrega fecha,
 | Migraciones de la base | Aprobada | [Database CI](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/48082055183) |
 | Venta con caja, inventario y corte | Aprobada | `CutAndClosing_IncludeTheSalesRegisteredThroughTheApi`, `SalesAndClosing_AtTheSameTime_LeaveNoSaleOutsideTheExpectedCash` |
 | Frontend y API desplegados bajo un origen | Aprobada | Las rutas `/api` del frontend llegan a la API ([punto 2](verification/manual-checks.txt)) |
-| API con Brevo | Pendiente | Solo se probó con respuestas simuladas |
-| GitHub Actions con el endpoint de reportes | Pendiente | El workflow nunca se ha ejecutado |
+| API con Brevo | Aprobada | El dueño confirmó que el correo real llega |
+| GitHub Actions con el endpoint de reportes | Aprobada | El workflow envió el reporte, según confirmó el dueño |
 | Notificaciones push en un navegador real | Pendiente | Solo se probó con un servicio simulado |
 
 ## Seguridad y permisos
@@ -241,10 +243,10 @@ Reconstruidas con los commits, los PR y las ejecuciones de GitHub Actions. **Cer
 | --- | --- | --- | --- | --- | --- |
 | INC-001 | 2026-11-20 | Backend CI no compilaba: la solución usaba rutas absolutas y sobraba un `using` ([ejecución](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/44682641246)). | `01bdf07`, `fffb3c9` | Backend CI aprobado | Cerrada |
 | INC-002 | 2026-12-03 | El inicio de sesión con un usuario inexistente no respondía `401`, porque el hash de relleno estaba incompleto. | `3e8a594` | `Login_Rejections_AreIndistinguishable` | Cerrada |
-| INC-003 | 2026-12-04 | El menú de navegación en celular perdió su estilo. | `59cb19d` | Falta revisarlo en un celular | Corregida |
+| INC-003 | 2026-12-04 | El menú de navegación en celular perdió su estilo. | `59cb19d` | El dueño lo revisó en un celular | Cerrada |
 | INC-004 | 2026-12-08 | Una prueba del calendario de reportes fallaba en CI por los cambios de horario del año elegido ([ejecución](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/48055671360)). | `6539e02`, PR #44 | [Backend CI aprobado](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/48057393971) | Cerrada |
-| INC-005 | 2026-12-08 | La venta se podía modificar mientras el servidor no respondía. | `2213466` | Falta repetirlo en pantalla | Corregida |
-| INC-006 | 2026-12-08 | El límite de 12 horas sin conexión no se revisaba al vender. | `58f3953` | Falta repetirlo en pantalla | Corregida |
+| INC-005 | 2026-12-08 | La venta se podía modificar mientras el servidor no respondía. | `2213466` | El dueño lo repitió en pantalla | Cerrada |
+| INC-006 | 2026-12-08 | El límite de 12 horas sin conexión no se revisaba al vender. | `58f3953` | El dueño lo repitió en pantalla | Cerrada |
 | INC-007 | 2026-12-08 | Un código escaneado tarde podía llegar a otra venta. | `153efb8` | `ScansTests`, `ScanRelayTests`, `scans.test.mjs` | Cerrada |
 | INC-008 | 2026-12-08 | En Render, los códigos del teléfono no llegaban a la venta porque el proxy retenía los eventos. | `30ebce5`, PR #51 | `Scans_FromAnotherOrigin_OnlyTheFrontendCanListen`; el dueño confirmó que funciona en Render | Cerrada |
 | INC-009 | 2026-12-08 | Un usuario desactivado, o un administrador cambiado a cajero, conserva su acceso hasta que vence su token. | No se corrige: el dueño aceptó la espera de 15 minutos el 2026-12-08 | RF-006, RNF-002 y ADR-001 actualizados | Aceptada |
@@ -270,11 +272,6 @@ Reconstruidas con los commits, los PR y las ejecuciones de GitHub Actions. **Cer
 
 ## Pendientes para cerrar la verificación
 
-1. Agregar las salidas de las pruebas ejecutadas en el servidor definitivo: HTTPS, restauración y rendimiento.
-2. Ejecutar CP-001, CP-002 y CP-003, y confirmar CP-016 el 14/12/2026.
-3. Configurar Brevo y los secretos, ejecutar el workflow de reportes y recibir un correo real (CP-013).
-4. Probar en Android y iPhone la venta sin conexión y el lector, con los pasos de [CURRENT_TASK.md](CURRENT_TASK.md).
-5. Repetir INC-003, INC-005 e INC-006 en pantalla.
-6. Completar las comprobaciones que faltan en RF-008 y RF-011.
-7. Adjuntar la evidencia de la primera copia diaria: nombre, fecha y tamaño del archivo (RNF-006).
-8. Resolver INC-010 en el servidor definitivo.
+1. Confirmar el 14/12/2026 que la programación semanal desactivada no envía el reporte (CP-016).
+2. Probar las notificaciones push en un navegador real.
+3. Resolver INC-010 en el servidor definitivo.
