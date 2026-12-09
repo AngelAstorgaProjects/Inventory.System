@@ -58,6 +58,10 @@ TestResults/
 
 *.log
 logs/
+
+# Database backups
+*.dump
+*.dump.partial
 Logs/
 
 # =========================
