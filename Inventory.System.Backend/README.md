@@ -48,3 +48,14 @@ dotnet test .\Inventory.System.Tests
 La variable de entorno `INVENTORY_TEST_DB`, si existe, tiene prioridad sobre el archivo.
 
 Para crear las tablas y funciones en esa base, agrega `[environments.test]` a `flyway.user.toml` (ver su ejemplo) y ejecuta desde Git Bash: `bash ../Inventory.System.Database/tools/flyway.sh migrate --environment test`.
+
+### Prueba de rendimiento
+
+Comprueba los tiempos de RNF-007: 5 usuarios trabajan a la vez durante un minuto contra la API en Release, con 5,000 productos y 50,000 movimientos. Necesita Node.js, las herramientas de PostgreSQL en el PATH y la base de pruebas migrada, de la que solo copia las tablas. Desde Git Bash:
+
+```bash
+read -rsp 'Contraseña de PostgreSQL: ' PGPASSWORD && export PGPASSWORD
+bash performance/run.sh
+```
+
+Crea una base temporal y la borra al terminar. Falla si el 95 % de las peticiones de una operación no cumple su tiempo o si alguna responde con error. Si el puerto 5490 está ocupado, indica otro con `API_PORT`.
