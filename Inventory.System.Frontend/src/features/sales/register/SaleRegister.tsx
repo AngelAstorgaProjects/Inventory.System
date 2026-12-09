@@ -17,12 +17,11 @@ import { listenToScans } from "../scan/saleScans";
 import { registerSale } from "../salesApi";
 import {
   addSaleLine,
-  amountMax,
   changeOf,
   exceedsStock,
   insufficientStockCode,
+  isValidQuantity,
   lineSubtotal,
-  quantityMax,
   quantityMin,
   refreshLines,
   removeSaleLine,
@@ -209,10 +208,8 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
           <h2 id="sale-search-title">Agregar productos</h2>
         </div>
         <div className="entry-picker">
-          {/* No value: after each pick the picker is ready for the next product */}
           <ConfigProvider componentDisabled={locked}>
             <ProductPicker
-              value={null}
               search={findProducts}
               onPick={(product) => edit((current) => addSaleLine(current, product))}
               placeholder={saleText.pickerPlaceholder}
@@ -275,17 +272,15 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
             <div className="cart-line-bottom">
               <InputNumber<number>
                 aria-label={`Cantidad de ${line.productName}`}
-                min={quantityMin}
-                max={quantityMax}
-                precision={0}
                 value={line.quantity}
                 disabled={locked}
-                status={exceedsStock(line) ? "warning" : undefined}
+                status={!isValidQuantity(line) ? "error" : exceedsStock(line) ? "warning" : undefined}
                 onChange={(quantity) => edit((current) => setLineQuantity(current, line.productId, quantity ?? quantityMin))}
               />
               <span>{money(line.unitPrice)} c/u</span>
               <strong>{money(lineSubtotal(line))}</strong>
             </div>
+            {!isValidQuantity(line) && <p className="out-of-stock small-copy">{saleText.invalidQuantity}</p>}
             {exceedsStock(line) && <p className="out-of-stock small-copy">{saleText.overStock(line.stockQuantity)}</p>}
           </div>
         ))}
@@ -297,8 +292,6 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
         <InputNumber<number>
           id="sale-amount-received"
           className="full-width"
-          min={0}
-          max={amountMax}
           step={0.01}
           prefix="$"
           suffix="MXN"

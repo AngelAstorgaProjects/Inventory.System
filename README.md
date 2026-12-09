@@ -51,4 +51,5 @@ Abre la URL que imprima Vite, normalmente [http://localhost:5173](http://localho
 
 - [Flujo de trabajo con Git y convención de ramas](docs/git-workflow.md)
 - [Documentación del proyecto](docs/project-documentation.md)
+- [Informe de verificación](docs/VERIFICATION.md)
 - [Scripts y configuración de Flyway](Inventory.System.Database/README.md)

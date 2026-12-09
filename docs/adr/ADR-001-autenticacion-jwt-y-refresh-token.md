@@ -37,6 +37,11 @@ una lista de JWT revocados ni se consultará la revocación de la sesión en cad
 solicitud para invalidar anticipadamente el access token por cierre de sesión.
 Las sesiones de otros dispositivos no se cerrarán.
 
+Lo mismo se acepta al desactivar a un usuario o cambiar su rol (decisión del
+2026-12-08): el JWT ya emitido conserva su acceso hasta vencer, 15 minutos como
+máximo. No se consultará el estado del usuario en cada solicitud.
+`Jwt:AccessTokenMinutes` no deberá superar 15.
+
 ## Justificación
 
 La corta vigencia limita el tiempo útil de un JWT filtrado; el hash persistido permite validar el refresh token sin guardar su valor original, y la rotación hace que el token anterior deje de servir tras una renovación exitosa.
@@ -55,6 +60,7 @@ La corta vigencia limita el tiempo útil de un JWT filtrado; el hash persistido 
 
 ### Riesgos
 
+* Un usuario desactivado o degradado puede seguir operando con su rol anterior durante esa ventana.
 * Un JWT de acceso conservado antes del cierre de sesión podrá seguir usándose
   hasta expirar; esta ventana se acepta y queda limitada por su corta vigencia.
 * Si dos renovaciones simultáneas presentan el mismo token, una puede invalidar a la otra; se requiere coordinación cliente y manejo server-side cuidadoso.

@@ -4,7 +4,7 @@ import { normalize } from "../../../shared/format.ts";
 
 // Same limits as the API: StockCount.MaxItems and the int of counted_stock
 export const maxProducts = 5_000;
-export const countedMax = 2_147_483_647;
+const countedMax = 2_147_483_647;
 
 // Product id → counted units. A product without an entry is not counted, which is not the same as 0.
 export type CountDraft = Record<number, number>;
@@ -34,6 +34,16 @@ export function countSummary(products: ProductListItem[], draft: CountDraft) {
     counted: differences.length,
     differences: differences.filter((difference) => difference !== 0).length,
   };
+}
+
+// Names the product: it may be on another page of the list
+export function countError(products: ProductListItem[], draft: CountDraft) {
+  if (countSummary(products, draft).counted > maxProducts) return countText.tooMany;
+  const invalid = products.find(({ id }) => {
+    const counted = draft[id];
+    return counted !== undefined && !(Number.isInteger(counted) && counted >= 0 && counted <= countedMax);
+  });
+  return invalid ? countText.invalidCounted(invalid.name) : null;
 }
 
 export function searchProducts(products: ProductListItem[], search: string) {
@@ -102,6 +112,8 @@ export const countText = {
     `Contaste ${counted} de ${total} productos, ${differences} con diferencia. ` +
     "Los productos sin contar no se guardan y el conteo ya no se podrá editar.",
   tooMany: `Un conteo admite máximo ${maxProducts.toLocaleString("es-MX")} productos.`,
+  invalidCounted: (productName: string) =>
+    `La cantidad real de ${productName} debe ser un entero entre 0 y ${countedMax.toLocaleString("es-MX")}.`,
   saved: "Conteo guardado.",
   draftNotSaved:
     "Este navegador no permite guardar el avance: si recargas la página, se perderá.",

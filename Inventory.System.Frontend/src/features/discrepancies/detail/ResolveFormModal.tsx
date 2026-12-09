@@ -68,8 +68,6 @@ export function ResolveFormModal({ stockCountId, items, onSaved, onClose }: Reso
                   ]}
                 >
                   <InputNumber<number>
-                    min={0}
-                    precision={0}
                     aria-label={`Existencia final de ${item.productName}`}
                     className="full-width"
                   />

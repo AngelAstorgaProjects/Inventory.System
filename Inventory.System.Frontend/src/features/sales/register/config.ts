@@ -30,6 +30,9 @@ export const saleTotal = (lines: Pick<SaleLine, "unitPrice" | "quantity">[]) =>
 
 export const unitCount = (lines: SaleLine[]) => lines.reduce((units, line) => units + line.quantity, 0);
 
+export const isValidQuantity = ({ quantity }: SaleLine) =>
+  Number.isInteger(quantity) && quantity >= quantityMin && quantity <= quantityMax;
+
 export const exceedsStock = (line: SaleLine) => line.quantity > line.stockQuantity;
 
 // A product already in the sale gets one more unit instead of a second line.
@@ -70,8 +73,7 @@ export function changeOf(total: number, amountReceived: number) {
 export function saleError(lines: SaleLine[], amountReceived: number | null): string | null {
   if (!lines.length) return "Agrega al menos un producto.";
   if (lines.length > maxItems) return `Una venta admite máximo ${maxItems} productos.`;
-  if (lines.some((line) => !Number.isInteger(line.quantity) || line.quantity < quantityMin || line.quantity > quantityMax))
-    return `Cada cantidad debe ser un entero entre ${quantityMin} y ${quantityMax.toLocaleString("es-MX")}.`;
+  if (!lines.every(isValidQuantity)) return saleText.invalidQuantity;
   const total = saleTotal(lines);
   if (total > amountMax) return "El total no puede pasar de $99,999,999.99.";
   if (amountReceived === null) return "Escribe el importe recibido.";
@@ -97,6 +99,7 @@ export const saleText = {
   scanWhileCharging: "Llegó mientras se cobraba. Escanéalo de nuevo en la siguiente venta.",
   scanWhileUnconfirmed: "Esta venta espera confirmación y sus productos no pueden cambiar.",
   emptyLines: "Agrega productos con el buscador o leyendo su código de barras.",
+  invalidQuantity: `Cada cantidad debe ser un entero entre ${quantityMin} y ${quantityMax.toLocaleString("es-MX")}.`,
   overStock: (stock: number) => `Solo hay ${Math.max(stock, 0)} uds. registradas.`,
   refreshed: "Actualizamos precios y existencias. Revisa la venta y confírmala de nuevo.",
   offlineTooLong: "Este dispositivo lleva más de 12 horas sin contactar al servidor. Conéctalo para seguir vendiendo.",
