@@ -1,6 +1,6 @@
 # Pruebas unitarias
 
-Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 214 pruebas que generan 284 casos, y el frontend tiene 145 pruebas. En la ejecución del 2026-12-08 se aprobaron todas.
+Comprueban piezas aisladas, sin base de datos ni red. El backend tiene 214 pruebas que generan 284 casos, y el frontend tiene 147 pruebas. En la ejecución del 2026-12-08 se aprobaron todas.
 
 Las pruebas de la API con PostgreSQL están en [Pruebas de integración](integration-tests.md).
 
@@ -422,12 +422,12 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | Ventas | 15 |
 | Ventas sin conexión | 26 |
 | Teléfono como lector | 18 |
-| Discrepancias | 10 |
+| Discrepancias | 11 |
 | Notificaciones | 3 |
-| Colores | 3 |
+| Colores | 4 |
 | Inicio | 1 |
 | Reportes programados | 5 |
-| **Total** | **145** |
+| **Total** | **147** |
 
 ### Sesión y peticiones
 
@@ -635,6 +635,7 @@ Usan el ejecutor de pruebas de Node.js. Revisan cálculos, reglas de los formula
 | --- | --- |
 | `an empty quantity is not counted, and zero is` | Un campo vacío no cuenta como cero. |
 | `the summary and the request only include the counted products still listed` | El resumen y la solicitud solo incluyen productos contados que siguen activos. |
+| `a count with an invalid quantity is refused and names the product` | Una cantidad negativa, con decimales o demasiado grande impide terminar el conteo, y el mensaje indica el producto. |
 | `products are searched by name without accents or by barcode` | Se busca por nombre sin acentos o por código. |
 | `a damaged draft is ignored` | Un borrador dañado se ignora. |
 | `getActiveProducts asks for every page and lists each product once` | Se cargan todas las páginas sin repetir productos. |

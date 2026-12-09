@@ -54,7 +54,7 @@ export function AdjustmentFormModal({ product, onSaved, onClose }: AdjustmentFor
               }),
             ]}
           >
-            <InputNumber<number> min={0} precision={0} placeholder="Real" aria-label="Cantidad real" className="full-width" />
+            <InputNumber<number> placeholder="Real" aria-label="Cantidad real" className="full-width" />
           </Form.Item>
         )}
       </ProductLines>

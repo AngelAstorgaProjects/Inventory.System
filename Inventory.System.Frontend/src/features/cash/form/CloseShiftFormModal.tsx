@@ -51,7 +51,7 @@ export function CloseShiftFormModal({ shift, onSaved, onClose }: { shift: CashSh
         ]}
       />
       <Form.Item name="countedCash" label="Efectivo contado" rules={cashFormRules.countedCash}>
-        <InputNumber<number> min={0} step={0.01} prefix="$" suffix="MXN" className="full-width" autoFocus />
+        <InputNumber<number> step={0.01} prefix="$" suffix="MXN" className="full-width" autoFocus />
       </Form.Item>
       <ClosingPreview shift={shift} />
       <p className="muted form-note">{cashFormText.closeNote}</p>

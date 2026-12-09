@@ -74,7 +74,6 @@ export function ProductFormModal({
         <InputNumber<number>
           prefix="$"
           suffix="MXN"
-          min={0}
           precision={2}
           className="full-width"
         />

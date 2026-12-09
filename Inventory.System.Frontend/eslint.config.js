@@ -18,5 +18,11 @@ export default defineConfig([
     languageOptions: {
       globals: globals.browser,
     },
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: "JSXOpeningElement[name.name='InputNumber'] > JSXAttribute[name.name=/^(min|max)$/], JSXOpeningElement[name.name='InputNumber'] > JSXAttribute[name.name='precision'][value.expression.value=0]",
+        message: 'InputNumber replaces an invalid value without telling the user. Check it with a form rule or before saving.',
+      }],
+    },
   },
 ])

@@ -13,12 +13,11 @@ import { DifferenceText } from "../DifferenceText";
 import { ProductMovementsDrawer } from "../ProductMovementsDrawer";
 import { getActiveProducts, registerStockCount } from "../stockCountsApi";
 import {
-  countedMax,
+  countError,
   countSummary,
   countText,
   differenceOf,
   loadDraft,
-  maxProducts,
   saveDraft,
   searchProducts,
   setCounted,
@@ -97,8 +96,9 @@ export function StockCountForm({ onSaved, onClose }: { onSaved: (id: string) => 
   }
 
   function finish() {
-    if (counted > maxProducts) {
-      setError(countText.tooMany);
+    const invalid = countError(products, draft);
+    if (invalid) {
+      setError(invalid);
       return;
     }
     modal.confirm({
@@ -134,11 +134,9 @@ export function StockCountForm({ onSaved, onClose }: { onSaved: (id: string) => 
     <InputNumber<number>
       aria-label={`Cantidad real de ${product.name}`}
       placeholder="Real"
-      min={0}
-      max={countedMax}
-      precision={0}
       inputMode="numeric"
       value={draft[product.id] ?? null}
+      status={countError([product], draft) ? "error" : undefined}
       onChange={(value) => edit(setCounted(draft, product.id, value))}
     />
   );
