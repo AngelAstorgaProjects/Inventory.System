@@ -3,20 +3,20 @@
 | Dato | Valor |
 | --- | --- |
 | Fecha | 2026-12-08 |
-| Versión | Commit `780d597`. Las correcciones de INC-011 (`9d767e8`) e INC-012 (`b749e43`) son posteriores |
+| Versión | Commit `780d597`. Los casos fallidos se repitieron con `dc9cccd`, que incluye las correcciones de INC-011 e INC-012 |
 | Entorno local | Windows 11, .NET SDK 10.0.401, Node.js 26.5.0, pnpm 11.20.0, PostgreSQL con la base `inventory_system_test` |
 | Otros entornos | GitHub Actions (Ubuntu, PostgreSQL 18) y despliegue de prueba en Render |
 | Ejecución | Claude Code, a petición del dueño del repositorio |
 
 ## Conclusión
 
-**La verificación no está cerrada.** Todas las pruebas automatizadas del repositorio se aprobaron en Debug y en Release, pero en el despliegue de prueba **fallaron cuatro casos manuales por el mismo defecto** ([INC-011](#inc-011-los-campos-numéricos-cambian-los-valores-inválidos)). Está corregido y comprobado en local, sin desplegar. También faltan cinco casos manuales, la evidencia del respaldo diario y las comprobaciones de la [lista de pendientes](#pendientes-para-cerrar-la-verificación).
+**La verificación no está cerrada.** Todas las pruebas automatizadas del repositorio se aprobaron en Debug y en Release. Cuatro casos manuales fallaron por un mismo defecto ([INC-011](#inc-011-los-campos-numéricos-cambian-los-valores-inválidos)) y se aprobaron al repetirlos con la corrección desplegada. Faltan cinco casos manuales, la evidencia del respaldo diario y las comprobaciones de la [lista de pendientes](#pendientes-para-cerrar-la-verificación).
 
 | Grupo | Aprobados | Fallidos | Pendientes | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Requerimientos funcionales | 18 | 4 | 4 | 26 |
+| Requerimientos funcionales | 22 | 0 | 4 | 26 |
 | Requerimientos no funcionales | 8 | 0 | 1 | 9 |
-| Casos funcionales manuales (CP) | 12 | 4 | 5 | 21 |
+| Casos funcionales manuales (CP) | 16 | 0 | 5 | 21 |
 
 **Estados:**
 
@@ -44,8 +44,8 @@ El lint y las 147 pruebas del frontend también se aprobaron, y ambos builds se 
 
 | Workflow | Resultado | Ejecución |
 | --- | --- | --- |
-| Backend CI | Aprobada: 606 de 606 | [48111051898](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/48111051898) |
-| Frontend build | Aprobada: 146 de 146, sin las correcciones de INC-011 e INC-012 | [48112472468](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/48112472468) |
+| Backend CI | Aprobada: 606 de 606 | [48199339245](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/48199339245) |
+| Frontend build | Aprobada: 147 de 147 | [48199339778](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/48199339778) |
 | Database CI | Aprobada | [48082055183](https://github.com/AngelAstorgaProjects/Inventory.System/actions/runs/48082055183) |
 | Scheduled reports | Pendiente: nunca se ha ejecutado | — |
 
@@ -83,20 +83,20 @@ Los criterios completos están en los [requerimientos](project-documentation.md#
 | RF-009 Consultar productos | Aprobado | `ProductsTests.List_*` | — |
 | RF-010 Detalle de producto | Aprobado | `ProductsTests.GetById_*` | — |
 | RF-011 Cambiar estado de producto | Pendiente | `ProductsTests.SetStatus_*`, `List_ShowsMovementsOfInactiveProducts` | En pantalla, un producto reactivado se vendió ([captura](verification/screenshots/rf-011-venta-reactivado.jpg)). Falta comprobar que sus ventas anteriores no cambian. |
-| RF-012 Entrada de inventario | **Fallido** | `InventoryTests.Entry_*` | CP-005: la pantalla registra 1 unidad al escribir una cantidad inválida (INC-011). Corregido, sin desplegar. |
-| RF-013 Ajustar existencias | **Fallido** | `InventoryTests.Adjust_*` | CP-008: la pantalla guarda 0 al escribir una cantidad negativa (INC-011). Corregido, sin desplegar. |
+| RF-012 Entrada de inventario | Aprobado | `InventoryTests.Entry_*` | — |
+| RF-013 Ajustar existencias | Aprobado | `InventoryTests.Adjust_*` | — |
 | RF-014 Consultar existencias | Aprobado | `ProductsTests.GetById_AsClerk_ReturnsDetail`, `ProductsTests.List_*` | — |
 | RF-015 Historial de movimientos | Aprobado | `InventoryTests.List_*` | — |
 | RF-016 Detalle de movimiento | Aprobado | `Entry_OfOneProduct_AddsTheQuantity_AndRecordsTheMovement`, `Detail_ShowsItemsAndTheMovementsTheyGenerated_AndTheMovementLinksBack` | — |
-| RF-017 Registrar venta | **Fallido** | `SalesTests`, `OfflineSalesTests`, `ScansTests`, `offline.test.mjs`, `scans.test.mjs` | CP-012: la pantalla cambia la cantidad 0 por 1 (INC-011). Corregido, sin desplegar. Además, falta probar la venta sin conexión y el lector en Android y iPhone. |
+| RF-017 Registrar venta | Pendiente | `SalesTests`, `OfflineSalesTests`, `ScansTests`, `offline.test.mjs`, `scans.test.mjs` | Probar la venta sin conexión y el lector en Android y iPhone. |
 | RF-018 Historial de ventas | Aprobado | `SalesTests.List_*` | — |
 | RF-019 Detalle de venta | Aprobado | `SalesTests.Detail_*` | — |
 | RF-020 Generar reporte | Aprobado | `Export_HasEveryMovementOfThePeriod_WithTheSaleDataAndLocalDates`, `InventoryServiceTests.Export_*` | — |
 | RF-021 Programar reporte | Pendiente | `ReportSchedulesTests`, `ReportCalendarTests`, `ReportRunServiceTests` | Configurar Brevo y recibir un correo real. Las pruebas usan un envío simulado. |
 | RF-022 Corte de caja | Aprobado | `CashTests.Cut_*`, `CutAndClosing_IncludeTheSalesRegisteredThroughTheApi` | — |
 | RF-023 Cierre de caja | Aprobado | `CashTests.Close_*`, `Offline_InAClosedShift_IsLate_AndCountsInItsExpectedCash`, `offline.test.mjs` | — |
-| RF-024 Abrir turno | **Fallido** | `CashTests.Open_*`, `Register_WithoutAnOpenShift_Returns409_AndSavesNothing` | CP-021: un monto negativo abre el turno con $0.00 (INC-011). Corregido, sin desplegar. |
-| RF-025 Conteo y discrepancias | Pendiente | `StockCountsTests`, `stockCounts.test.mjs` | En pantalla se comprobaron el aviso con la [caja abierta](verification/screenshots/rf-025-caja-abierta.jpg) y el mensaje cuando [todo coincide](verification/screenshots/rf-025-todo-cuadra.jpg). Falta repetir en Render una cantidad negativa, que tenía el mismo defecto (INC-011). |
+| RF-024 Abrir turno | Aprobado | `CashTests.Open_*`, `Register_WithoutAnOpenShift_Returns409_AndSavesNothing` | — |
+| RF-025 Conteo y discrepancias | Aprobado | `StockCountsTests`, `stockCounts.test.mjs` | En pantalla se comprobaron el aviso con la [caja abierta](verification/screenshots/rf-025-caja-abierta.jpg), el mensaje cuando [todo coincide](verification/screenshots/rf-025-todo-cuadra.jpg) y el rechazo de una [cantidad negativa](verification/screenshots/retest-rf-025-conteo.jpg). |
 | RF-026 Resumen del negocio | Aprobado | `DashboardTests`, `CashTests.Open_WithZeroBalance_AsClerk_IsTheOpenShift` | — |
 
 ### No funcionales
@@ -147,9 +147,9 @@ No falló ninguna petición ([resultado](verification/performance-test.txt)). La
 
 ## Casos de prueba funcionales
 
-Los datos de cada caso están en el [plan de pruebas](project-documentation.md#end-to-end-tests). Claude Code los ejecutó el 2026-12-08 en el [despliegue de prueba](https://inventory-system-frontend-fasa.onrender.com), con la sesión del administrador de prueba y Chrome en Windows. Las comprobaciones «en local» usaron el código corregido, la API en Release y una base temporal.
+Los datos de cada caso están en el [plan de pruebas](project-documentation.md#end-to-end-tests). Claude Code los ejecutó el 2026-12-08 en el [despliegue de prueba](https://inventory-system-frontend-fasa.onrender.com), con la sesión del administrador de prueba y Chrome en Windows. Los casos que fallaron se repitieron ahí el mismo día, ya con la corrección.
 
-**Datos creados en Render:** los productos PRUEBA CP A, B y C con sus movimientos, las ventas `V-00000015` y `V-00000016`, dos turnos de prueba, un conteo y una programación semanal inactiva. También se cerró, cuadrado, el turno que estaba abierto desde las 10:48 a.m.
+**Datos creados en Render:** los productos PRUEBA CP A, B y C con sus movimientos, las ventas `V-00000015` y `V-00000016`, tres turnos de prueba, un conteo y una programación semanal inactiva. También se cerró, cuadrado, el turno que estaba abierto desde las 10:48 a.m.
 
 La última columna indica las pruebas automatizadas que comprueban lo mismo en la API; todas se aprobaron en Debug y Release, pero no sustituyen la ejecución manual.
 
@@ -161,14 +161,14 @@ Al ejecutar un CP, anota el resultado obtenido, cambia el estado y agrega fecha,
 | CP-002 | Rechazo sin indicar qué dato falló. | Sin ejecutar: requiere que una persona escriba las credenciales | Pendiente | `Login_Rejections_AreIndistinguishable` |
 | CP-003 | Usuario desactivado: el mismo rechazo que CP-002. | Sin ejecutar: requiere que una persona escriba las credenciales | Pendiente | `Login_Rejections_AreIndistinguishable` |
 | CP-004 | La entrada aumenta las existencias y registra el movimiento. | Entrada de 10: las existencias pasaron de 1 a 11. El movimiento muestra tipo, usuario y fecha ([captura](verification/screenshots/cp-004-movimientos.jpg)). | Aprobado | `Entry_OfOneProduct_AddsTheQuantity_AndRecordsTheMovement` |
-| CP-005 | Entrada con cantidad inválida: no cambia nada. | `0` y `-5` se cambiaron por `1` sin aviso, y al enviar `-5` se registró una entrada de 1 ([captura](verification/screenshots/cp-005-cantidad.jpg)). INC-011. Corregido y aprobado en local ([0](verification/screenshots/local-cp-005-cero.jpg), [-5](verification/screenshots/local-cp-005-negativa.jpg)); falta desplegarlo. | **Fallido** | `Entry_WithInvalidData_Returns400` |
+| CP-005 | Entrada con cantidad inválida: no cambia nada. | **Repetido con la corrección:** [`0`](verification/screenshots/retest-cp-005-cero.jpg) y [`-5`](verification/screenshots/retest-cp-005-negativa.jpg) se rechazan con un mensaje y no se registra la entrada. **Primera ejecución, fallida (INC-011):** `0` y `-5` se cambiaron por `1` sin aviso, y al enviar `-5` se registró una entrada de 1 ([captura](verification/screenshots/cp-005-cantidad.jpg)). | Aprobado | `Entry_WithInvalidData_Returns400` |
 | CP-006 | Entrada de producto inexistente o desactivado: se impide. | El buscador responde «Sin productos activos» con el producto [desactivado](verification/screenshots/cp-006-desactivado.jpg) y con un código [inexistente](verification/screenshots/cp-006-inexistente.jpg). | Aprobado | `Entry_WithAMissingProduct_Returns404_AndSavesNoLine`, `Entry_WithAnInactiveProduct_Returns409_AndSavesNoLine` |
 | CP-007 | El ajuste actualiza existencias y conserva el historial. | Ajuste a 10 con motivo: de 0 a 10. Los movimientos anteriores siguen en el historial ([captura](verification/screenshots/cp-004-movimientos.jpg)). | Aprobado | `Adjust_SetsTheActualStock_AndRecordsTheMovement`, `Adjust_KeepsThePreviousMovements` |
-| CP-008 | Ajuste negativo: se rechaza. | `-5` se guardó como `0` y las existencias pasaron de 11 a 0 ([antes](verification/screenshots/cp-008-antes.jpg), [después](verification/screenshots/cp-008-despues.jpg)). INC-011. Corregido y aprobado en local ([captura](verification/screenshots/local-cp-008.jpg)); falta desplegarlo. | **Fallido** | `Adjust_WithInvalidData_Returns400` |
+| CP-008 | Ajuste negativo: se rechaza. | **Repetido con la corrección:** `-5` se rechaza con un mensaje y las existencias siguen en 8 ([captura](verification/screenshots/retest-cp-008.jpg)). **Primera ejecución, fallida (INC-011):** `-5` se guardó como `0` y las existencias pasaron de 11 a 0 ([antes](verification/screenshots/cp-008-antes.jpg), [después](verification/screenshots/cp-008-despues.jpg)). | Aprobado | `Adjust_WithInvalidData_Returns400` |
 | CP-009 | Ajuste sin motivo: se solicita. | «Escribe el motivo del ajuste.» Las existencias no cambiaron ([captura](verification/screenshots/cp-009-sin-motivo.jpg)). | Aprobado | `Adjust_WithInvalidData_Returns400` |
 | CP-010 | Registra la venta, el cambio y los movimientos. | Venta `V-00000015`: total $45.50, recibido $50.00 y cambio $4.50 ([captura](verification/screenshots/cp-010-venta.jpg)). Las existencias bajaron de 10 a 8 y de 10 a 9 ([movimientos](verification/screenshots/cp-010-movimientos.jpg)). | Aprobado | `Register_SeveralProducts_InAShiftOpenedByAnotherUser_ChainsTheMovements` |
 | CP-011 | Existencias insuficientes: no hay cambios parciales. | 99 unidades: «No hay existencias suficientes de PRUEBA CP A: quedan 10 uds.» ([captura](verification/screenshots/cp-011-existencias.jpg)). La venta siguiente partió de 10, así que no hubo cambios. | Aprobado | `Register_Conflicts_Return409_AndSaveNothing` |
-| CP-012 | Producto desactivado, cantidad o importe inválido: no se vende. | El producto [desactivado](verification/screenshots/cp-012-desactivado.jpg) no aparece y el [importe menor](verification/screenshots/cp-012-importe.jpg) se rechaza, pero la cantidad `0` se cambió por `1` sin aviso ([captura](verification/screenshots/cp-012-cantidad.jpg)). INC-011. Corregido y aprobado en local ([captura](verification/screenshots/local-cp-012.jpg)); falta desplegarlo. | **Fallido** | `Register_Conflicts_Return409_AndSaveNothing`, `Register_WithInvalidData_Returns400_AndSavesNothing` |
+| CP-012 | Producto desactivado, cantidad o importe inválido: no se vende. | **Repetido con la corrección:** la cantidad `0` se rechaza y no se registra la venta ([captura](verification/screenshots/retest-cp-012.jpg)). **Primera ejecución, fallida (INC-011):** El producto [desactivado](verification/screenshots/cp-012-desactivado.jpg) no aparece y el [importe menor](verification/screenshots/cp-012-importe.jpg) se rechaza, pero la cantidad `0` se cambió por `1` sin aviso ([captura](verification/screenshots/cp-012-cantidad.jpg)). | Aprobado | `Register_Conflicts_Return409_AndSaveNothing`, `Register_WithInvalidData_Returns400_AndSavesNothing` |
 | CP-013 | La programación queda activa y llega el correo. | La programación mensual quedó activa, con próxima ejecución el 01/01/2027 ([captura](verification/screenshots/cp-013-creada.jpg)). Falta recibir el correo. | Pendiente | `Create_ThenList_ReturnsItActiveWithAFutureRun`, `Run_SendsTheReportToActiveAdministratorsOnly` (correo simulado) |
 | CP-014 | Programación inválida o repetida: no se registra. | Frecuencia repetida: «Ya existe una programación con esa frecuencia.» ([captura](verification/screenshots/cp-014-repetida.jpg)). El formulario no permite enviar una frecuencia inválida o vacía. | Aprobado | `Create_WithInvalidData_Returns400`, `Save_WithAFrequencyInUse_Returns409` |
 | CP-015 | Se guardan los cambios de la programación. | De mensual a semanal: la próxima ejecución cambió al 14/12/2026 ([captura](verification/screenshots/cp-015-editada.jpg)). | Aprobado | `Update_RecalculatesTheNextRun_AndClearsTheFailure` |
@@ -177,7 +177,7 @@ Al ejecutar un CP, anota el resultado obtenido, cambia el estado y agrega fecha,
 | CP-018 | El cierre muestra caja cuadrada, faltante o sobrante. | Tres cierres: [caja cuadrada](verification/screenshots/cp-018-cuadrada.jpg), [faltante de $2.00](verification/screenshots/cp-018-faltante.jpg) y [sobrante de $10.00](verification/screenshots/cp-018-sobrante.jpg). El [historial](verification/screenshots/cp-018-historial.jpg) guarda usuario, fecha y hora. | Aprobado | `Close_ByTheClerkWhoOpenedIt_SavesTheClosing_AndReportsTheResult` |
 | CP-019 | Un turno cerrado no se cierra otra vez. | Segundo cierre desde otra pestaña: «El turno de caja ya está cerrado.» ([captura](verification/screenshots/cp-019-cerrado.jpg)). | Aprobado | `Close_Twice_Returns409` |
 | CP-020 | El turno abre con un monto válido, incluido $0.00. | Abrió con $0.00, usuario, fecha y hora ([captura](verification/screenshots/cp-020-cero.jpg)). El turno de las 10:48 a.m. se había abierto con $1,000.00. | Aprobado | `Open_WithZeroBalance_AsClerk_IsTheOpenShift` |
-| CP-021 | Monto vacío, no numérico o negativo: no abre. | El monto [vacío](verification/screenshots/cp-021-vacio.jpg) y el no numérico se rechazan, pero con `-50` el turno se abrió con $0.00 ([antes](verification/screenshots/cp-021-negativo.jpg), [después](verification/screenshots/cp-021-abierto.jpg)). INC-011. Corregido y aprobado en local ([captura](verification/screenshots/local-cp-021.jpg)); falta desplegarlo. | **Fallido** | `Open_WithAnInvalidBalance_Returns400_AndOpensNothing` |
+| CP-021 | Monto vacío, no numérico o negativo: no abre. | **Repetido con la corrección:** `-50` se rechaza y el turno no se abre ([captura](verification/screenshots/retest-cp-021.jpg)). **Primera ejecución, fallida (INC-011):** El monto [vacío](verification/screenshots/cp-021-vacio.jpg) y el no numérico se rechazan, pero con `-50` el turno se abrió con $0.00 ([antes](verification/screenshots/cp-021-negativo.jpg), [después](verification/screenshots/cp-021-abierto.jpg)). | Aprobado | `Open_WithAnInvalidBalance_Returns400_AndOpensNothing` |
 
 ## Integración
 
@@ -249,8 +249,8 @@ Reconstruidas con los commits, los PR y las ejecuciones de GitHub Actions. **Cer
 | INC-008 | 2026-12-08 | En Render, los códigos del teléfono no llegaban a la venta porque el proxy retenía los eventos. | `30ebce5`, PR #51 | `Scans_FromAnotherOrigin_OnlyTheFrontendCanListen`; el dueño confirmó que funciona en Render | Cerrada |
 | INC-009 | 2026-12-08 | Un usuario desactivado, o un administrador cambiado a cajero, conserva su acceso hasta que vence su token. | No se corrige: el dueño aceptó la espera de 15 minutos el 2026-12-08 | RF-006, RNF-002 y ADR-001 actualizados | Aceptada |
 | INC-010 | 2026-12-04 | En Render, el límite por IP cuenta la IP del proxy, así que varios usuarios pueden compartir el mismo límite. | Aplazada hasta elegir el servidor definitivo | — | **Abierta** |
-| INC-011 | 2026-12-08 | Los campos numéricos cambian un valor inválido por el mínimo sin avisar, y se guarda (CP-005, CP-008, CP-012 y CP-021). | `9d767e8`, sin desplegar | Aprobada en local; falta repetir los cuatro CP en Render | Corregida |
-| INC-012 | 2026-12-08 | Al buscar un segundo producto y pulsar Enter se agregaba el anterior ([captura](verification/screenshots/inc-012-buscador.jpg)). | `b749e43`, sin desplegar | Aprobada en local en ventas y entradas ([captura](verification/screenshots/local-inc-012.jpg)); falta repetirla en Render. Un Enter antes de que termine la búsqueda ya no agrega nada | Corregida |
+| INC-011 | 2026-12-08 | Los campos numéricos cambian un valor inválido por el mínimo sin avisar, y se guarda (CP-005, CP-008, CP-012 y CP-021). | `9d767e8`, PR #55 | CP-005, CP-008, CP-012 y CP-021 aprobados en Render | Cerrada |
+| INC-012 | 2026-12-08 | Al buscar un segundo producto y pulsar Enter se agregaba el anterior ([captura](verification/screenshots/inc-012-buscador.jpg)). | `b749e43`, PR #55 | Aprobada en Render ([captura](verification/screenshots/retest-inc-012.jpg)). Un Enter antes de que termine la búsqueda ya no agrega nada | Cerrada |
 
 ### INC-011: los campos numéricos cambian los valores inválidos
 
@@ -258,7 +258,7 @@ Reconstruidas con los commits, los PR y las ejecuciones de GitHub Actions. **Cer
 - **Causa:** los campos tenían un mínimo, un máximo o cero decimales. El componente `InputNumber` ajusta el valor a esos límites al salir del campo, antes de que se revisen las reglas del formulario.
 - **Por qué no se detectó:** la API rechaza esos valores, pero nunca los recibía, y las pruebas del frontend no abren las pantallas.
 - **Corrección:** se quitaron esos límites en entradas, ajustes, ventas, caja, productos y discrepancias, de modo que las reglas muestran su mensaje. El conteo no tenía regla y ahora la tiene. Una regla de lint impide volver a usar esos límites.
-- **Comprobado en local:** entrada, ajuste, venta, apertura de turno y [conteo](verification/screenshots/local-conteo.jpg). El cierre de turno, el precio del producto y la resolución de diferencias recibieron el mismo cambio, pero no se probaron en pantalla.
+- **Comprobado en Render:** entrada, ajuste, venta, apertura y [cierre](verification/screenshots/retest-cierre.jpg) de turno, [precio del producto](verification/screenshots/retest-precio.jpg) y conteo. La resolución de diferencias recibió el mismo cambio, pero no se probó en pantalla.
 
 ### INC-009: el acceso no se retira de inmediato
 
@@ -271,11 +271,10 @@ Reconstruidas con los commits, los PR y las ejecuciones de GitHub Actions. **Cer
 ## Pendientes para cerrar la verificación
 
 1. Agregar las salidas de las pruebas ejecutadas en el servidor definitivo: HTTPS, restauración y rendimiento.
-2. Desplegar las correcciones de INC-011 e INC-012 y repetir en Render CP-005, CP-008, CP-012, CP-021, el buscador y un conteo con cantidad negativa.
-3. Ejecutar CP-001, CP-002 y CP-003, y confirmar CP-016 el 14/12/2026.
-4. Configurar Brevo y los secretos, ejecutar el workflow de reportes y recibir un correo real (CP-013).
-5. Probar en Android y iPhone la venta sin conexión y el lector, con los pasos de [CURRENT_TASK.md](CURRENT_TASK.md).
-6. Repetir INC-003, INC-005 e INC-006 en pantalla.
-7. Completar las comprobaciones que faltan en RF-008 y RF-011.
-8. Adjuntar la evidencia de la primera copia diaria: nombre, fecha y tamaño del archivo (RNF-006).
-9. Resolver INC-010 en el servidor definitivo.
+2. Ejecutar CP-001, CP-002 y CP-003, y confirmar CP-016 el 14/12/2026.
+3. Configurar Brevo y los secretos, ejecutar el workflow de reportes y recibir un correo real (CP-013).
+4. Probar en Android y iPhone la venta sin conexión y el lector, con los pasos de [CURRENT_TASK.md](CURRENT_TASK.md).
+5. Repetir INC-003, INC-005 e INC-006 en pantalla.
+6. Completar las comprobaciones que faltan en RF-008 y RF-011.
+7. Adjuntar la evidencia de la primera copia diaria: nombre, fecha y tamaño del archivo (RNF-006).
+8. Resolver INC-010 en el servidor definitivo.
