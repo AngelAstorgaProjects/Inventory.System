@@ -208,10 +208,8 @@ export function SaleRegister({ onSaved }: { onSaved: () => void }) {
           <h2 id="sale-search-title">Agregar productos</h2>
         </div>
         <div className="entry-picker">
-          {/* No value: after each pick the picker is ready for the next product */}
           <ConfigProvider componentDisabled={locked}>
             <ProductPicker
-              value={null}
               search={findProducts}
               onPick={(product) => edit((current) => addSaleLine(current, product))}
               placeholder={saleText.pickerPlaceholder}

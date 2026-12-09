@@ -41,8 +41,7 @@ export function ProductLines<Line extends { productName: string }>({ addLine, no
     <>
       <Form.Item label="Agregar producto" required>
         <div className="entry-picker">
-          {/* No value: after each pick the picker is ready for the next product */}
-          <ProductPicker value={null} onPick={add} placeholder={movementFormText.pickerPlaceholder} autoFocus />
+          <ProductPicker onPick={add} placeholder={movementFormText.pickerPlaceholder} autoFocus />
           <BarcodeScanButton label="Escanear" onScan={(code) => void scan(code)} />
         </div>
       </Form.Item>

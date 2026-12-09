@@ -6,11 +6,7 @@ import type { ProductListItem } from "../../../shared/types/product.types";
 import { getProducts } from "../../products/productsApi";
 
 type ProductPickerProps = {
-  // Given by Form.Item when the picker is a form field; null keeps it empty
-  value?: number | null;
-  onChange?: (productId: number) => void;
-  onPick?: (product: ProductListItem) => void;
-  initialProduct?: ProductListItem;
+  onPick: (product: ProductListItem) => void;
   placeholder?: string;
   autoFocus?: boolean;
   // Where to look for the products; must not change between renders
@@ -28,18 +24,13 @@ const searchApi = async (text: string, signal: AbortSignal) =>
 
 // Searches active products in the API as the user types; inactive products cannot get stock changes.
 export function ProductPicker({
-  value,
-  onChange,
   onPick,
-  initialProduct,
   placeholder,
   autoFocus,
   search: searchIn = searchApi,
 }: ProductPickerProps) {
   const [text, setText] = useState("");
   const [search, setSearch] = useState<Search>();
-  // Kept so the chosen product keeps its label when a new search leaves it out of the options
-  const [picked, setPicked] = useState(initialProduct);
 
   const query = useDebouncedValue(text);
 
@@ -54,16 +45,14 @@ export function ProductPicker({
   }, [query, searchIn]);
 
   const loading = search?.text !== text;
-  const products = search?.products ?? [];
-  const options =
-    picked && !products.some((product) => product.id === picked.id)
-      ? [picked, ...products]
-      : products;
+  // Enter picks the first option, so the ones of the previous search must not stay while the new one loads
+  const products = loading ? [] : search.products;
 
   return (
     <Select<number>
       showSearch={{ filterOption: false, onSearch: setText }}
-      value={value}
+      // Always empty: after each pick it is ready for the next product
+      value={null}
       placeholder={placeholder}
       autoFocus={autoFocus}
       loading={loading}
@@ -71,17 +60,13 @@ export function ProductPicker({
       notFoundContent={
         search?.error ?? (loading ? "Buscando…" : "Sin productos activos")
       }
-      options={options.map((product) => ({
+      options={products.map((product) => ({
         value: product.id,
         label: `${product.name} · ${product.barcode} (${product.stockQuantity} uds.)`,
       }))}
       onChange={(productId) => {
-        const product = options.find((item) => item.id === productId);
-        if (product) {
-          setPicked(product);
-          onPick?.(product);
-        }
-        onChange?.(productId);
+        const product = products.find((item) => item.id === productId);
+        if (product) onPick(product);
       }}
     />
   );
