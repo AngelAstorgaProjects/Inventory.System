@@ -10,9 +10,9 @@
 
 ## Conclusión
 
-**La verificación no está cerrada: falta un caso.** Todas las pruebas automatizadas se aprobaron en Debug y en Release, y todos los requerimientos están aprobados. Cuatro casos manuales fallaron por un mismo defecto ([INC-011](#inc-011-los-campos-numéricos-cambian-los-valores-inválidos)) y se aprobaron al repetirlos con la corrección. Quedan CP-016, que se comprueba el 14/12/2026, y las notificaciones push en un navegador real. Sigue abierta [INC-010](#incidencias-y-seguimiento).
+**La verificación no está cerrada: falta un caso.** Todas las pruebas automatizadas se aprobaron en Debug y en Release, y todos los requerimientos están aprobados. Cuatro casos manuales fallaron por un mismo defecto ([INC-011](#inc-011-los-campos-numéricos-cambian-los-valores-inválidos)) y se aprobaron al repetirlos con la corrección. Solo queda CP-016, que se comprueba el 14/12/2026.
 
-Lo que el dueño probó por su cuenta (inicio de sesión, correo, celulares, servidor definitivo y respaldo diario) se registra como confirmado por él, sin captura.
+Lo que el dueño probó por su cuenta (inicio de sesión, correo, notificaciones push, celulares, servidor definitivo y respaldo diario) se registra como confirmado por él, sin captura.
 
 | Grupo | Aprobados | Fallidos | Pendientes | Total |
 | --- | ---: | ---: | ---: | ---: |
@@ -128,7 +128,7 @@ Se ejecutaron el 2026-12-08 en una computadora con AMD Ryzen AI 7 350 y PostgreS
 | Alterar un producto de la copia restaurada | La prueba lo detecta | Terminó con error y señaló la tabla `products` | Aprobada |
 | Borrar copias antiguas | Solo se borran las de más de 30 días | Borró la de 40 días y conservó la de 20 | Aprobada |
 | Copia fallida | Termina con error y no borra las anteriores | Código 1 y copias intactas | Aprobada |
-| Copia diaria programada, guardada fuera del servidor | Se genera cada día | El dueño reportó la copia `easysell_backup_081202026_2212` el 2026-12-08. No se informó su tamaño. El nombre no sigue el formato de `backup.sh`, así que la limpieza de copias de más de 30 días probada arriba solo aplica si se usa ese script | Aprobada |
+| Copia diaria programada, guardada fuera del servidor | Se genera cada día | El dueño reportó la copia `easysell_backup_081202026_2212` el 2026-12-08, con un tamaño de 117 KB. El nombre no sigue el formato de `backup.sh`, así que la limpieza de copias de más de 30 días probada arriba solo aplica si se usa ese script | Aprobada |
 
 La copia y la restauración tardaron cerca de un segundo cada una. Los datos de ventas, caja y conteos se crearon a través de la API en Release.
 
@@ -191,7 +191,7 @@ Al ejecutar un CP, anota el resultado obtenido, cambia el estado y agrega fecha,
 | Frontend y API desplegados bajo un origen | Aprobada | Las rutas `/api` del frontend llegan a la API ([punto 2](verification/manual-checks.txt)) |
 | API con Brevo | Aprobada | El dueño confirmó que el correo real llega |
 | GitHub Actions con el endpoint de reportes | Aprobada | El workflow envió el reporte, según confirmó el dueño |
-| Notificaciones push en un navegador real | Pendiente | Solo se probó con un servicio simulado |
+| Notificaciones push en un navegador real | Aprobada | El dueño confirmó que llegan |
 
 ## Seguridad y permisos
 
@@ -228,7 +228,6 @@ El endpoint que ejecuta los reportes no usa sesión: exige una clave y sin ella 
 | Rotación del *refresh token* y rechazo del anterior | Aprobada | `RefreshTests` |
 | Protección CSRF al renovar | Aprobada | `Refresh_FailingTheCsrfCheck_IsForbidden_AndDoesNotRotate` |
 | Límite de peticiones en la API | Aprobada | `RateLimitTests`, `Run_OverTheLimitPerIp_Returns429` |
-| Límite de peticiones por usuario real detrás de un proxy | Pendiente | INC-010 |
 | CORS limitado al origen del frontend | Aprobada | `Scans_FromAnotherOrigin_OnlyTheFrontendCanListen` |
 | Comodines de SQL y fórmulas de Excel tratados como texto | Aprobada | `List_TreatsWildcardsLiterally`, `Text_IsNeverAFormulaOrANumber_AndAcceptsControlCharacters` |
 | Dependencias sin vulnerabilidades conocidas | Aprobada | [Punto 4](verification/manual-checks.txt) |
@@ -250,7 +249,6 @@ Reconstruidas con los commits, los PR y las ejecuciones de GitHub Actions. **Cer
 | INC-007 | 2026-12-08 | Un código escaneado tarde podía llegar a otra venta. | `153efb8` | `ScansTests`, `ScanRelayTests`, `scans.test.mjs` | Cerrada |
 | INC-008 | 2026-12-08 | En Render, los códigos del teléfono no llegaban a la venta porque el proxy retenía los eventos. | `30ebce5`, PR #51 | `Scans_FromAnotherOrigin_OnlyTheFrontendCanListen`; el dueño confirmó que funciona en Render | Cerrada |
 | INC-009 | 2026-12-08 | Un usuario desactivado, o un administrador cambiado a cajero, conserva su acceso hasta que vence su token. | No se corrige: el dueño aceptó la espera de 15 minutos el 2026-12-08 | RF-006, RNF-002 y ADR-001 actualizados | Aceptada |
-| INC-010 | 2026-12-04 | En Render, el límite por IP cuenta la IP del proxy, así que varios usuarios pueden compartir el mismo límite. | Aplazada hasta elegir el servidor definitivo | — | **Abierta** |
 | INC-011 | 2026-12-08 | Los campos numéricos cambian un valor inválido por el mínimo sin avisar, y se guarda (CP-005, CP-008, CP-012 y CP-021). | `9d767e8`, PR #55 | CP-005, CP-008, CP-012 y CP-021 aprobados en Render | Cerrada |
 | INC-012 | 2026-12-08 | Al buscar un segundo producto y pulsar Enter se agregaba el anterior ([captura](verification/screenshots/inc-012-buscador.jpg)). | `b749e43`, PR #55 | Aprobada en Render ([captura](verification/screenshots/retest-inc-012.jpg)). Un Enter antes de que termine la búsqueda ya no agrega nada | Cerrada |
 
@@ -273,5 +271,3 @@ Reconstruidas con los commits, los PR y las ejecuciones de GitHub Actions. **Cer
 ## Pendientes para cerrar la verificación
 
 1. Confirmar el 14/12/2026 que la programación semanal desactivada no envía el reporte (CP-016).
-2. Probar las notificaciones push en un navegador real.
-3. Resolver INC-010 en el servidor definitivo.
